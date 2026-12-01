@@ -195,7 +195,7 @@ Errors are classified by kind (see `docs/adrs/error-kinds.md`):
 4. `interfaces/graphql/resolvers.Resolver` holds the container.
 5. Resolvers convert GraphQL inputs into application commands, invoke services, and map results into GraphQL models.
 6. Domain-to-GraphQL conversion lives in `interfaces/graphql/mapper`.
-7. `platform/server/router.go` mounts `/query`, wrapped in `interfaces/graphql/auth.AuthMiddleware`, and installs the error presenter and recover function from `interfaces/graphql/errorpresenter`. The logger is passed in from `platform/app`.
+7. `platform/server/router.go` builds the gqlgen server and mounts it at `/query`, wrapped in `interfaces/graphql/auth.AuthMiddleware` and `loaders.Middleware`. It installs the error presenter and recover function from `interfaces/graphql/errorpresenter`. The logger is passed in from `platform/app`.
 
 Keep resolvers thin. They should handle delivery concerns, not implement business rules.
 
@@ -211,6 +211,17 @@ GraphQL is centralized under `internal/interfaces/graphql/`.
 - `auth/` contains authentication middleware and context helpers.
 - `errorpresenter/` maps application errors to GraphQL errors.
 - `loaders/` contains request-scoped DataLoaders (`vikstrous/dataloadgen`).
+- `guard/` contains handler extensions that reject operations before they run.
+
+### Server hardening
+
+`newGraphQLServer` in `platform/server/router.go` configures the gqlgen server explicitly. Don't go back to the deprecated `handler.NewDefaultServer`, which turns on features Tora doesn't use.
+
+- **POST only:** no WebSocket, GET or multipart transports, and no automatic persisted queries. Add one when a feature needs it.
+- **Complexity limit:** `extension.FixedComplexityLimit(ComplexityLimit)` rejects expensive operations with `COMPLEXITY_LIMIT_EXCEEDED`, for example the same nested list repeated under many aliases. When list fields get pagination arguments, give them custom complexity functions that multiply by the page size.
+- **Introspection only in development:** it is on only when `APP_ENV=development` (`Config.IsDevelopment`), so an unset or misspelled value stays safe. Otherwise `guard.NoIntrospection` rejects `__schema` and `__type` with `GRAPHQL_VALIDATION_FAILED`; without it, gqlgen's own error would surface as `INTERNAL_SERVER_ERROR`. `__typename` is always allowed.
+- **No depth limit yet:** the schema has no cycles (a `Card` doesn't link back to its `Deck`), so depth is bounded by the schema, and the complexity limit also grows with depth. Add a depth limit if a cycle such as `Card.deck` is introduced.
+- **Tests:** `router_hardening_test.go` covers each rule.
 
 ### DataLoaders
 
@@ -339,7 +350,7 @@ Migrations can also be run using the `migrate` compose service under the `tools`
 
 `apps/api/.env` contains development configuration:
 
-- `APP_ENV`
+- `APP_ENV` (`development` turns on GraphQL introspection; any other value, or none, keeps it off)
 - `PORT` (defaults to `8080`)
 - `DATABASE_URL`
 - `JWT_SECRET`
@@ -430,8 +441,6 @@ The `card` context covers front/back cards. Users can add cards to their own dec
 These are acknowledged, not yet addressed. Don't fix them as a side effect of an unrelated task, but mention one when it is relevant to the work at hand. Remove an entry once it is resolved.
 
 - There is no rate limiting or lockout on `login`, so passwords can be brute-forced. `register` also reveals whether a username exists through `CONFLICT`. That's a common trade-off for usernames, but it means enumeration protection on `login` alone isn't complete.
-- The server uses the deprecated `handler.NewDefaultServer`, with no query complexity or depth limit and introspection always on.
-- `decks.owner_id` has no index, although `ListDecksByOwner` filters on it.
 - Validation is split: username length and password rules live in `UserService` instead of the user domain (the empty-username rule is already shared through `domain.ErrEmptyUsername`).
 - Errors from gqlgen's own argument unmarshalling (for example a malformed custom scalar) arrive at the presenter unclassified and are reported as `INTERNAL_SERVER_ERROR`. This doesn't matter while every input is a `String`, but it will once custom scalars are added.
 - There's no pagination: `decks`, `cards` and `Deck.cards` return every row. Add cursor pagination (`docs/attributes.md`) before lists can grow large. Limiting cards *per deck* inside the batched query will need a window function (`ROW_NUMBER() OVER (PARTITION BY deck_id ...)`) or a `LATERAL` join, not a plain `LIMIT`.

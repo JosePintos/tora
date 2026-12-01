@@ -16,7 +16,9 @@ type Server struct {
 }
 
 func New(cfg *config.Config, resolver *resolvers.Resolver, logger *slog.Logger) *Server {
-	router := NewRouter(resolver, logger)
+	router := NewRouter(resolver, logger, RouterOptions{
+		Introspection: cfg.IsDevelopment(),
+	})
 	server := &http.Server{
 		Addr:              ":" + cfg.Server.Port,
 		Handler:           router,

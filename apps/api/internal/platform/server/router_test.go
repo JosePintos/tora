@@ -129,7 +129,7 @@ func newTestRouter(deckRepo *mockDeckRepository, userRepo *mockUserRepository, l
 	}
 
 	logger := slog.New(slog.NewTextHandler(logs, nil))
-	return NewRouter(resolvers.New(container), logger)
+	return NewRouter(resolvers.New(container), logger, RouterOptions{})
 }
 
 func doQuery(t *testing.T, router http.Handler, token, query string) graphqlResponse {
@@ -344,7 +344,7 @@ func newCardTestRouter(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards *m
 		TokenProvider: tokens,
 	}
 
-	return NewRouter(resolvers.New(container), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	return NewRouter(resolvers.New(container), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), RouterOptions{})
 }
 
 func TestRouter_CardErrors(t *testing.T) {
