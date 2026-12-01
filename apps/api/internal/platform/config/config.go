@@ -43,3 +43,10 @@ func Load() *Config {
 		},
 	}
 }
+
+// IsDevelopment reports whether APP_ENV is "development". Settings that are
+// only safe locally, such as GraphQL introspection, check this, so they stay
+// off when APP_ENV is unset or misspelled.
+func (c *Config) IsDevelopment() bool {
+	return c.Environment == "development"
+}
