@@ -63,7 +63,7 @@ This project exists so the owner grows as an engineer and can do well in job int
 
 The API follows Domain-Driven Design (DDD) for feature organization and Hexagonal Architecture for dependency direction.
 
-Each bounded context under `internal/` (`user`, `deck`, `card`) follows this structure:
+Each bounded context under `internal/` (`user`, `deck`, `card`, `review`) follows this structure:
 
 ```text
 <context>/
@@ -84,6 +84,8 @@ Each bounded context under `internal/` (`user`, `deck`, `card`) follows this str
 - Keep domain logic independent of GraphQL, PostgreSQL, sqlc, and HTTP.
 - Use validating constructors such as `NewUser`, `NewDeck`, and `NewCard`.
 - Constructors generate entity UUIDs and `CreatedAt` timestamps.
+- **Exception, the `review` context:** its constructors take `now` as a parameter, and its services get it from a `ports.Clock`. Scheduling depends on time everywhere, so tests must control it (`docs/adrs/review-scheduling.md`). New code in other contexts should do the same; the existing `time.Now()` calls are a known gap.
+- Name enum-like constants with their type as a prefix when a bare name would clash or be ambiguous, for example `StateReview` next to the `Review` type.
 - Enforce business invariants in the domain, not in GraphQL resolvers or database adapters.
 - Avoid importing other architectural layers into the domain.
 
@@ -434,7 +436,11 @@ go test $(go list ./... | grep -v persistence/postgres)
 
 ## Feature status
 
-The `card` context covers front/back cards. Users can add cards to their own decks (`createCard`) and list a deck's cards, oldest first, either with `cards(deckId)` or nested as `Deck.cards`. `Deck.cards` is batched by the `CardsByDeck` DataLoader: listing N decks with their cards costs one cards query, not N. The richer card types in `docs/domain.md` (vocabulary, kanji, grammar) aren't modelled yet; add them when a feature needs them. Verify the actual code before assuming this status is still current, and update this section as features progress.
+The `card` context covers front/back cards. Users can add cards to their own decks (`createCard`) and list a deck's cards, oldest first, either with `cards(deckId)` or nested as `Deck.cards`. `Deck.cards` is batched by the `CardsByDeck` DataLoader: listing N decks with their cards costs one cards query, not N. The richer card types in `docs/domain.md` (vocabulary, kanji, grammar) aren't modelled yet; add them when a feature needs them.
+
+The `review` context schedules reviews with FSRS (`docs/adrs/review-scheduling.md`). So far only its domain exists: `Rating`, `State`, `Schedule` (one per user and card) and `Review` (an entry in the append-only review log), plus the `Clock` port. `NewReview` enforces the rules that hold for any algorithm: valid rating, same user and card, reviews in order, reps up by one, last review now, and due not in the past. The FSRS adapter, persistence, the service and the GraphQL API come next.
+
+Verify the actual code before assuming this status is still current, and update this section as features progress.
 
 ### Known gaps
 
@@ -446,7 +452,7 @@ These are acknowledged, not yet addressed. Don't fix them as a side effect of an
 - There's no pagination: `decks`, `cards` and `Deck.cards` return every row. Add cursor pagination (`docs/attributes.md`) before lists can grow large. Limiting cards *per deck* inside the batched query will need a window function (`ROW_NUMBER() OVER (PARTITION BY deck_id ...)`) or a `LATERAL` join, not a plain `LIMIT`.
 - If any deck in a `Deck.cards` batch isn't owned by the caller, the whole batch fails with `NOT_FOUND`. That can't happen today, because only the caller's own decks are reachable.
 - Updating and deleting decks and cards isn't implemented. `DeckRepository.Update` and `Delete` still panic.
-- The domain calls `time.Now()` directly, so timestamps can't be controlled in tests.
+- The `user`, `deck` and `card` domains call `time.Now()` directly, so timestamps can't be controlled in tests. The `review` context already uses a `Clock` port; move the others to it when they're next changed.
 
 ## Repository conventions
 
