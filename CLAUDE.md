@@ -438,7 +438,13 @@ go test $(go list ./... | grep -v persistence/postgres)
 
 The `card` context covers front/back cards. Users can add cards to their own decks (`createCard`) and list a deck's cards, oldest first, either with `cards(deckId)` or nested as `Deck.cards`. `Deck.cards` is batched by the `CardsByDeck` DataLoader: listing N decks with their cards costs one cards query, not N. The richer card types in `docs/domain.md` (vocabulary, kanji, grammar) aren't modelled yet; add them when a feature needs them.
 
-The `review` context schedules reviews with FSRS (`docs/adrs/review-scheduling.md`). So far only its domain exists: `Rating`, `State`, `Schedule` (one per user and card) and `Review` (an entry in the append-only review log), plus the `Clock` port. `NewReview` enforces the rules that hold for any algorithm: valid rating, same user and card, reviews in order, reps up by one, last review now, and due not in the past. The FSRS adapter, persistence, the service and the GraphQL API come next.
+The `review` context schedules reviews with FSRS (`docs/adrs/review-scheduling.md`). So far it has:
+
+- **Domain:** `Rating`, `State`, `Schedule` (one per user and card) and `Review` (an entry in the append-only review log). `NewReview` enforces the rules that hold for any algorithm: valid rating, same user and card, reviews in order, reps up by one, last review now, and due not in the past.
+- **Ports:** `Clock` and `Scheduler`.
+- **FSRS adapter:** `review/infrastructure/fsrs` implements `Scheduler` with `go-fsrs/v4` (FSRS-6), 90% desired retention and fuzzing on. It is the only package that imports go-fsrs. It maps every type explicitly, and converts counters between `int` and `uint64` with range checks. Its tests check behaviour (the domain rules hold, intervals grow, `Again` is a lapse), not FSRS's exact numbers, which change between versions.
+
+Persistence, the service and the GraphQL API come next.
 
 Verify the actual code before assuming this status is still current, and update this section as features progress.
 
