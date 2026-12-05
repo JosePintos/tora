@@ -5,8 +5,15 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/JosePintos/tora/apps/api/internal/apperror"
 	"github.com/google/uuid"
 )
+
+// ErrReviewConflict means the card's schedule changed between reading it and
+// saving the answer, typically because the same card was answered on another
+// device at the same time. The answer is not saved; the client should reload
+// the card and answer again.
+var ErrReviewConflict = apperror.New(apperror.Conflict, "this card was just reviewed elsewhere; reload it and answer again")
 
 // ErrInconsistentReview means a review would break the schedule's invariants.
 // It is never the user's fault: either the clock went backwards or the

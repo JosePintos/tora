@@ -175,6 +175,12 @@ Preserve this convention unless there is an explicit decision to change it. Be c
 
 Prefer wrapped errors using `%w` and `errors.Is` when callers need to identify specific errors.
 
+**Transactions:** when one operation writes several tables, the repository method runs it in a transaction with `pgx.BeginFunc` and `queries.WithTx(tx)`, and its constructor takes the `*pgxpool.Pool`. `review/infrastructure/persistence/postgres` is the first example. Keep transactions inside one repository method; introduce a unit of work only when a transaction has to span repositories.
+
+**Concurrent updates:** guard read-modify-write updates with an optimistic compare-and-set (`UPDATE ... WHERE <column> = <value read>`), and report 0 rows as a `Conflict` domain error. Postgres's default READ COMMITTED isolation doesn't prevent lost updates on its own. Timestamps compared this way must be truncated to microseconds, the precision Postgres stores.
+
+**Enums in the database:** store them as text with a `CHECK` constraint, mapped explicitly in `mapper.go`, not as the Go constant's number.
+
 Repositories translate driver errors that have a business meaning into domain errors, so services never see Postgres error codes. For example, the user repository maps a unique violation on `users_username_key` to `domain.ErrUsernameTaken`.
 
 ## Error handling
@@ -441,10 +447,11 @@ The `card` context covers front/back cards. Users can add cards to their own dec
 The `review` context schedules reviews with FSRS (`docs/adrs/review-scheduling.md`). So far it has:
 
 - **Domain:** `Rating`, `State`, `Schedule` (one per user and card) and `Review` (an entry in the append-only review log). `NewReview` enforces the rules that hold for any algorithm: valid rating, same user and card, reviews in order, reps up by one, last review now, and due not in the past.
-- **Ports:** `Clock` and `Scheduler`.
+- **Ports:** `Clock`, `Scheduler` and `ReviewRepository`.
 - **FSRS adapter:** `review/infrastructure/fsrs` implements `Scheduler` with `go-fsrs/v4` (FSRS-6), 90% desired retention and fuzzing on. It is the only package that imports go-fsrs. It maps every type explicitly, and converts counters between `int` and `uint64` with range checks. Its tests check behaviour (the domain rules hold, intervals grow, `Again` is a lapse), not FSRS's exact numbers, which change between versions.
+- **Persistence:** migration `000006` adds `card_schedules` (key `(user_id, card_id)`, a row only after the first review) and the append-only `reviews` log. `review/infrastructure/persistence/postgres` saves an answer in one transaction, with an optimistic compare-and-set on `last_review`. A concurrent or stale answer saves nothing and returns `domain.ErrReviewConflict` (`CONFLICT`).
 
-Persistence, the service and the GraphQL API come next.
+The service and the GraphQL API come next.
 
 Verify the actual code before assuming this status is still current, and update this section as features progress.
 

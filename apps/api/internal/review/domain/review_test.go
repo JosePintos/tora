@@ -42,6 +42,13 @@ func TestInvalidRatingIsAClientError(t *testing.T) {
 	}
 }
 
+func TestReviewConflictIsAConflict(t *testing.T) {
+	// Clients get CONFLICT and can reload the card; it isn't a server error.
+	if got := apperror.KindOf(domain.ErrReviewConflict); got != apperror.Conflict {
+		t.Fatalf("expected ErrReviewConflict to be Conflict, got %v", got)
+	}
+}
+
 func TestNewSchedule_IsNewAndDueImmediately(t *testing.T) {
 	userID, cardID := uuid.New(), uuid.New()
 
