@@ -1,0 +1,43 @@
+"How well the user recalled a card."
+enum Rating {
+    "Forgotten. The card goes back to short (re)learning steps."
+    AGAIN
+    "Recalled, with serious difficulty."
+    HARD
+    "Recalled after some thought."
+    GOOD
+    "Recalled immediately."
+    EASY
+}
+
+"Where a card is in its learning lifecycle."
+enum CardState {
+    NEW
+    LEARNING
+    REVIEW
+    RELEARNING
+}
+
+"One user's progress on one card, and when to review it next."
+type CardSchedule {
+    cardId: ID!
+    state: CardState!
+    "When the card should be reviewed next (RFC 3339)."
+    due: String!
+    "How many times the card has been answered."
+    reps: Int!
+    "How many times the card was forgotten after it had been learned."
+    lapses: Int!
+    "When the card was last answered (RFC 3339), or null if it never was."
+    lastReview: String
+}
+
+input AnswerCardInput {
+    cardId: ID!
+    rating: Rating!
+}
+
+extend type Mutation {
+    "Records how well the authenticated user recalled one of their cards, and returns when to review it next."
+    answerCard(input: AnswerCardInput!): CardSchedule!
+}

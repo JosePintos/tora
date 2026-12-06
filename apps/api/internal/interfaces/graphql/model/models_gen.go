@@ -2,6 +2,18 @@
 
 package model
 
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strconv"
+)
+
+type AnswerCardInput struct {
+	CardID string `json:"cardId"`
+	Rating Rating `json:"rating"`
+}
+
 type AuthPayload struct {
 	Token string `json:"token"`
 }
@@ -12,6 +24,20 @@ type Card struct {
 	Front     string `json:"front"`
 	Back      string `json:"back"`
 	CreatedAt string `json:"createdAt"`
+}
+
+// One user's progress on one card, and when to review it next.
+type CardSchedule struct {
+	CardID string    `json:"cardId"`
+	State  CardState `json:"state"`
+	// When the card should be reviewed next (RFC 3339).
+	Due string `json:"due"`
+	// How many times the card has been answered.
+	Reps int32 `json:"reps"`
+	// How many times the card was forgotten after it had been learned.
+	Lapses int32 `json:"lapses"`
+	// When the card was last answered (RFC 3339), or null if it never was.
+	LastReview *string `json:"lastReview,omitempty"`
 }
 
 type CreateCardInput struct {
@@ -53,4 +79,128 @@ type User struct {
 	ID        string `json:"id"`
 	Username  string `json:"username"`
 	CreatedAt string `json:"createdAt"`
+}
+
+// Where a card is in its learning lifecycle.
+type CardState string
+
+const (
+	CardStateNew        CardState = "NEW"
+	CardStateLearning   CardState = "LEARNING"
+	CardStateReview     CardState = "REVIEW"
+	CardStateRelearning CardState = "RELEARNING"
+)
+
+var AllCardState = []CardState{
+	CardStateNew,
+	CardStateLearning,
+	CardStateReview,
+	CardStateRelearning,
+}
+
+func (e CardState) IsValid() bool {
+	switch e {
+	case CardStateNew, CardStateLearning, CardStateReview, CardStateRelearning:
+		return true
+	}
+	return false
+}
+
+func (e CardState) String() string {
+	return string(e)
+}
+
+func (e *CardState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = CardState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid CardState", str)
+	}
+	return nil
+}
+
+func (e CardState) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *CardState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e CardState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// How well the user recalled a card.
+type Rating string
+
+const (
+	// Forgotten. The card goes back to short (re)learning steps.
+	RatingAgain Rating = "AGAIN"
+	// Recalled, with serious difficulty.
+	RatingHard Rating = "HARD"
+	// Recalled after some thought.
+	RatingGood Rating = "GOOD"
+	// Recalled immediately.
+	RatingEasy Rating = "EASY"
+)
+
+var AllRating = []Rating{
+	RatingAgain,
+	RatingHard,
+	RatingGood,
+	RatingEasy,
+}
+
+func (e Rating) IsValid() bool {
+	switch e {
+	case RatingAgain, RatingHard, RatingGood, RatingEasy:
+		return true
+	}
+	return false
+}
+
+func (e Rating) String() string {
+	return string(e)
+}
+
+func (e *Rating) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = Rating(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid Rating", str)
+	}
+	return nil
+}
+
+func (e Rating) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *Rating) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e Rating) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
 }

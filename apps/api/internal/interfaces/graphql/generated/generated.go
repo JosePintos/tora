@@ -48,6 +48,15 @@ type ComplexityRoot struct {
 		ID        func(childComplexity int) int
 	}
 
+	CardSchedule struct {
+		CardID     func(childComplexity int) int
+		Due        func(childComplexity int) int
+		Lapses     func(childComplexity int) int
+		LastReview func(childComplexity int) int
+		Reps       func(childComplexity int) int
+		State      func(childComplexity int) int
+	}
+
 	Deck struct {
 		Cards     func(childComplexity int) int
 		CreatedAt func(childComplexity int) int
@@ -57,6 +66,7 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
+		AnswerCard func(childComplexity int, input model.AnswerCardInput) int
 		CreateCard func(childComplexity int, input model.CreateCardInput) int
 		CreateDeck func(childComplexity int, input model.CreateDeckInput) int
 		Login      func(childComplexity int, input model.LoginInput) int
@@ -88,6 +98,7 @@ type MutationResolver interface {
 	Login(ctx context.Context, input model.LoginInput) (*model.AuthPayload, error)
 	CreateCard(ctx context.Context, input model.CreateCardInput) (*model.Card, error)
 	CreateDeck(ctx context.Context, input model.CreateDeckInput) (*model.Deck, error)
+	AnswerCard(ctx context.Context, input model.AnswerCardInput) (*model.CardSchedule, error)
 }
 type QueryResolver interface {
 	Health(ctx context.Context) (string, error)
@@ -151,6 +162,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Card.ID(childComplexity), true
 
+	case "CardSchedule.cardId":
+		if e.ComplexityRoot.CardSchedule.CardID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardSchedule.CardID(childComplexity), true
+	case "CardSchedule.due":
+		if e.ComplexityRoot.CardSchedule.Due == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardSchedule.Due(childComplexity), true
+	case "CardSchedule.lapses":
+		if e.ComplexityRoot.CardSchedule.Lapses == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardSchedule.Lapses(childComplexity), true
+	case "CardSchedule.lastReview":
+		if e.ComplexityRoot.CardSchedule.LastReview == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardSchedule.LastReview(childComplexity), true
+	case "CardSchedule.reps":
+		if e.ComplexityRoot.CardSchedule.Reps == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardSchedule.Reps(childComplexity), true
+	case "CardSchedule.state":
+		if e.ComplexityRoot.CardSchedule.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardSchedule.State(childComplexity), true
+
 	case "Deck.cards":
 		if e.ComplexityRoot.Deck.Cards == nil {
 			break
@@ -182,6 +230,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Deck.OwnerID(childComplexity), true
 
+	case "Mutation.answerCard":
+		if e.ComplexityRoot.Mutation.AnswerCard == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_answerCard_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AnswerCard(childComplexity, args["input"].(model.AnswerCardInput)), true
 	case "Mutation.createCard":
 		if e.ComplexityRoot.Mutation.CreateCard == nil {
 			break
@@ -279,6 +338,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 	ec := newExecutionContext(opCtx, e, make(chan graphql.DeferredResult))
 	inputUnmarshalers := func() *graphql.InputUnmarshalerIndex {
 		return graphql.NewInputUnmarshalerIndex(
+			graphql.NewInputUnmarshaler("AnswerCardInput", ec.unmarshalInputAnswerCardInput),
 			graphql.NewInputUnmarshaler("CreateCardInput", ec.unmarshalInputCreateCardInput),
 			graphql.NewInputUnmarshaler("CreateDeckInput", ec.unmarshalInputCreateDeckInput),
 			graphql.NewInputUnmarshaler("LoginInput", ec.unmarshalInputLoginInput),
@@ -418,6 +478,50 @@ extend type Query {
 	{Name: "../schema/health.graphqls", Input: `type Query {
     health: String!
 }`, BuiltIn: false},
+	{Name: "../schema/review.graphqls", Input: `"How well the user recalled a card."
+enum Rating {
+    "Forgotten. The card goes back to short (re)learning steps."
+    AGAIN
+    "Recalled, with serious difficulty."
+    HARD
+    "Recalled after some thought."
+    GOOD
+    "Recalled immediately."
+    EASY
+}
+
+"Where a card is in its learning lifecycle."
+enum CardState {
+    NEW
+    LEARNING
+    REVIEW
+    RELEARNING
+}
+
+"One user's progress on one card, and when to review it next."
+type CardSchedule {
+    cardId: ID!
+    state: CardState!
+    "When the card should be reviewed next (RFC 3339)."
+    due: String!
+    "How many times the card has been answered."
+    reps: Int!
+    "How many times the card was forgotten after it had been learned."
+    lapses: Int!
+    "When the card was last answered (RFC 3339), or null if it never was."
+    lastReview: String
+}
+
+input AnswerCardInput {
+    cardId: ID!
+    rating: Rating!
+}
+
+extend type Mutation {
+    "Records how well the authenticated user recalled one of their cards, and returns when to review it next."
+    answerCard(input: AnswerCardInput!): CardSchedule!
+}
+`, BuiltIn: false},
 	{Name: "../schema/user.graphqls", Input: `type User {
     id: ID!
     username: String!
@@ -462,6 +566,24 @@ func (ec *executionContext) childFields_Card(ctx context.Context, field graphql.
 		return ec.fieldContext_Card_createdAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Card", field.Name)
+}
+
+func (ec *executionContext) childFields_CardSchedule(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "cardId":
+		return ec.fieldContext_CardSchedule_cardId(ctx, field)
+	case "state":
+		return ec.fieldContext_CardSchedule_state(ctx, field)
+	case "due":
+		return ec.fieldContext_CardSchedule_due(ctx, field)
+	case "reps":
+		return ec.fieldContext_CardSchedule_reps(ctx, field)
+	case "lapses":
+		return ec.fieldContext_CardSchedule_lapses(ctx, field)
+	case "lastReview":
+		return ec.fieldContext_CardSchedule_lastReview(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CardSchedule", field.Name)
 }
 
 func (ec *executionContext) childFields_Deck(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -607,6 +729,20 @@ func (ec *executionContext) childFields___Type(ctx context.Context, field graphq
 // endregion ************************** internal!.gotpl ***************************
 
 // region    ***************************** args.gotpl *****************************
+
+func (ec *executionContext) field_Mutation_answerCard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.AnswerCardInput, error) {
+			return ec.unmarshalNAnswerCardInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐAnswerCardInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
 
 func (ec *executionContext) field_Mutation_createCard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
@@ -904,6 +1040,144 @@ func (ec *executionContext) fieldContext_Card_createdAt(_ context.Context, field
 	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
 }
 
+func (ec *executionContext) _CardSchedule_cardId(ctx context.Context, field graphql.CollectedField, obj *model.CardSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardSchedule_cardId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CardID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardSchedule_cardId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "ID")
+}
+
+func (ec *executionContext) _CardSchedule_state(ctx context.Context, field graphql.CollectedField, obj *model.CardSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardSchedule_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.CardState) graphql.Marshaler {
+			return ec.marshalNCardState2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardSchedule_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "CardState")
+}
+
+func (ec *executionContext) _CardSchedule_due(ctx context.Context, field graphql.CollectedField, obj *model.CardSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardSchedule_due(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Due, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardSchedule_due(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "String")
+}
+
+func (ec *executionContext) _CardSchedule_reps(ctx context.Context, field graphql.CollectedField, obj *model.CardSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardSchedule_reps(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reps, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int32) graphql.Marshaler {
+			return ec.marshalNInt2int32(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardSchedule_reps(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "Int")
+}
+
+func (ec *executionContext) _CardSchedule_lapses(ctx context.Context, field graphql.CollectedField, obj *model.CardSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardSchedule_lapses(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Lapses, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int32) graphql.Marshaler {
+			return ec.marshalNInt2int32(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardSchedule_lapses(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "Int")
+}
+
+func (ec *executionContext) _CardSchedule_lastReview(ctx context.Context, field graphql.CollectedField, obj *model.CardSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardSchedule_lastReview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastReview, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CardSchedule_lastReview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "String")
+}
+
 func (ec *executionContext) _Deck_id(ctx context.Context, field graphql.CollectedField, obj *model.Deck) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1198,6 +1472,50 @@ func (ec *executionContext) fieldContext_Mutation_createDeck(ctx context.Context
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_createDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_answerCard(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_answerCard(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AnswerCard(ctx, fc.Args["input"].(model.AnswerCardInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CardSchedule) graphql.Marshaler {
+			return ec.marshalNCardSchedule2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardSchedule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_answerCard(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CardSchedule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_answerCard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -2521,6 +2839,55 @@ func (ec *executionContext) fieldContext___Type_isOneOf(_ context.Context, field
 
 // region    **************************** input.gotpl *****************************
 
+func (ec *executionContext) unmarshalInputAnswerCardInput(ctx context.Context, obj any) (model.AnswerCardInput, error) {
+	var it model.AnswerCardInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"cardId", "rating"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "cardId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("cardId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CardID = data
+		case "rating":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("rating"))
+			data, err := ec.unmarshalNRating2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRating(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Rating = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalAnswerCardInput unmarshals raw into the AnswerCardInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalAnswerCardInput(ctx context.Context, raw any) (model.AnswerCardInput, error) {
+	var out model.AnswerCardInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "AnswerCardInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, obj any) (model.CreateCardInput, error) {
 	var it model.CreateCardInput
 	if obj == nil {
@@ -2811,6 +3178,64 @@ func (ec *executionContext) _Card(ctx context.Context, sel ast.SelectionSet, obj
 	return out
 }
 
+var cardScheduleImplementors = []string{"CardSchedule"}
+
+func (ec *executionContext) _CardSchedule(ctx context.Context, sel ast.SelectionSet, obj *model.CardSchedule) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, cardScheduleImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CardSchedule")
+		case "cardId":
+			out.Values[i] = ec._CardSchedule_cardId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._CardSchedule_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "due":
+			out.Values[i] = ec._CardSchedule_due(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reps":
+			out.Values[i] = ec._CardSchedule_reps(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lapses":
+			out.Values[i] = ec._CardSchedule_lapses(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastReview":
+			out.Values[i] = ec._CardSchedule_lastReview(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var deckImplementors = []string{"Deck"}
 
 func (ec *executionContext) _Deck(ctx context.Context, sel ast.SelectionSet, obj *model.Deck) graphql.Marshaler {
@@ -2908,6 +3333,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "createDeck":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createDeck(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "answerCard":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_answerCard(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -3402,6 +3834,11 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) unmarshalNAnswerCardInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐAnswerCardInput(ctx context.Context, v any) (model.AnswerCardInput, error) {
+	res, err := ec.unmarshalInputAnswerCardInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNAuthPayload2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐAuthPayload(ctx context.Context, sel ast.SelectionSet, v *model.AuthPayload) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "AuthPayload!")
@@ -3446,6 +3883,24 @@ func (ec *executionContext) marshalNCard2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋa
 		return graphql.Null
 	}
 	return ec._Card(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCardSchedule2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardSchedule(ctx context.Context, sel ast.SelectionSet, v *model.CardSchedule) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "CardSchedule!")
+		return graphql.Null
+	}
+	return ec._CardSchedule(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNCardState2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardState(ctx context.Context, v any) (model.CardState, error) {
+	var res model.CardState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNCardState2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardState(ctx context.Context, sel ast.SelectionSet, v model.CardState) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNCreateCardInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCreateCardInput(ctx context.Context, v any) (model.CreateCardInput, error) {
@@ -3496,9 +3951,33 @@ func (ec *executionContext) marshalNID2string(ctx context.Context, sel ast.Selec
 	return res
 }
 
+func (ec *executionContext) unmarshalNInt2int32(ctx context.Context, v any) (int32, error) {
+	res, err := graphql.UnmarshalInt32(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNInt2int32(ctx context.Context, sel ast.SelectionSet, v int32) graphql.Marshaler {
+	_ = sel
+	res := graphql.MarshalInt32(v)
+	if res == graphql.Null {
+		graphql.AddInvalidNullFromMarshaler(ctx, "Int!")
+	}
+	return res
+}
+
 func (ec *executionContext) unmarshalNLoginInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐLoginInput(ctx context.Context, v any) (model.LoginInput, error) {
 	res, err := ec.unmarshalInputLoginInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNRating2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRating(ctx context.Context, v any) (model.Rating, error) {
+	var res model.Rating
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNRating2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRating(ctx context.Context, sel ast.SelectionSet, v model.Rating) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNRegisterInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRegisterInput(ctx context.Context, v any) (model.RegisterInput, error) {
