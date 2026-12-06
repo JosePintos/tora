@@ -1,6 +1,6 @@
 # Tora API
 
-Go backend for Tora: a modular monolith that exposes a single GraphQL endpoint. It is organised as DDD bounded contexts (`internal/user`, `internal/deck`, `internal/card`) using hexagonal architecture. Background and decisions live in [`docs/`](../../docs), and contributor and agent conventions in [`CLAUDE.md`](../../CLAUDE.md).
+Go backend for Tora: a modular monolith that exposes a single GraphQL endpoint. It is organised as DDD bounded contexts (`internal/user`, `internal/deck`, `internal/card`, `internal/review`) using hexagonal architecture. Background and decisions live in [`docs/`](../../docs), and contributor and agent conventions in [`CLAUDE.md`](../../CLAUDE.md).
 
 ## Stack
 

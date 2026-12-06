@@ -1,0 +1,23 @@
+---
+paths:
+  - ".github/**"
+  - "apps/api/go.mod"
+  - "apps/api/.golangci.yml"
+---
+
+# CI and dependencies
+
+`.github/workflows/api.yml` runs on pushes to `main` and on pull requests touching `apps/api/**`:
+
+- **Lint:** golangci-lint v2 with `apps/api/.golangci.yml` (includes `go vet`, `errorlint`, `gosec`).
+- **Test:** build, unit tests with `-race`, then integration tests with `-p 1` against a `postgres:17` service on port 5433.
+- **Codegen drift:** fails if `go mod tidy -diff` reports changes or if `sqlc generate` plus `go tool gqlgen generate` changes any file.
+- **Vulnerability check:** `govulncheck`, which fails only on reachable vulnerabilities.
+
+Conventions:
+
+- Pin third-party actions to a full commit SHA with the tag in a comment. Keep `permissions: contents: read` unless a job needs more.
+- golangci-lint, govulncheck and sqlc versions are pinned as plain text in the workflow. Dependabot doesn't update them; change them deliberately and keep local tools on the same versions.
+- Fix lint findings instead of silencing them. A `//nolint:<linter>` needs a reason in the comment.
+- The `go` line in `go.mod` sets CI's Go version, and Dependabot doesn't raise it. Raise it when a Go security release ships (`govulncheck` reports when).
+- Dependabot opens one grouped PR per week for Go modules and one for Actions, after a 5-day cooldown (security updates skip it). Review major-version bumps of go-fsrs by hand: FSRS versions change the model.
