@@ -287,6 +287,15 @@ func (m *mockCardRepository) ListByDecks(_ context.Context, deckIDs []uuid.UUID)
 	return result, nil
 }
 
+func (m *mockCardRepository) GetByID(_ context.Context, id uuid.UUID) (*carddomain.Card, error) {
+	for _, card := range m.created {
+		if card.ID == id {
+			return card, nil
+		}
+	}
+	return nil, nil
+}
+
 func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card) error {
 	m.created = append(m.created, card)
 	return nil

@@ -447,11 +447,14 @@ The `card` context covers front/back cards. Users can add cards to their own dec
 The `review` context schedules reviews with FSRS (`docs/adrs/review-scheduling.md`). So far it has:
 
 - **Domain:** `Rating`, `State`, `Schedule` (one per user and card) and `Review` (an entry in the append-only review log). `NewReview` enforces the rules that hold for any algorithm: valid rating, same user and card, reviews in order, reps up by one, last review now, and due not in the past.
-- **Ports:** `Clock`, `Scheduler` and `ReviewRepository`.
+- **Ports:** `Clock`, `Scheduler`, `ReviewRepository` and `CardAccess`.
+- **Card access:** `CardAccess.EnsureCanReview` is implemented by `review/infrastructure/cardaccess`, which calls `CardService.GetOwned` and turns `cardservices.ErrCardNotFound` into the review context's `ports.ErrCardNotFound`. `GetOwned` gives a card owned by another user (through its deck) the same `NOT_FOUND` as a missing one.
+- **Clock:** `platform/clock.System` is the production `Clock`. It returns UTC truncated to microseconds, so times round-trip through Postgres unchanged.
 - **FSRS adapter:** `review/infrastructure/fsrs` implements `Scheduler` with `go-fsrs/v4` (FSRS-6), 90% desired retention and fuzzing on. It is the only package that imports go-fsrs. It maps every type explicitly, and converts counters between `int` and `uint64` with range checks. Its tests check behaviour (the domain rules hold, intervals grow, `Again` is a lapse), not FSRS's exact numbers, which change between versions.
 - **Persistence:** migration `000006` adds `card_schedules` (key `(user_id, card_id)`, a row only after the first review) and the append-only `reviews` log. `review/infrastructure/persistence/postgres` saves an answer in one transaction, with an optimistic compare-and-set on `last_review`. A concurrent or stale answer saves nothing and returns `domain.ErrReviewConflict` (`CONFLICT`).
+- **Service:** `ReviewService.Answer` validates the rating, checks card access, reads the clock once, starts from the stored schedule (or a New one), asks the `Scheduler` for the next one, builds the `Review` with `NewReview` and saves both. A card can be answered before it is due. A conflict is returned to the client, not retried. It is wired in `platform/bootstrap`.
 
-The service and the GraphQL API come next.
+The GraphQL API (answering a card, listing due cards) comes next.
 
 Verify the actual code before assuming this status is still current, and update this section as features progress.
 

@@ -134,3 +134,30 @@ func TestListByDecks(t *testing.T) {
 		t.Fatalf("expected deck A's cards oldest first, got %v", got)
 	}
 }
+
+func TestGetByID(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(queries)
+
+	card, err := domain.NewCard(createDeck(t, queries), "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	if err := repo.Create(context.Background(), card); err != nil {
+		t.Fatalf("failed to create card: %v", err)
+	}
+
+	got, err := repo.GetByID(context.Background(), card.ID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got == nil || got.ID != card.ID || got.DeckID != card.DeckID || got.Front != card.Front || got.Back != card.Back {
+		t.Fatalf("expected the stored card, got %+v", got)
+	}
+
+	missing, err := repo.GetByID(context.Background(), uuid.New())
+	if err != nil || missing != nil {
+		t.Fatalf("expected (nil, nil) for a missing card, got %+v, %v", missing, err)
+	}
+}

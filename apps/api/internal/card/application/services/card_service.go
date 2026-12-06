@@ -2,12 +2,19 @@ package services
 
 import (
 	"context"
+	"errors"
 
+	"github.com/JosePintos/tora/apps/api/internal/apperror"
 	"github.com/JosePintos/tora/apps/api/internal/card/application/commands"
 	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/google/uuid"
 )
+
+// ErrCardNotFound is returned when a card doesn't exist or is in a deck the user
+// doesn't own. Both cases look the same, so card IDs of other users can't be
+// probed.
+var ErrCardNotFound = apperror.New(apperror.NotFound, "card not found")
 
 type CardService struct {
 	cardRepository ports.CardRepository
@@ -76,4 +83,28 @@ func (s *CardService) ListByDecks(ctx context.Context, userID uuid.UUID, deckIDs
 	}
 
 	return result, nil
+}
+
+// GetOwned returns the card if it is in a deck the user owns, or
+// ErrCardNotFound. Other contexts use it to check access to a card, for example
+// before reviewing it.
+func (s *CardService) GetOwned(ctx context.Context, userID, cardID uuid.UUID) (*domain.Card, error) {
+	card, err := s.cardRepository.GetByID(ctx, cardID)
+	if err != nil {
+		return nil, err
+	}
+	if card == nil {
+		return nil, ErrCardNotFound
+	}
+
+	// A card belongs to whoever owns its deck. Not owning the deck must look
+	// exactly like the card not existing.
+	err = s.deckAccess.EnsureOwnsDeck(ctx, userID, card.DeckID)
+	if errors.Is(err, ports.ErrDeckNotFound) {
+		return nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return card, nil
 }

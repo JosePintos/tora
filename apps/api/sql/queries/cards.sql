@@ -17,3 +17,8 @@ SELECT *
 FROM cards
 WHERE deck_id = ANY(@deck_ids::uuid[])
 ORDER BY deck_id, created_at ASC, id ASC;
+
+-- name: GetCardByID :one
+SELECT *
+FROM cards
+WHERE id = $1;

@@ -44,6 +44,25 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 	return i, err
 }
 
+const getCardByID = `-- name: GetCardByID :one
+SELECT id, deck_id, front, back, created_at
+FROM cards
+WHERE id = $1
+`
+
+func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error) {
+	row := q.db.QueryRow(ctx, getCardByID, id)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.DeckID,
+		&i.Front,
+		&i.Back,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listCardsByDeck = `-- name: ListCardsByDeck :many
 SELECT id, deck_id, front, back, created_at
 FROM cards
