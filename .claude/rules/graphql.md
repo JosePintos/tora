@@ -28,7 +28,7 @@ Everything GraphQL lives in `apps/api/internal/interfaces/graphql/`: `schema/` (
 
 - Configure the server explicitly. Don't use the deprecated `handler.NewDefaultServer`.
 - POST transport only: no GET, WebSocket, multipart or automatic persisted queries until a feature needs one.
-- `extension.FixedComplexityLimit(ComplexityLimit)` rejects expensive operations. When a list field gets pagination arguments, give it a complexity function that multiplies by the page size.
+- `extension.FixedComplexityLimit(ComplexityLimit)` rejects expensive operations. When a list field gets pagination arguments, price it with `pagedComplexity` (page size × children) in `newGraphQLServer`.
 - Introspection is on only when `APP_ENV=development`. Otherwise `guard.NoIntrospection` rejects `__schema` and `__type` with `GRAPHQL_VALIDATION_FAILED`. `__typename` is always allowed.
 - There is no depth limit because the schema has no cycles. Add one if a cycle is introduced (for example `Card.deck`).
 - `router_hardening_test.go` covers each rule; extend it when a rule changes.

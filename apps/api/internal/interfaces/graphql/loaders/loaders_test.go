@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/auth"
 	"github.com/google/uuid"
@@ -21,6 +22,7 @@ type mockCardLister struct {
 	batches [][]uuid.UUID
 	userIDs []uuid.UUID
 	cards   map[uuid.UUID][]*domain.Card
+	byID    map[uuid.UUID]*domain.Card
 	err     error
 }
 
@@ -30,6 +32,14 @@ func (m *mockCardLister) ListByDecks(_ context.Context, userID uuid.UUID, deckID
 	m.batches = append(m.batches, deckIDs)
 	m.userIDs = append(m.userIDs, userID)
 	return m.cards, m.err
+}
+
+func (m *mockCardLister) GetOwnedMany(_ context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]*domain.Card, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.batches = append(m.batches, cardIDs)
+	m.userIDs = append(m.userIDs, userID)
+	return m.byID, m.err
 }
 
 func card(t *testing.T, deckID uuid.UUID, front string) *domain.Card {
@@ -151,5 +161,71 @@ func TestMiddleware_FreshLoadersPerRequestOnlyWhenAuthenticated(t *testing.T) {
 	}
 	if seen[2] != nil {
 		t.Fatal("expected unauthenticated requests to get no loaders")
+	}
+}
+
+// loadCardsConcurrently calls CardByID.Load once per ID from separate
+// goroutines, the way gqlgen runs the ScheduledCard.card resolvers of a page.
+func loadCardsConcurrently(l *Loaders, cardIDs []uuid.UUID) ([]*domain.Card, []error) {
+	results := make([]*domain.Card, len(cardIDs))
+	errs := make([]error, len(cardIDs))
+	var wg sync.WaitGroup
+	for i, id := range cardIDs {
+		wg.Go(func() {
+			results[i], errs[i] = l.CardByID.Load(context.Background(), id)
+		})
+	}
+	wg.Wait()
+	return results, errs
+}
+
+func TestCardByID_BatchesConcurrentLoadsIntoOneCall(t *testing.T) {
+	userID := uuid.New()
+	cardIDs := make([]uuid.UUID, 30)
+	byID := map[uuid.UUID]*domain.Card{}
+	for i := range cardIDs {
+		c := card(t, uuid.New(), "front")
+		cardIDs[i] = c.ID
+		byID[c.ID] = c
+	}
+	lister := &mockCardLister{byID: byID}
+
+	results, errs := loadCardsConcurrently(New(lister, userID), cardIDs)
+
+	if len(lister.batches) != 1 || len(lister.batches[0]) != 30 || lister.userIDs[0] != userID {
+		t.Fatalf("expected one call with all 30 cards for the request's user, got %d calls", len(lister.batches))
+	}
+	for i, id := range cardIDs {
+		if errs[i] != nil || results[i] == nil || results[i].ID != id {
+			t.Fatalf("card %d: expected card %v, got %v (err %v)", i, id, results[i], errs[i])
+		}
+	}
+}
+
+func TestCardByID_MissingCardFailsOnlyItsOwnKey(t *testing.T) {
+	present := card(t, uuid.New(), "front")
+	missing := uuid.New()
+	lister := &mockCardLister{byID: map[uuid.UUID]*domain.Card{present.ID: present}}
+
+	results, errs := loadCardsConcurrently(New(lister, uuid.New()), []uuid.UUID{present.ID, missing})
+
+	if errs[0] != nil || results[0] != present {
+		t.Fatalf("expected the existing card to load, got %v (err %v)", results[0], errs[0])
+	}
+	if !errors.Is(errs[1], cardservices.ErrCardNotFound) {
+		t.Fatalf("expected ErrCardNotFound for the missing card, got %v", errs[1])
+	}
+}
+
+func TestCardByID_ServiceErrorFailsTheWholeBatch(t *testing.T) {
+	errDatabase := errors.New("connection refused")
+	lister := &mockCardLister{err: errDatabase}
+
+	_, errs := loadCardsConcurrently(New(lister, uuid.New()), []uuid.UUID{uuid.New(), uuid.New()})
+
+	for i, err := range errs {
+		if !errors.Is(err, errDatabase) {
+			t.Fatalf("key %d: expected the service error, got %v", i, err)
+		}
 	}
 }

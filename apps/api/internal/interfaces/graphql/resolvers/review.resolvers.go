@@ -7,8 +7,11 @@ package resolvers
 
 import (
 	"context"
+	"errors"
 
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/auth"
+	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/generated"
+	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/loaders"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/mapper"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/model"
 	"github.com/JosePintos/tora/apps/api/internal/review/application/commands"
@@ -37,3 +40,74 @@ func (r *mutationResolver) AnswerCard(ctx context.Context, input model.AnswerCar
 
 	return mapper.ToGraphQLCardSchedule(schedule)
 }
+
+// DueCards is the resolver for the dueCards field.
+func (r *queryResolver) DueCards(ctx context.Context, first *int32, after *string) (*model.ScheduledCardConnection, error) {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
+		return nil, auth.ErrUnauthenticated
+	}
+
+	size, position, err := pageArgs(first, after)
+	if err != nil {
+		return nil, err
+	}
+
+	page, err := r.Container.ReviewService.ListDue(ctx, userID, position, size)
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToScheduledCardConnection(page.Schedules, page.HasNextPage)
+}
+
+// NewCards is the resolver for the newCards field.
+func (r *queryResolver) NewCards(ctx context.Context, first *int32, after *string) (*model.ScheduledCardConnection, error) {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
+		return nil, auth.ErrUnauthenticated
+	}
+
+	size, position, err := pageArgs(first, after)
+	if err != nil {
+		return nil, err
+	}
+
+	page, err := r.Container.ReviewService.ListNew(ctx, userID, position, size)
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToScheduledCardConnection(page.Schedules, page.HasNextPage)
+}
+
+// Card is the resolver for the card field.
+func (r *scheduledCardResolver) Card(ctx context.Context, obj *model.ScheduledCard) (*model.Card, error) {
+	if _, ok := auth.UserIDFromContext(ctx); !ok {
+		return nil, auth.ErrUnauthenticated
+	}
+
+	loader := loaders.For(ctx)
+	if loader == nil {
+		return nil, errors.New("card loader missing from request context")
+	}
+
+	cardID, err := mapper.ParseID(obj.Schedule.CardID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Doesn't query yet: the loader collects the card IDs of every edge in the
+	// page and loads them in one batch.
+	card, err := loader.CardByID.Load(ctx, cardID)
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToGraphQLCard(card), nil
+}
+
+// ScheduledCard returns generated.ScheduledCardResolver implementation.
+func (r *Resolver) ScheduledCard() generated.ScheduledCardResolver { return &scheduledCardResolver{r} }
+
+type scheduledCardResolver struct{ *Resolver }

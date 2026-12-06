@@ -272,6 +272,7 @@ type mockCardRepository struct {
 	created          []*carddomain.Card
 	listByDeckCalls  int
 	listByDecksCalls int
+	listByIDsCalls   int
 }
 
 func (m *mockCardRepository) ListByDecks(_ context.Context, deckIDs []uuid.UUID) ([]*carddomain.Card, error) {
@@ -294,6 +295,19 @@ func (m *mockCardRepository) GetByID(_ context.Context, id uuid.UUID) (*carddoma
 		}
 	}
 	return nil, nil
+}
+
+func (m *mockCardRepository) ListByIDs(_ context.Context, ids []uuid.UUID) ([]*carddomain.Card, error) {
+	m.listByIDsCalls++
+	var result []*carddomain.Card
+	for _, card := range m.created {
+		for _, id := range ids {
+			if card.ID == id {
+				result = append(result, card)
+			}
+		}
+	}
+	return result, nil
 }
 
 func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card) error {

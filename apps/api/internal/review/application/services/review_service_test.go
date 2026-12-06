@@ -22,6 +22,9 @@ func (c *fixedClock) Now() time.Time { return c.now }
 type MockReviewRepository struct {
 	GetScheduleFn func(ctx context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error)
 	SaveReviewFn  func(ctx context.Context, review *domain.Review, after domain.Schedule) error
+	ListDueFn     func(ctx context.Context, userID uuid.UUID, now time.Time, after *ports.Position, limit int) ([]domain.Schedule, error)
+	ListNewFn     func(ctx context.Context, userID uuid.UUID, after *ports.Position, limit int) ([]domain.Schedule, error)
+	ListCalls     int
 	SaveCalls     int
 }
 
@@ -41,6 +44,22 @@ func (m *MockReviewRepository) SaveReview(ctx context.Context, review *domain.Re
 }
 
 func (m *MockReviewRepository) ListReviews(context.Context, uuid.UUID, uuid.UUID) ([]*domain.Review, error) {
+	return nil, nil
+}
+
+func (m *MockReviewRepository) ListDue(ctx context.Context, userID uuid.UUID, now time.Time, after *ports.Position, limit int) ([]domain.Schedule, error) {
+	m.ListCalls++
+	if m.ListDueFn != nil {
+		return m.ListDueFn(ctx, userID, now, after, limit)
+	}
+	return nil, nil
+}
+
+func (m *MockReviewRepository) ListNew(ctx context.Context, userID uuid.UUID, after *ports.Position, limit int) ([]domain.Schedule, error) {
+	m.ListCalls++
+	if m.ListNewFn != nil {
+		return m.ListNewFn(ctx, userID, after, limit)
+	}
 	return nil, nil
 }
 

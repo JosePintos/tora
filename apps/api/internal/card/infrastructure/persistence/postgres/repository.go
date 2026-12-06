@@ -72,3 +72,21 @@ func (r *Repository) ListByDecks(ctx context.Context, deckIDs []uuid.UUID) ([]*d
 }
 
 var _ ports.CardRepository = (*Repository)(nil)
+
+func (r *Repository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error) {
+	pgIDs := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		pgIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
+	}
+
+	cards, err := r.queries.ListCardsByIDs(ctx, pgIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]*domain.Card, 0, len(cards))
+	for _, card := range cards {
+		result = append(result, toDomain(card))
+	}
+	return result, nil
+}

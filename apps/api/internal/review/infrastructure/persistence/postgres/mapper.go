@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
+	"github.com/JosePintos/tora/apps/api/internal/review/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/review/domain"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -186,4 +187,22 @@ func fromTimestamp(ts pgtype.Timestamptz) time.Time {
 		return time.Time{}
 	}
 	return ts.Time.UTC()
+}
+
+// fromPosition turns a pagination position into the (time, id) pair the
+// keyset queries compare rows with. Without a position, '-infinity' sorts
+// before every real time, so the first page starts at the beginning.
+func fromPosition(after *ports.Position) (pgtype.Timestamptz, pgtype.UUID) {
+	if after == nil {
+		return pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true}, toUUID(uuid.Nil)
+	}
+	return pgtype.Timestamptz{Time: after.Due, Valid: true}, toUUID(after.CardID)
+}
+
+// toLimit converts a page size for the LIMIT parameter.
+func toLimit(limit int) (int32, error) {
+	if limit < 1 || limit > math.MaxInt32 {
+		return 0, fmt.Errorf("limit %d: %w", limit, errUnmappable)
+	}
+	return int32(limit), nil
 }

@@ -18,14 +18,17 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/guard"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/loaders"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
+	reviewservices "github.com/JosePintos/tora/apps/api/internal/review/application/services"
 )
 
 // ComplexityLimit caps how expensive a single operation may be. Every field
 // costs 1 plus its children, so `{ decks { name cards { front back } } }`
-// costs 5. The limit leaves plenty of room for real queries while rejecting
-// amplification attacks, such as one query that repeats `decks { cards }`
-// under hundreds of aliases.
-const ComplexityLimit = 200
+// costs 5. A paginated field costs its children times the page size (see
+// pagedComplexity), so a full page of 50 due cards with every field costs
+// about 700. The limit fits that page while rejecting amplification attacks,
+// such as one query that repeats `dueCards` or `decks { cards }` under many
+// aliases.
+const ComplexityLimit = 1000
 
 // RouterOptions holds settings that differ between environments.
 type RouterOptions struct {
@@ -52,7 +55,10 @@ func NewRouter(resolver *resolvers.Resolver, logger *slog.Logger, opts RouterOpt
 // multipart transports, automatic persisted queries and introspection, none of
 // which Tora uses.
 func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts RouterOptions) *handler.Server {
-	srv := handler.New(generated.NewExecutableSchema(generated.Config{Resolvers: resolver}))
+	cfg := generated.Config{Resolvers: resolver}
+	cfg.Complexity.Query.DueCards = pagedComplexity
+	cfg.Complexity.Query.NewCards = pagedComplexity
+	srv := handler.New(generated.NewExecutableSchema(cfg))
 
 	srv.AddTransport(transport.POST{})
 
@@ -71,4 +77,17 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	srv.SetRecoverFunc(errorpresenter.Recover(logger))
 
 	return srv
+}
+
+// pagedComplexity prices a paginated list as its children times the page
+// size: 50 cards cost 50 times one card. Without it a page costs the same as a
+// single item, and the complexity limit couldn't bound list sizes. A size
+// above the maximum is priced at the maximum; the service rejects it anyway.
+func pagedComplexity(childComplexity int, first *int32, _ *string) int {
+	size := resolvers.DefaultPageSize
+	if first != nil {
+		size = int(*first)
+	}
+	size = max(1, min(size, reviewservices.MaxPageSize))
+	return childComplexity * size
 }

@@ -108,3 +108,43 @@ func (s *CardService) GetOwned(ctx context.Context, userID, cardID uuid.UUID) (*
 	}
 	return card, nil
 }
+
+// GetOwnedMany is the batch version of GetOwned: it returns the cards with the
+// given IDs, keyed by ID, checking ownership of all their decks at once. IDs
+// of cards that don't exist are left out of the map.
+//
+// If any card is in a deck the user doesn't own, the whole call fails with
+// ErrCardNotFound, so one batch can't reveal another user's cards.
+func (s *CardService) GetOwnedMany(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]*domain.Card, error) {
+	result := make(map[uuid.UUID]*domain.Card, len(cardIDs))
+	if len(cardIDs) == 0 {
+		return result, nil
+	}
+
+	cards, err := s.cardRepository.ListByIDs(ctx, cardIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[uuid.UUID]bool)
+	var deckIDs []uuid.UUID
+	for _, card := range cards {
+		result[card.ID] = card
+		if !seen[card.DeckID] {
+			seen[card.DeckID] = true
+			deckIDs = append(deckIDs, card.DeckID)
+		}
+	}
+	if len(deckIDs) == 0 {
+		return result, nil
+	}
+
+	err = s.deckAccess.EnsureOwnsDecks(ctx, userID, deckIDs)
+	if errors.Is(err, ports.ErrDeckNotFound) {
+		return nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}

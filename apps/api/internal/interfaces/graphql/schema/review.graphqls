@@ -22,7 +22,7 @@ enum CardState {
 type CardSchedule {
     cardId: ID!
     state: CardState!
-    "When the card should be reviewed next (RFC 3339)."
+    "When the card should be reviewed next (RFC 3339). A NEW card has been due since it was created."
     due: String!
     "How many times the card has been answered."
     reps: Int!
@@ -40,4 +40,43 @@ input AnswerCardInput {
 extend type Mutation {
     "Records how well the authenticated user recalled one of their cards, and returns when to review it next."
     answerCard(input: AnswerCardInput!): CardSchedule!
+}
+
+"A card together with the authenticated user's schedule for it."
+type ScheduledCard {
+    card: Card!
+    schedule: CardSchedule!
+}
+
+type ScheduledCardEdge {
+    "Pass it as `after` to get the cards that follow this one."
+    cursor: String!
+    node: ScheduledCard!
+}
+
+"A page of scheduled cards (Relay cursor connection)."
+type ScheduledCardConnection {
+    edges: [ScheduledCardEdge!]!
+    pageInfo: PageInfo!
+}
+
+type PageInfo {
+    hasNextPage: Boolean!
+    "The cursor of the last edge, or null if the page is empty."
+    endCursor: String
+}
+
+extend type Query {
+    """
+    The authenticated user's cards whose review is due now, most overdue first.
+    Cards never reviewed are listed by `newCards` instead.
+    `first` is the page size, from 1 to 50.
+    """
+    dueCards(first: Int = 20, after: String): ScheduledCardConnection!
+
+    """
+    The authenticated user's cards that have never been reviewed, oldest first.
+    `first` is the page size, from 1 to 50.
+    """
+    newCards(first: Int = 20, after: String): ScheduledCardConnection!
 }

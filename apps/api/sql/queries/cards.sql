@@ -22,3 +22,9 @@ ORDER BY deck_id, created_at ASC, id ASC;
 SELECT *
 FROM cards
 WHERE id = $1;
+
+-- name: ListCardsByIDs :many
+-- Cards by ID in one query (used by the DataLoader for ScheduledCard.card).
+SELECT *
+FROM cards
+WHERE id = ANY(@ids::uuid[]);

@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/review/domain"
 	"github.com/google/uuid"
@@ -23,4 +24,22 @@ type ReviewRepository interface {
 
 	// ListReviews returns the user's reviews of a card, oldest first.
 	ListReviews(ctx context.Context, userID, cardID uuid.UUID) ([]*domain.Review, error)
+
+	// ListDue returns up to limit of the user's schedules that are due at now,
+	// ordered by (Due, CardID), starting strictly after `after` (nil for the
+	// first page).
+	ListDue(ctx context.Context, userID uuid.UUID, now time.Time, after *Position, limit int) ([]domain.Schedule, error)
+
+	// ListNew returns up to limit of the user's cards that have never been
+	// reviewed, as New schedules whose Due is the card's creation time, ordered
+	// by (Due, CardID), starting strictly after `after` (nil for the first page).
+	ListNew(ctx context.Context, userID uuid.UUID, after *Position, limit int) ([]domain.Schedule, error)
+}
+
+// Position is a place in a list of schedules ordered by (Due, CardID). It's
+// what a pagination cursor stands for: the next page starts strictly after it.
+// CardID breaks ties between schedules due at the same instant.
+type Position struct {
+	Due    time.Time
+	CardID uuid.UUID
 }

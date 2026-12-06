@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
 	"github.com/JosePintos/tora/apps/api/internal/review/application/ports"
@@ -120,4 +121,59 @@ func (r *Repository) ListReviews(ctx context.Context, userID, cardID uuid.UUID) 
 		reviews = append(reviews, review)
 	}
 	return reviews, nil
+}
+
+func (r *Repository) ListDue(ctx context.Context, userID uuid.UUID, now time.Time, after *ports.Position, limit int) ([]domain.Schedule, error) {
+	maxRows, err := toLimit(limit)
+	if err != nil {
+		return nil, err
+	}
+	afterDue, afterCardID := fromPosition(after)
+
+	rows, err := r.queries.ListDueCardSchedules(ctx, sqlc.ListDueCardSchedulesParams{
+		UserID:      toUUID(userID),
+		Now:         toTimestamp(now),
+		AfterDue:    afterDue,
+		AfterCardID: afterCardID,
+		MaxRows:     maxRows,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	schedules := make([]domain.Schedule, 0, len(rows))
+	for _, row := range rows {
+		schedule, err := scheduleToDomain(row)
+		if err != nil {
+			return nil, fmt.Errorf("card schedule of user %s card %s: %w", userID, uuid.UUID(row.CardID.Bytes), err)
+		}
+		schedules = append(schedules, schedule)
+	}
+	return schedules, nil
+}
+
+func (r *Repository) ListNew(ctx context.Context, userID uuid.UUID, after *ports.Position, limit int) ([]domain.Schedule, error) {
+	maxRows, err := toLimit(limit)
+	if err != nil {
+		return nil, err
+	}
+	afterCreatedAt, afterCardID := fromPosition(after)
+
+	rows, err := r.queries.ListNewCards(ctx, sqlc.ListNewCardsParams{
+		UserID:         toUUID(userID),
+		AfterCreatedAt: afterCreatedAt,
+		AfterCardID:    afterCardID,
+		MaxRows:        maxRows,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	schedules := make([]domain.Schedule, 0, len(rows))
+	for _, row := range rows {
+		// A card with no schedule row is New. It has been due since it was
+		// created, which is also what the list is ordered by.
+		schedules = append(schedules, domain.NewSchedule(userID, row.ID.Bytes, fromTimestamp(row.CreatedAt)))
+	}
+	return schedules, nil
 }

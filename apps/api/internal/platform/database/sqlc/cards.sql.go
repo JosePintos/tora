@@ -131,3 +131,36 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 	}
 	return items, nil
 }
+
+const listCardsByIDs = `-- name: ListCardsByIDs :many
+SELECT id, deck_id, front, back, created_at
+FROM cards
+WHERE id = ANY($1::uuid[])
+`
+
+// Cards by ID in one query (used by the DataLoader for ScheduledCard.card).
+func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listCardsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Card
+	for rows.Next() {
+		var i Card
+		if err := rows.Scan(
+			&i.ID,
+			&i.DeckID,
+			&i.Front,
+			&i.Back,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

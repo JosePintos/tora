@@ -128,6 +128,129 @@ func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) erro
 	return err
 }
 
+const listDueCardSchedules = `-- name: ListDueCardSchedules :many
+SELECT user_id, card_id, state, due, stability, difficulty, steps_left, reps, lapses, last_review
+FROM card_schedules
+WHERE user_id = $1
+  AND due <= $2
+  AND (due, card_id) > ($3::timestamptz, $4::uuid)
+ORDER BY due, card_id
+LIMIT $5
+`
+
+type ListDueCardSchedulesParams struct {
+	UserID      pgtype.UUID
+	Now         pgtype.Timestamptz
+	AfterDue    pgtype.Timestamptz
+	AfterCardID pgtype.UUID
+	MaxRows     int32
+}
+
+// ListDueCardSchedules is one page of the user's cards that are due by @now,
+// oldest due first. It's keyset pagination: a page starts strictly after the
+// (due, card_id) of the previous page's last row, so it costs the same however
+// deep the page is (OFFSET would read and discard every earlier row). The row
+// comparison and the ORDER BY match idx_card_schedules_user_id_due. The first
+// page passes '-infinity' as @after_due.
+//
+// It reads only the review context's own table: schedules are created after an
+// ownership check and are deleted with their card.
+func (q *Queries) ListDueCardSchedules(ctx context.Context, arg ListDueCardSchedulesParams) ([]CardSchedule, error) {
+	rows, err := q.db.Query(ctx, listDueCardSchedules,
+		arg.UserID,
+		arg.Now,
+		arg.AfterDue,
+		arg.AfterCardID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CardSchedule
+	for rows.Next() {
+		var i CardSchedule
+		if err := rows.Scan(
+			&i.UserID,
+			&i.CardID,
+			&i.State,
+			&i.Due,
+			&i.Stability,
+			&i.Difficulty,
+			&i.StepsLeft,
+			&i.Reps,
+			&i.Lapses,
+			&i.LastReview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNewCards = `-- name: ListNewCards :many
+SELECT c.id, c.created_at
+FROM cards c
+JOIN decks d ON d.id = c.deck_id
+WHERE d.owner_id = $1
+  AND NOT EXISTS (
+      SELECT 1
+      FROM card_schedules s
+      WHERE s.user_id = $1 AND s.card_id = c.id
+  )
+  AND (c.created_at, c.id) > ($2::timestamptz, $3::uuid)
+ORDER BY c.created_at, c.id
+LIMIT $4
+`
+
+type ListNewCardsParams struct {
+	UserID         pgtype.UUID
+	AfterCreatedAt pgtype.Timestamptz
+	AfterCardID    pgtype.UUID
+	MaxRows        int32
+}
+
+type ListNewCardsRow struct {
+	ID        pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+// ListNewCards is one page of the user's cards that have never been reviewed,
+// oldest first, with the same keyset pagination on (created_at, id).
+//
+// Deliberate trade-off (docs/adrs/review-scheduling.md): this is the one query
+// in the review context that reads the card context's tables. "Cards with no
+// schedule" can't be paginated efficiently across two services, so it joins
+// cards and decks here instead of asking the card context for every card ID.
+func (q *Queries) ListNewCards(ctx context.Context, arg ListNewCardsParams) ([]ListNewCardsRow, error) {
+	rows, err := q.db.Query(ctx, listNewCards,
+		arg.UserID,
+		arg.AfterCreatedAt,
+		arg.AfterCardID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNewCardsRow
+	for rows.Next() {
+		var i ListNewCardsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewsByCard = `-- name: ListReviewsByCard :many
 SELECT id, user_id, card_id, rating, reviewed_at, prev_state, prev_due, prev_stability, prev_difficulty, prev_steps_left, prev_reps, prev_lapses, prev_last_review
 FROM reviews

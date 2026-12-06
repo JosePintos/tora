@@ -30,7 +30,7 @@ type Card struct {
 type CardSchedule struct {
 	CardID string    `json:"cardId"`
 	State  CardState `json:"state"`
-	// When the card should be reviewed next (RFC 3339).
+	// When the card should be reviewed next (RFC 3339). A NEW card has been due since it was created.
 	Due string `json:"due"`
 	// How many times the card has been answered.
 	Reps int32 `json:"reps"`
@@ -67,12 +67,36 @@ type LoginInput struct {
 type Mutation struct {
 }
 
+type PageInfo struct {
+	HasNextPage bool `json:"hasNextPage"`
+	// The cursor of the last edge, or null if the page is empty.
+	EndCursor *string `json:"endCursor,omitempty"`
+}
+
 type Query struct {
 }
 
 type RegisterInput struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+}
+
+// A card together with the authenticated user's schedule for it.
+type ScheduledCard struct {
+	Card     *Card         `json:"card"`
+	Schedule *CardSchedule `json:"schedule"`
+}
+
+// A page of scheduled cards (Relay cursor connection).
+type ScheduledCardConnection struct {
+	Edges    []*ScheduledCardEdge `json:"edges"`
+	PageInfo *PageInfo            `json:"pageInfo"`
+}
+
+type ScheduledCardEdge struct {
+	// Pass it as `after` to get the cards that follow this one.
+	Cursor string         `json:"cursor"`
+	Node   *ScheduledCard `json:"node"`
 }
 
 type User struct {

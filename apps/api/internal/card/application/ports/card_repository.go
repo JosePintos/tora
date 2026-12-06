@@ -15,4 +15,7 @@ type CardRepository interface {
 	// ListByDecks returns the cards of all the given decks in one query,
 	// ordered like ListByDeck within each deck.
 	ListByDecks(ctx context.Context, deckIDs []uuid.UUID) ([]*domain.Card, error)
+	// ListByIDs returns the cards with the given IDs that exist, in no particular
+	// order. Missing IDs are left out, not reported as errors.
+	ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error)
 }
