@@ -57,3 +57,27 @@ func TestBcryptHasher_PasswordLengthLimit(t *testing.T) {
 		})
 	}
 }
+
+// Compare must not fail or error out on passwords longer than bcrypt reads, and
+// it still needs the whole stored password to match.
+func TestBcryptHasher_CompareLongPassword(t *testing.T) {
+	hasher := NewBcryptHasher()
+	stored := strings.Repeat("a", 72)
+	hash, err := hasher.Hash(stored)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	// bcrypt ignores bytes after the 72nd, so extra input after the full
+	// stored password still matches. Documented in Compare.
+	if err := hasher.Compare(hash, stored+"extra"); err != nil {
+		t.Fatalf("expected input beyond 72 bytes to be ignored, got %v", err)
+	}
+	// A long input that differs within the first 72 bytes never matches.
+	if err := hasher.Compare(hash, strings.Repeat("b", 200)); err == nil {
+		t.Fatal("expected a different long password not to match")
+	}
+	if err := hasher.Compare(hash, strings.Repeat("a", 71)+"b"+"extra"); err == nil {
+		t.Fatal("expected a difference inside the first 72 bytes not to match")
+	}
+}

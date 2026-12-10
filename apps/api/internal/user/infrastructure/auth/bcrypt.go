@@ -31,8 +31,10 @@ func (b *BcryptHasher) Hash(password string) (string, error) {
 	return string(hash), nil
 }
 
-// Compare only reads the first 72 bytes of a longer password, which is safe:
-// such a password could never have been hashed by Hash.
+// Compare ignores everything after the first 72 bytes of password (bcrypt's
+// own behaviour). So a stored 72-byte password also matches any longer input
+// that starts with it. That is harmless: matching still requires all 72
+// stored bytes, and Hash never stores a longer password.
 func (b *BcryptHasher) Compare(hash string, password string) error {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
 }
