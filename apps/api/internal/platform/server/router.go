@@ -30,6 +30,12 @@ import (
 // aliases.
 const ComplexityLimit = 1000
 
+// MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
+// are a few KB at most (a card side is at most 1000 characters, about 4 KB),
+// so the cap only stops a client from making the server read and parse an
+// unbounded body.
+const MaxRequestBodyBytes = 1 << 20
+
 // RouterOptions holds settings that differ between environments.
 type RouterOptions struct {
 	// Introspection allows __schema and __type queries. Enable it only in
@@ -42,10 +48,11 @@ func NewRouter(resolver *resolvers.Resolver, logger *slog.Logger, opts RouterOpt
 
 	mux.HandleFunc("/health", handlers.HealthHandler)
 
-	mux.Handle("/query", auth.AuthMiddleware(resolver.Container.TokenProvider,
+	mux.Handle("/query", http.MaxBytesHandler(auth.AuthMiddleware(resolver.Container.TokenProvider,
 		// Order matters: AuthMiddleware puts the user ID in the context, and the
 		// loaders middleware needs it to build per-user, per-request DataLoaders.
-		loaders.Middleware(resolver.Container.CardService, newGraphQLServer(resolver, logger, opts))))
+		loaders.Middleware(resolver.Container.CardService, newGraphQLServer(resolver, logger, opts))),
+		MaxRequestBodyBytes))
 
 	return mux
 }

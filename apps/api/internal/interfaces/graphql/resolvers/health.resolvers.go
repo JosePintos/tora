@@ -7,14 +7,16 @@ package resolvers
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/generated"
 )
 
 // Health is the resolver for the health field.
 func (r *queryResolver) Health(ctx context.Context) (string, error) {
-	panic(fmt.Errorf("not implemented: Health - health"))
+	// A liveness answer only: it proves the GraphQL stack is serving. It
+	// deliberately doesn't touch the database, so a slow database can't make
+	// an orchestrator restart a healthy process.
+	return "ok", nil
 }
 
 // Query returns generated.QueryResolver implementation.

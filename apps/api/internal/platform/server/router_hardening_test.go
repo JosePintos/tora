@@ -125,3 +125,41 @@ func TestRouter_OnlyPOSTIsAccepted(t *testing.T) {
 		t.Fatalf("expected GET to be rejected, got %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestRouter_HealthQuery(t *testing.T) {
+	var logs bytes.Buffer
+	status, body := postQuery(t, newHardeningRouter(RouterOptions{}, &logs), `{ health }`)
+
+	if status != http.StatusOK || body != `{"data":{"health":"ok"}}` {
+		t.Fatalf("expected health to answer ok, got %d %s", status, body)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("a health check must not log anything, got %q", logs.String())
+	}
+}
+
+func TestRouter_RequestBodyLimit(t *testing.T) {
+	// A valid query padded with whitespace just past the limit: the server must
+	// stop reading instead of parsing it.
+	padding := strings.Repeat(" ", MaxRequestBodyBytes)
+	var logs bytes.Buffer
+	status, body := postQuery(t, newHardeningRouter(RouterOptions{}, &logs), "{ health }"+padding)
+
+	// gqlgen reports the read failure as a GraphQL error (HTTP 200, no
+	// extensions.code); what matters is that nothing was executed.
+	if !strings.Contains(body, "request body too large") || !strings.Contains(body, `"data":null`) {
+		t.Fatalf("expected an oversized body to be rejected, got %d %s", status, body)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("a rejected body is the client's fault and must not be logged, got %q", logs.String())
+	}
+}
+
+func TestRouter_RequestBodyUnderLimitIsAccepted(t *testing.T) {
+	padding := strings.Repeat(" ", MaxRequestBodyBytes/2)
+	status, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), "{ health }"+padding)
+
+	if status != http.StatusOK || !strings.Contains(body, `"health":"ok"`) {
+		t.Fatalf("expected a body under the limit to be served, got %d %s", status, body)
+	}
+}
