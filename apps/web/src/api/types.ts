@@ -11,5 +11,5 @@ export type Card = {
 export type Deck = {
   id: string
   name: string
-  cards: { id: string }[]
+  cardCount: number
 }

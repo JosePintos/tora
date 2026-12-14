@@ -38,6 +38,9 @@ export function AuthScreen({ onSignedIn, notice }: Props) {
     try {
       if (mode === 'register') {
         await graphql(REGISTER, { input })
+        // The account exists now. If the login below fails (network drop),
+        // a retry must sign in, not register again and hit CONFLICT.
+        setMode('login')
       }
       // Registering doesn't return a token, so sign in right after.
       const data = await graphql<{ login: { token: string } }>(LOGIN, { input })
@@ -85,7 +88,12 @@ export function AuthScreen({ onSignedIn, notice }: Props) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          {mode === 'register' && <small> At least 8 characters.</small>}
+          {/* The server counts bytes (bcrypt's limit is 72 bytes), so minLength and
+              maxLength, which count characters, would disagree with it for
+              Japanese text. The hint states the rule instead. */}
+          {mode === 'register' && (
+            <small> 8 to 72 characters. Japanese characters count as 3 each.</small>
+          )}
         </p>
         {error && <p role="alert">{error}</p>}
         <button type="submit" disabled={submitting}>

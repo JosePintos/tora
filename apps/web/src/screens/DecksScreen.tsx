@@ -4,13 +4,13 @@ import type { Deck } from '../api/types'
 
 const DECKS = `
   query Decks {
-    decks { id name cards { id } }
+    decks { id name cardCount }
   }
 `
 
 const CREATE_DECK = `
   mutation CreateDeck($input: CreateDeckInput!) {
-    createDeck(input: $input) { id name cards { id } }
+    createDeck(input: $input) { id name cardCount }
   }
 `
 
@@ -76,7 +76,7 @@ export function DecksScreen({ onOpenDeck, onUnauthenticated }: Props) {
               <button type="button" onClick={() => onOpenDeck(deck)}>
                 {deck.name}
               </button>{' '}
-              ({deck.cards.length} {deck.cards.length === 1 ? 'card' : 'cards'})
+              ({deck.cardCount} {deck.cardCount === 1 ? 'card' : 'cards'})
             </li>
           ))}
         </ul>

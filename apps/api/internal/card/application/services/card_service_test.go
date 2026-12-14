@@ -12,13 +12,14 @@ import (
 )
 
 type MockCardRepository struct {
-	CreateFn      func(context.Context, *domain.Card) error
-	ListByDeckFn  func(context.Context, uuid.UUID) ([]*domain.Card, error)
-	GetByIDFn     func(context.Context, uuid.UUID) (*domain.Card, error)
-	ListByDecksFn func(context.Context, []uuid.UUID) ([]*domain.Card, error)
-	ListByIDsFn   func(context.Context, []uuid.UUID) ([]*domain.Card, error)
-	CreateCalls   int
-	ListCalls     int
+	CreateFn       func(context.Context, *domain.Card) error
+	ListByDeckFn   func(context.Context, uuid.UUID) ([]*domain.Card, error)
+	GetByIDFn      func(context.Context, uuid.UUID) (*domain.Card, error)
+	ListByDecksFn  func(context.Context, []uuid.UUID) ([]*domain.Card, error)
+	ListByIDsFn    func(context.Context, []uuid.UUID) ([]*domain.Card, error)
+	CountByDecksFn func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
+	CreateCalls    int
+	ListCalls      int
 }
 
 func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card) error {
@@ -48,6 +49,14 @@ func (m *MockCardRepository) ListByDecks(ctx context.Context, deckIDs []uuid.UUI
 	m.ListCalls++
 	if m.ListByDecksFn != nil {
 		return m.ListByDecksFn(ctx, deckIDs)
+	}
+	return nil, nil
+}
+
+func (m *MockCardRepository) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	m.ListCalls++
+	if m.CountByDecksFn != nil {
+		return m.CountByDecksFn(ctx, deckIDs)
 	}
 	return nil, nil
 }
@@ -289,6 +298,76 @@ func TestListByDecks_EmptyInput(t *testing.T) {
 	got, err := NewCardService(&MockCardRepository{}, access).ListByDecks(context.Background(), uuid.New(), nil)
 	if err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("expected an empty, non-nil map, got %v, %v", got, err)
+	}
+}
+
+func TestCountByDecks_IncludesEmptyDecksAsZero(t *testing.T) {
+	owner, deckA, emptyDeck := uuid.New(), uuid.New(), uuid.New()
+
+	var queried []uuid.UUID
+	repo := &MockCardRepository{CountByDecksFn: func(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int, error) {
+		queried = ids
+		return map[uuid.UUID]int{deckA: 3}, nil // the repository leaves out decks without cards
+	}}
+
+	got, err := NewCardService(repo, ownedBy(owner, deckA, emptyDeck)).
+		CountByDecks(context.Background(), owner, []uuid.UUID{deckA, emptyDeck})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if repo.ListCalls != 1 || len(queried) != 2 {
+		t.Fatalf("expected one repository call with 2 decks, got %d calls with %v", repo.ListCalls, queried)
+	}
+	if got[deckA] != 3 {
+		t.Fatalf("expected 3 cards in deck A, got %d", got[deckA])
+	}
+	if count, ok := got[emptyDeck]; !ok || count != 0 {
+		t.Fatalf("expected 0 for a deck without cards, got %d (present: %v)", count, ok)
+	}
+}
+
+func TestCountByDecks_OneUnownedDeckFailsTheBatch(t *testing.T) {
+	owner, mine := uuid.New(), uuid.New()
+	repo := &MockCardRepository{}
+
+	_, err := NewCardService(repo, ownedBy(owner, mine)).
+		CountByDecks(context.Background(), owner, []uuid.UUID{mine, uuid.New()})
+	if !errors.Is(err, ports.ErrDeckNotFound) {
+		t.Fatalf("expected ErrDeckNotFound, got %v", err)
+	}
+	if repo.ListCalls != 0 {
+		t.Fatalf("expected nothing to be counted, got %d calls", repo.ListCalls)
+	}
+}
+
+func TestCountByDecks_EmptyInput(t *testing.T) {
+	access := &MockDeckAccess{EnsureOwnsDecksFn: func(context.Context, uuid.UUID, []uuid.UUID) error {
+		t.Fatal("ownership must not be checked for an empty batch")
+		return nil
+	}}
+
+	got, err := NewCardService(&MockCardRepository{}, access).CountByDecks(context.Background(), uuid.New(), nil)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("expected an empty, non-nil map, got %v, %v", got, err)
+	}
+}
+
+func TestCountByDecks_RepositoryErrorIsPassedThrough(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	errDatabase := errors.New("connection refused")
+	repo := &MockCardRepository{CountByDecksFn: func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error) {
+		return nil, errDatabase
+	}}
+
+	got, err := NewCardService(repo, ownedBy(owner, deckID)).
+		CountByDecks(context.Background(), owner, []uuid.UUID{deckID})
+
+	if !errors.Is(err, errDatabase) {
+		t.Fatalf("expected the repository error, got %v", err)
+	}
+	if got != nil {
+		t.Fatalf("expected no counts on failure, got %v", got)
 	}
 }
 

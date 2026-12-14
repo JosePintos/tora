@@ -22,13 +22,21 @@ import (
 )
 
 // ComplexityLimit caps how expensive a single operation may be. Every field
-// costs 1 plus its children, so `{ decks { name cards { front back } } }`
-// costs 5. A paginated field costs its children times the page size (see
-// pagedComplexity), so a full page of 50 due cards with every field costs
-// about 700. The limit fits that page while rejecting amplification attacks,
-// such as one query that repeats `dueCards` or `decks { cards }` under many
-// aliases.
+// costs 1 plus its children. A list costs its children times how many items
+// it may return: a paginated field uses the page size (pagedComplexity), and
+// a list without pagination uses UnpaginatedListEstimate (listComplexity).
+// So a full page of 50 due cards with every field costs about 700, and
+// `{ decks { name cards { front back } } }` costs 10 × (1 + 10 × 2) = 210.
+// The limit fits those while rejecting amplification attacks, such as one
+// query that repeats `dueCards` or `decks { cards }` under many aliases.
 const ComplexityLimit = 1000
+
+// UnpaginatedListEstimate is how many items `decks`, `cards` and `Deck.cards`
+// are assumed to return when pricing a query. They return every row (a known
+// gap), so the real size is unknown before running the query. Nested lists
+// multiply (`decks { cards }` is priced at 10 × 10 cards), which is why the
+// estimate is small. Replace it with pagedComplexity once they are paginated.
+const UnpaginatedListEstimate = 10
 
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
@@ -65,6 +73,9 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	cfg := generated.Config{Resolvers: resolver}
 	cfg.Complexity.Query.DueCards = pagedComplexity
 	cfg.Complexity.Query.NewCards = pagedComplexity
+	cfg.Complexity.Query.Decks = listComplexity
+	cfg.Complexity.Query.Cards = func(childComplexity int, _ string) int { return listComplexity(childComplexity) }
+	cfg.Complexity.Deck.Cards = listComplexity
 	srv := handler.New(generated.NewExecutableSchema(cfg))
 
 	srv.AddTransport(transport.POST{})
@@ -97,4 +108,11 @@ func pagedComplexity(childComplexity int, first *int32, _ *string) int {
 	}
 	size = max(1, min(size, reviewservices.MaxPageSize))
 	return childComplexity * size
+}
+
+// listComplexity prices a list without pagination as its children times
+// UnpaginatedListEstimate. Without it, `decks { cards }` costs the same for
+// one card as for thousands, so aliases could repeat it hundreds of times.
+func listComplexity(childComplexity int) int {
+	return childComplexity * UnpaginatedListEstimate
 }

@@ -16,9 +16,9 @@ import (
 var ErrReviewConflict = apperror.New(apperror.Conflict, "this card was just reviewed elsewhere; reload it and answer again")
 
 // ErrInconsistentReview means a review would break the schedule's invariants.
-// It is never the user's fault: either the clock went backwards or the
-// scheduling algorithm returned a bad schedule. It has no kind, so clients see
-// an internal error and the details are logged.
+// It is never the user's fault: the scheduling algorithm returned a bad
+// schedule. It has no kind, so clients see an internal error and the details
+// are logged.
 var ErrInconsistentReview = errors.New("inconsistent review")
 
 // Review is one answer in the append-only review log.
@@ -55,8 +55,13 @@ func NewReview(before, after Schedule, rating Rating, now time.Time) (*Review, e
 		return nil, fmt.Errorf("%w: schedule changed from user %s card %s to user %s card %s",
 			ErrInconsistentReview, before.UserID, before.CardID, after.UserID, after.CardID)
 	case now.Before(before.LastReview):
+		// Another answer for this card was saved with a later time than ours.
+		// That happens when two answers race: the service reads the clock
+		// before loading the schedule, or two instances' clocks differ by a
+		// few milliseconds. It is the same situation as a failed optimistic
+		// save, so the client gets the same retryable conflict.
 		return nil, fmt.Errorf("%w: reviewed at %s, before the previous review at %s",
-			ErrInconsistentReview, now, before.LastReview)
+			ErrReviewConflict, now, before.LastReview)
 	case after.Reps != before.Reps+1:
 		return nil, fmt.Errorf("%w: reps went from %d to %d", ErrInconsistentReview, before.Reps, after.Reps)
 	case !after.LastReview.Equal(now):

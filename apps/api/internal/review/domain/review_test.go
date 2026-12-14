@@ -154,9 +154,6 @@ func TestNewReview_RejectsInconsistentSchedules(t *testing.T) {
 			a.UserID = uuid.New()
 			return a
 		}},
-		{"clock went backwards", jan1.Add(-time.Minute), func() domain.Schedule {
-			return answered(before, jan1.Add(-time.Minute))
-		}},
 		{"reps not counted", now, func() domain.Schedule {
 			a := answered(before, now)
 			a.Reps = before.Reps
@@ -192,6 +189,30 @@ func TestNewReview_RejectsInconsistentSchedules(t *testing.T) {
 				t.Fatalf("expected no review, got %+v", review)
 			}
 		})
+	}
+}
+
+func TestNewReview_EarlierThanPreviousReviewIsAConflict(t *testing.T) {
+	// Another answer was saved a millisecond after the time we read: a race,
+	// not a bug, so the client gets a conflict it can retry.
+	before := domain.NewSchedule(uuid.New(), uuid.New(), jan1)
+	before.LastReview = jan1.Add(time.Millisecond)
+	before.Reps = 1
+	now := jan1
+
+	review, err := domain.NewReview(before, answered(before, now), domain.Good, now)
+
+	if !errors.Is(err, domain.ErrReviewConflict) {
+		t.Fatalf("expected ErrReviewConflict, got %v", err)
+	}
+	if errors.Is(err, domain.ErrInconsistentReview) {
+		t.Fatalf("expected a conflict, not an inconsistent review, got %v", err)
+	}
+	if apperror.KindOf(err) != apperror.Conflict {
+		t.Fatalf("expected a conflict kind, got %v", apperror.KindOf(err))
+	}
+	if review != nil {
+		t.Fatalf("expected no review, got %+v", review)
 	}
 }
 

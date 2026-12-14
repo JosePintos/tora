@@ -135,6 +135,54 @@ func TestListByDecks(t *testing.T) {
 	}
 }
 
+func TestCountByDecks(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(queries)
+
+	deckA, emptyDeck, otherDeck := createDeck(t, queries), createDeck(t, queries), createDeck(t, queries)
+	for _, c := range []struct {
+		deckID uuid.UUID
+		front  string
+	}{{deckA, "a1"}, {deckA, "a2"}, {deckA, "a3"}, {otherDeck, "other"}} {
+		card, err := domain.NewCard(c.deckID, c.front, "back")
+		if err != nil {
+			t.Fatalf("failed to build card: %v", err)
+		}
+		if err := repo.Create(context.Background(), card); err != nil {
+			t.Fatalf("failed to create card: %v", err)
+		}
+	}
+
+	counts, err := repo.CountByDecks(context.Background(), []uuid.UUID{deckA, emptyDeck})
+	if err != nil {
+		t.Fatalf("failed to count cards: %v", err)
+	}
+
+	if counts[deckA] != 3 {
+		t.Fatalf("expected 3 cards in deck A, got %d", counts[deckA])
+	}
+	if _, ok := counts[emptyDeck]; ok {
+		t.Fatalf("expected a deck without cards to be left out, got %v", counts)
+	}
+	if _, ok := counts[otherDeck]; ok || len(counts) != 1 {
+		t.Fatalf("expected only the requested decks, got %v", counts)
+	}
+}
+
+func TestCountByDecks_NoDecks(t *testing.T) {
+	db := testdb.New(t)
+	repo := New(sqlc.New(db))
+
+	counts, err := repo.CountByDecks(context.Background(), []uuid.UUID{})
+	if err != nil {
+		t.Fatalf("failed to count cards: %v", err)
+	}
+	if len(counts) != 0 {
+		t.Fatalf("expected no counts, got %v", counts)
+	}
+}
+
 func TestGetByID(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)

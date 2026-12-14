@@ -23,7 +23,16 @@ type mockCardLister struct {
 	userIDs []uuid.UUID
 	cards   map[uuid.UUID][]*domain.Card
 	byID    map[uuid.UUID]*domain.Card
+	counts  map[uuid.UUID]int
 	err     error
+}
+
+func (m *mockCardLister) CountByDecks(_ context.Context, userID uuid.UUID, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.batches = append(m.batches, deckIDs)
+	m.userIDs = append(m.userIDs, userID)
+	return m.counts, m.err
 }
 
 func (m *mockCardLister) ListByDecks(_ context.Context, userID uuid.UUID, deckIDs []uuid.UUID) (map[uuid.UUID][]*domain.Card, error) {
@@ -94,6 +103,43 @@ func TestCardsByDeck_BatchesConcurrentLoadsIntoOneCall(t *testing.T) {
 	}
 }
 
+func TestCardCountByDeck_BatchesConcurrentLoadsIntoOneCall(t *testing.T) {
+	userID := uuid.New()
+	deckIDs := make([]uuid.UUID, 50)
+	counts := map[uuid.UUID]int{}
+	for i := range deckIDs {
+		deckIDs[i] = uuid.New()
+		if i%2 == 0 { // odd decks have no entry, like decks without cards
+			counts[deckIDs[i]] = i + 1
+		}
+	}
+	lister := &mockCardLister{counts: counts}
+	l := New(lister, userID)
+
+	results := make([]int, len(deckIDs))
+	errs := make([]error, len(deckIDs))
+	var wg sync.WaitGroup
+	for i, id := range deckIDs {
+		wg.Go(func() {
+			results[i], errs[i] = l.CardCountByDeck.Load(context.Background(), id)
+		})
+	}
+	wg.Wait()
+
+	if len(lister.batches) != 1 || len(lister.batches[0]) != 50 || lister.userIDs[0] != userID {
+		t.Fatalf("expected 50 loads to become 1 batch call for the request's user, got %d calls", len(lister.batches))
+	}
+	for i := range deckIDs {
+		want := 0
+		if i%2 == 0 {
+			want = i + 1
+		}
+		if errs[i] != nil || results[i] != want {
+			t.Fatalf("deck %d: expected %d, got %d (err %v)", i, want, results[i], errs[i])
+		}
+	}
+}
+
 func TestCardsByDeck_DeckWithoutCardsGetsNoCards(t *testing.T) {
 	empty := uuid.New()
 	lister := &mockCardLister{cards: map[uuid.UUID][]*domain.Card{}}
@@ -112,6 +158,26 @@ func TestCardsByDeck_ErrorReachesEveryCallerInTheBatch(t *testing.T) {
 	lister := &mockCardLister{err: errDatabase}
 
 	_, errs := loadConcurrently(New(lister, uuid.New()), []uuid.UUID{uuid.New(), uuid.New(), uuid.New()})
+
+	for i, err := range errs {
+		if !errors.Is(err, errDatabase) {
+			t.Fatalf("caller %d: expected the batch error, got %v", i, err)
+		}
+	}
+}
+
+func TestCardCountByDeck_ErrorReachesEveryCallerInTheBatch(t *testing.T) {
+	errDatabase := errors.New("connection refused")
+	l := New(&mockCardLister{err: errDatabase}, uuid.New())
+
+	errs := make([]error, 3)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Go(func() {
+			_, errs[i] = l.CardCountByDeck.Load(context.Background(), uuid.New())
+		})
+	}
+	wg.Wait()
 
 	for i, err := range errs {
 		if !errors.Is(err, errDatabase) {

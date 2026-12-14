@@ -51,6 +51,25 @@ func TestToGraphQLCardSchedule(t *testing.T) {
 	}
 }
 
+func TestToGraphQLCardSchedule_KeepsSubsecondPrecision(t *testing.T) {
+	now := time.Date(2026, time.March, 2, 8, 30, 0, 123456000, time.UTC)
+	schedule := domain.Schedule{
+		UserID: uuid.New(), CardID: uuid.New(), State: domain.StateReview,
+		Due: now.Add(time.Hour), Reps: 1, LastReview: now,
+	}
+
+	got, err := ToGraphQLCardSchedule(schedule)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if got.Due != "2026-03-02T09:30:00.123456Z" {
+		t.Fatalf("expected due with microseconds, got %s", got.Due)
+	}
+	if got.LastReview == nil || *got.LastReview != "2026-03-02T08:30:00.123456Z" {
+		t.Fatalf("expected lastReview with microseconds, got %v", got.LastReview)
+	}
+}
+
 func TestToGraphQLCardSchedule_NeverReviewed(t *testing.T) {
 	got, err := ToGraphQLCardSchedule(domain.NewSchedule(uuid.New(), uuid.New(), time.Now()))
 	if err != nil {
@@ -70,6 +89,22 @@ func TestToGraphQLCardSchedule_EveryStateMaps(t *testing.T) {
 		if !got.State.IsValid() {
 			t.Fatalf("state %v mapped to invalid GraphQL state %q", state, got.State)
 		}
+	}
+}
+
+func TestToGraphQLCount(t *testing.T) {
+	for _, n := range []int{0, 1, 42, math.MaxInt32} {
+		got, err := ToGraphQLCount(n)
+		if err != nil || int(got) != n {
+			t.Errorf("ToGraphQLCount(%d): expected %d, got %d (err %v)", n, n, got, err)
+		}
+	}
+}
+
+func TestToGraphQLCount_RefusesToWrapAround(t *testing.T) {
+	got, err := ToGraphQLCount(math.MaxInt32 + 1)
+	if err == nil {
+		t.Fatalf("expected an error for a count over 32 bits, got %d", got)
 	}
 }
 

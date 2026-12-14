@@ -291,6 +291,20 @@ type mockCardRepository struct {
 	listByDeckCalls  int
 	listByDecksCalls int
 	listByIDsCalls   int
+	countCalls       int
+}
+
+func (m *mockCardRepository) CountByDecks(_ context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	m.countCalls++
+	result := map[uuid.UUID]int{}
+	for _, card := range m.created {
+		for _, id := range deckIDs {
+			if card.DeckID == id {
+				result[id]++
+			}
+		}
+	}
+	return result, nil
 }
 
 func (m *mockCardRepository) ListByDecks(_ context.Context, deckIDs []uuid.UUID) ([]*carddomain.Card, error) {
@@ -539,5 +553,51 @@ func TestRouter_DeckCardsAreBatched(t *testing.T) {
 	}
 	if withCards != 25 {
 		t.Fatalf("expected 25 decks with a card, got %d", withCards)
+	}
+}
+
+// TestRouter_DeckCardCountsAreBatched is the N+1 regression test for
+// Deck.cardCount: counting the cards of 50 decks is ONE repository query, and
+// it never loads the cards themselves.
+func TestRouter_DeckCardCountsAreBatched(t *testing.T) {
+	caller := uuid.New()
+	decks := map[uuid.UUID]uuid.UUID{}
+	cards := &mockCardRepository{}
+	for i := range 50 {
+		deckID := uuid.New()
+		decks[deckID] = caller
+		for range i % 3 { // 0, 1 or 2 cards per deck
+			card, err := carddomain.NewCard(deckID, "front", "back")
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			cards.created = append(cards.created, card)
+		}
+	}
+	router := newCardTestRouter(caller, decks, cards)
+
+	var data struct {
+		Decks []struct {
+			ID        string `json:"id"`
+			CardCount int    `json:"cardCount"`
+		} `json:"decks"`
+	}
+	postData(t, router, `{ decks { id cardCount } }`, &data)
+
+	if cards.countCalls != 1 || cards.listByDecksCalls != 0 || cards.listByDeckCalls != 0 {
+		t.Fatalf("expected 1 count query and no card loads, got %d counts, %d batched and %d per-deck loads",
+			cards.countCalls, cards.listByDecksCalls, cards.listByDeckCalls)
+	}
+	if len(data.Decks) != 50 {
+		t.Fatalf("expected 50 decks, got %d", len(data.Decks))
+	}
+	want := map[string]int{}
+	for _, card := range cards.created {
+		want[card.DeckID.String()]++
+	}
+	for _, deck := range data.Decks {
+		if deck.CardCount != want[deck.ID] {
+			t.Fatalf("deck %s: expected %d cards, got %d", deck.ID, want[deck.ID], deck.CardCount)
+		}
 	}
 }

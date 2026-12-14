@@ -267,6 +267,28 @@ func TestAnswer_ErrorsArePassedThrough(t *testing.T) {
 	}
 }
 
+func TestAnswer_AnsweredElsewhereAfterOurClockRead(t *testing.T) {
+	// The stored answer is a millisecond later than our now: another request
+	// (or an instance with a slightly faster clock) saved it between reading
+	// the clock and loading the schedule.
+	d := newDeps()
+	d.repo.GetScheduleFn = func(_ context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error) {
+		s := domain.NewSchedule(userID, cardID, jan1)
+		s.LastReview = jan1.Add(time.Millisecond)
+		s.Reps = 1
+		return &s, nil
+	}
+
+	_, err := d.service().Answer(context.Background(), answerCmd(domain.Good))
+
+	if !errors.Is(err, domain.ErrReviewConflict) {
+		t.Fatalf("expected ErrReviewConflict, got %v", err)
+	}
+	if d.repo.SaveCalls != 0 {
+		t.Fatalf("expected nothing saved, got %d saves", d.repo.SaveCalls)
+	}
+}
+
 func TestAnswer_WithFSRS(t *testing.T) {
 	// The real algorithm (pure code, no I/O) through the service: a card
 	// answered Good each time it comes due is scheduled further out each time.
