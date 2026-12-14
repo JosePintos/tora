@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ import (
 	deckdomain "github.com/JosePintos/tora/apps/api/internal/deck/domain"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
+	userports "github.com/JosePintos/tora/apps/api/internal/user/application/ports"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
 	userdomain "github.com/JosePintos/tora/apps/api/internal/user/domain"
 	"github.com/google/uuid"
@@ -88,10 +90,17 @@ func (m *mockUserRepository) GetByUsername(ctx context.Context, username string)
 	return nil, nil
 }
 
-// mockPasswordHasher accepts only the password "correct".
+// mockPasswordHasher accepts only the password "correct". Like the bcrypt
+// adapter, it refuses passwords over 72 bytes with ports.ErrPasswordTooLong,
+// wrapping a raw library error that must never reach clients.
 type mockPasswordHasher struct{}
 
-func (mockPasswordHasher) Hash(password string) (string, error) { return "hash", nil }
+func (mockPasswordHasher) Hash(password string) (string, error) {
+	if len(password) > 72 {
+		return "", fmt.Errorf("%w: %w", userports.ErrPasswordTooLong, errors.New("bcrypt: password length exceeds 72 bytes"))
+	}
+	return "hash", nil
+}
 
 func (mockPasswordHasher) Compare(hash, password string) error {
 	if password != "correct" {
@@ -215,6 +224,15 @@ func TestRouter_ErrorResponses(t *testing.T) {
 			wantCode:    "INTERNAL_SERVER_ERROR",
 			wantMessage: "internal server error",
 			wantLogged:  "nil map write",
+		},
+		{
+			// The hasher's classified error reaches the client as BAD_USER_INPUT
+			// with only its own message: the wrapped bcrypt text stays hidden and
+			// nothing is logged, because this is the client's mistake.
+			name:        "password too long for the hasher",
+			query:       `mutation { register(input: { username: "alice", password: "` + strings.Repeat("a", 73) + `" }) { id } }`,
+			wantCode:    "BAD_USER_INPUT",
+			wantMessage: "user password is too long",
 		},
 		{
 			name:        "login with unknown username",
@@ -394,6 +412,7 @@ func TestRouter_CardErrors(t *testing.T) {
 		{"create in a missing deck looks the same", "valid", createCard(missingDeck.String()), "NOT_FOUND", "deck not found"},
 		{"create with malformed deck id", "valid", createCard("not-a-uuid"), "BAD_USER_INPUT", "invalid id"},
 		{"create with empty front", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: " ", back: "cat" }) { id } }`, "BAD_USER_INPUT", "card front cannot be empty"},
+		{"create with front over the length limit", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "` + strings.Repeat("語", carddomain.MaxCardSideLength+1) + `", back: "cat" }) { id } }`, "BAD_USER_INPUT", "card front cannot exceed 1000 characters"},
 		{"list another user's deck", "valid", `{ cards(deckId: "` + strangersDeck.String() + `") { id } }`, "NOT_FOUND", "deck not found"},
 	}
 

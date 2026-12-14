@@ -20,9 +20,14 @@ func New(cfg *config.Config, resolver *resolvers.Resolver, logger *slog.Logger) 
 		Introspection: cfg.IsDevelopment(),
 	})
 	server := &http.Server{
-		Addr:              ":" + cfg.Server.Port,
-		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second, // guards against Slowloris (slow-header) attacks
+		Addr:    ":" + cfg.Server.Port,
+		Handler: router,
+		// Without these, a client that sends or reads very slowly holds a
+		// connection (and a goroutine) open forever.
+		ReadHeaderTimeout: 5 * time.Second,   // slow headers (Slowloris)
+		ReadTimeout:       10 * time.Second,  // slow body, counted from the start of the request
+		WriteTimeout:      30 * time.Second,  // whole request until the response is written
+		IdleTimeout:       120 * time.Second, // keep-alive connections waiting for the next request
 	}
 	return &Server{
 		Config: cfg,

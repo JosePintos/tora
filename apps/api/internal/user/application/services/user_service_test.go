@@ -3,8 +3,11 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/JosePintos/tora/apps/api/internal/apperror"
 	"github.com/JosePintos/tora/apps/api/internal/user/application/commands"
 	"github.com/JosePintos/tora/apps/api/internal/user/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/user/domain"
@@ -221,6 +224,38 @@ func TestCreateUser_ShortPassword(t *testing.T) {
 		t.Fatal("expected user to be nil on error")
 	}
 	if repo.CreatedUser != nil {
+		t.Fatal("repository should not be called")
+	}
+}
+
+// The hasher decides how long a password may be. This proves its classified
+// error reaches the caller intact, so the GraphQL presenter can still map it
+// to BAD_USER_INPUT instead of an internal error.
+func TestCreateUser_PasswordTooLongForHasher(t *testing.T) {
+	repo := &MockUserRepository{}
+	hasher := MockPasswordHasher{
+		HashFn: func(password string) (string, error) {
+			// Wrapped the way the bcrypt adapter wraps it.
+			return "", fmt.Errorf("%w: %w", ports.ErrPasswordTooLong, errors.New("bcrypt: password length exceeds 72 bytes"))
+		},
+	}
+	service := NewUserService(repo, hasher, &MockTokenProvider{})
+
+	user, err := service.Create(context.Background(), commands.CreateUserCommand{
+		Username: "testuser",
+		Password: strings.Repeat("a", 73),
+	})
+
+	if !errors.Is(err, ports.ErrPasswordTooLong) {
+		t.Fatalf("expected ports.ErrPasswordTooLong, got %v", err)
+	}
+	if apperror.KindOf(err) != apperror.Invalid {
+		t.Fatalf("expected an Invalid error, got kind %v", apperror.KindOf(err))
+	}
+	if user != nil {
+		t.Fatal("expected user to be nil on error")
+	}
+	if repo.CreateCalls != 0 {
 		t.Fatal("repository should not be called")
 	}
 }
