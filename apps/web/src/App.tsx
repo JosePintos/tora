@@ -4,10 +4,11 @@ import type { Deck } from './api/types'
 import { AuthScreen } from './screens/AuthScreen'
 import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
+import { StudyScreen } from './screens/StudyScreen'
 
-// Which screen is showing. Plain state instead of a router: three screens
+// Which screen is showing. Plain state instead of a router: a few screens
 // don't need URLs yet, and it avoids a dependency.
-type View = { name: 'decks' } | { name: 'deck'; deck: Pick<Deck, 'id' | 'name'> }
+type View = { name: 'decks' } | { name: 'deck'; deck: Pick<Deck, 'id' | 'name'> } | { name: 'study' }
 
 function App() {
   const [token, setToken] = useState<string | null>(loadToken)
@@ -49,8 +50,12 @@ function App() {
       {view.name === 'decks' && (
         <DecksScreen
           onOpenDeck={(deck) => setView({ name: 'deck', deck: { id: deck.id, name: deck.name } })}
+          onStudy={() => setView({ name: 'study' })}
           onUnauthenticated={handleUnauthenticated}
         />
+      )}
+      {view.name === 'study' && (
+        <StudyScreen onBack={() => setView({ name: 'decks' })} onUnauthenticated={handleUnauthenticated} />
       )}
       {view.name === 'deck' && (
         <DeckScreen

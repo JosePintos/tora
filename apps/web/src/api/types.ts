@@ -8,6 +8,16 @@ export type Card = {
   back: string
 }
 
+export type Rating = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY'
+
+export type CardState = 'NEW' | 'LEARNING' | 'REVIEW' | 'RELEARNING'
+
+// A card to study, with the user's schedule for it (dueCards / newCards edges).
+export type ScheduledCard = {
+  card: Card
+  schedule: { state: CardState }
+}
+
 export type Deck = {
   id: string
   name: string
