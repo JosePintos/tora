@@ -14,7 +14,9 @@ import (
 type MockCardRepository struct {
 	CreateFn      func(context.Context, *domain.Card) error
 	ListByDeckFn  func(context.Context, uuid.UUID) ([]*domain.Card, error)
+	GetByIDFn     func(context.Context, uuid.UUID) (*domain.Card, error)
 	ListByDecksFn func(context.Context, []uuid.UUID) ([]*domain.Card, error)
+	ListByIDsFn   func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	CreateCalls   int
 	ListCalls     int
 }
@@ -25,6 +27,13 @@ func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card) erro
 		return m.CreateFn(ctx, card)
 	}
 	return nil
+}
+
+func (m *MockCardRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Card, error) {
+	if m.GetByIDFn != nil {
+		return m.GetByIDFn(ctx, id)
+	}
+	return nil, nil
 }
 
 func (m *MockCardRepository) ListByDeck(ctx context.Context, deckID uuid.UUID) ([]*domain.Card, error) {
@@ -39,6 +48,14 @@ func (m *MockCardRepository) ListByDecks(ctx context.Context, deckIDs []uuid.UUI
 	m.ListCalls++
 	if m.ListByDecksFn != nil {
 		return m.ListByDecksFn(ctx, deckIDs)
+	}
+	return nil, nil
+}
+
+func (m *MockCardRepository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error) {
+	m.ListCalls++
+	if m.ListByIDsFn != nil {
+		return m.ListByIDsFn(ctx, ids)
 	}
 	return nil, nil
 }
@@ -272,5 +289,146 @@ func TestListByDecks_EmptyInput(t *testing.T) {
 	got, err := NewCardService(&MockCardRepository{}, access).ListByDecks(context.Background(), uuid.New(), nil)
 	if err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("expected an empty, non-nil map, got %v, %v", got, err)
+	}
+}
+
+func TestGetOwned(t *testing.T) {
+	owner, stranger, deckID := uuid.New(), uuid.New(), uuid.New()
+	card, err := domain.NewCard(deckID, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	errDatabase := errors.New("connection refused")
+
+	tests := []struct {
+		name    string
+		userID  uuid.UUID
+		repo    *MockCardRepository
+		access  *MockDeckAccess
+		wantErr error
+	}{
+		{
+			name:   "card in the user's deck",
+			userID: owner,
+			repo: &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+				return card, nil
+			}},
+			access: ownedBy(owner, deckID),
+		},
+		{
+			name:   "card in someone else's deck looks missing",
+			userID: stranger,
+			repo: &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+				return card, nil
+			}},
+			access:  ownedBy(owner, deckID),
+			wantErr: ErrCardNotFound,
+		},
+		{
+			name:    "missing card",
+			userID:  owner,
+			repo:    &MockCardRepository{},
+			access:  ownedBy(owner, deckID),
+			wantErr: ErrCardNotFound,
+		},
+		{
+			name:   "repository failure is not a missing card",
+			userID: owner,
+			repo: &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+				return nil, errDatabase
+			}},
+			access:  ownedBy(owner, deckID),
+			wantErr: errDatabase,
+		},
+		{
+			name:   "deck access failure is not a missing card",
+			userID: owner,
+			repo: &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+				return card, nil
+			}},
+			access: &MockDeckAccess{EnsureOwnsDeckFn: func(context.Context, uuid.UUID, uuid.UUID) error {
+				return errDatabase
+			}},
+			wantErr: errDatabase,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := NewCardService(tt.repo, tt.access).GetOwned(context.Background(), tt.userID, card.ID)
+
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("expected %v, got %v", tt.wantErr, err)
+				}
+				if got != nil {
+					t.Fatalf("expected no card, got %+v", got)
+				}
+				return
+			}
+			if err != nil || got != card {
+				t.Fatalf("expected the card, got %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestGetOwnedMany(t *testing.T) {
+	owner := uuid.New()
+	deckA, deckB := uuid.New(), uuid.New()
+	newCard := func(deckID uuid.UUID) *domain.Card {
+		card, err := domain.NewCard(deckID, "猫", "cat")
+		if err != nil {
+			t.Fatalf("failed to build card: %v", err)
+		}
+		return card
+	}
+	a1, a2, b1 := newCard(deckA), newCard(deckA), newCard(deckB)
+	missing := uuid.New()
+
+	var checkedDecks []uuid.UUID
+	access := &MockDeckAccess{EnsureOwnsDecksFn: func(_ context.Context, userID uuid.UUID, deckIDs []uuid.UUID) error {
+		checkedDecks = deckIDs
+		for _, id := range deckIDs {
+			if userID != owner || (id != deckA && id != deckB) {
+				return ports.ErrDeckNotFound
+			}
+		}
+		return nil
+	}}
+	repo := &MockCardRepository{ListByIDsFn: func(context.Context, []uuid.UUID) ([]*domain.Card, error) {
+		return []*domain.Card{a1, a2, b1}, nil
+	}}
+
+	got, err := NewCardService(repo, access).GetOwnedMany(context.Background(), owner, []uuid.UUID{a1.ID, a2.ID, b1.ID, missing})
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if len(got) != 3 || got[a1.ID] != a1 || got[a2.ID] != a2 || got[b1.ID] != b1 {
+		t.Fatalf("expected the 3 existing cards keyed by ID, got %v", got)
+	}
+	if _, ok := got[missing]; ok {
+		t.Fatal("expected a missing card to be left out")
+	}
+	if len(checkedDecks) != 2 {
+		t.Fatalf("expected each deck to be checked once, got %v", checkedDecks)
+	}
+
+	_, err = NewCardService(repo, access).GetOwnedMany(context.Background(), uuid.New(), []uuid.UUID{a1.ID})
+	if !errors.Is(err, ErrCardNotFound) {
+		t.Fatalf("expected another user's batch to fail with ErrCardNotFound, got %v", err)
+	}
+}
+
+func TestGetOwnedMany_EmptyInputAndErrors(t *testing.T) {
+	repo := &MockCardRepository{}
+	got, err := NewCardService(repo, &MockDeckAccess{}).GetOwnedMany(context.Background(), uuid.New(), nil)
+	if err != nil || len(got) != 0 || repo.ListCalls != 0 {
+		t.Fatalf("expected no query for no IDs, got %v, %v, %d calls", got, err, repo.ListCalls)
+	}
+
+	errDatabase := errors.New("connection refused")
+	repo = &MockCardRepository{ListByIDsFn: func(context.Context, []uuid.UUID) ([]*domain.Card, error) { return nil, errDatabase }}
+	if _, err := NewCardService(repo, &MockDeckAccess{}).GetOwnedMany(context.Background(), uuid.New(), []uuid.UUID{uuid.New()}); !errors.Is(err, errDatabase) {
+		t.Fatalf("expected the repository error, got %v", err)
 	}
 }

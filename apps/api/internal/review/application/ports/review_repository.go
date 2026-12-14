@@ -1,0 +1,45 @@
+package ports
+
+import (
+	"context"
+	"time"
+
+	"github.com/JosePintos/tora/apps/api/internal/review/domain"
+	"github.com/google/uuid"
+)
+
+// ReviewRepository stores schedules and the review log.
+type ReviewRepository interface {
+	// GetSchedule returns the user's schedule for a card, or (nil, nil) if the
+	// user has never reviewed it. The caller treats that as a New schedule.
+	GetSchedule(ctx context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error)
+
+	// SaveReview appends review to the log and stores after as the card's
+	// schedule, atomically: either both are saved or neither is.
+	//
+	// It saves only if the stored schedule is still review.Before (optimistic
+	// concurrency). If another review was saved in between, it saves nothing
+	// and returns domain.ErrReviewConflict.
+	SaveReview(ctx context.Context, review *domain.Review, after domain.Schedule) error
+
+	// ListReviews returns the user's reviews of a card, oldest first.
+	ListReviews(ctx context.Context, userID, cardID uuid.UUID) ([]*domain.Review, error)
+
+	// ListDue returns up to limit of the user's schedules that are due at now,
+	// ordered by (Due, CardID), starting strictly after `after` (nil for the
+	// first page).
+	ListDue(ctx context.Context, userID uuid.UUID, now time.Time, after *Position, limit int) ([]domain.Schedule, error)
+
+	// ListNew returns up to limit of the user's cards that have never been
+	// reviewed, as New schedules whose Due is the card's creation time, ordered
+	// by (Due, CardID), starting strictly after `after` (nil for the first page).
+	ListNew(ctx context.Context, userID uuid.UUID, after *Position, limit int) ([]domain.Schedule, error)
+}
+
+// Position is a place in a list of schedules ordered by (Due, CardID). It's
+// what a pagination cursor stands for: the next page starts strictly after it.
+// CardID breaks ties between schedules due at the same instant.
+type Position struct {
+	Due    time.Time
+	CardID uuid.UUID
+}

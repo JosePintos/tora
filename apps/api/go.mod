@@ -1,6 +1,6 @@
 module github.com/JosePintos/tora/apps/api
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/99designs/gqlgen v0.17.98
@@ -9,6 +9,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/joho/godotenv v1.5.1
+	github.com/open-spaced-repetition/go-fsrs/v4 v4.0.0
 	github.com/vektah/gqlparser/v2 v2.5.64
 	github.com/vikstrous/dataloadgen v0.0.10
 	golang.org/x/crypto v0.59.0

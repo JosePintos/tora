@@ -1,0 +1,82 @@
+package mapper
+
+import (
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/model"
+	"github.com/JosePintos/tora/apps/api/internal/review/domain"
+)
+
+// ToDomainRating maps a GraphQL rating to the domain's. An unknown value maps
+// to the zero Rating, which the review service rejects with ErrInvalidRating,
+// so the rule about valid ratings stays in one place.
+func ToDomainRating(rating model.Rating) domain.Rating {
+	switch rating {
+	case model.RatingAgain:
+		return domain.Again
+	case model.RatingHard:
+		return domain.Hard
+	case model.RatingGood:
+		return domain.Good
+	case model.RatingEasy:
+		return domain.Easy
+	default:
+		return 0
+	}
+}
+
+// ToGraphQLCardSchedule maps a schedule to its GraphQL model. It fails only on
+// values the domain never produces (an unknown state, a counter beyond int32),
+// which would be a bug, not a client error.
+func ToGraphQLCardSchedule(schedule domain.Schedule) (*model.CardSchedule, error) {
+	state, err := toGraphQLCardState(schedule.State)
+	if err != nil {
+		return nil, err
+	}
+	reps, err := toInt32(schedule.Reps)
+	if err != nil {
+		return nil, fmt.Errorf("mapper: reps: %w", err)
+	}
+	lapses, err := toInt32(schedule.Lapses)
+	if err != nil {
+		return nil, fmt.Errorf("mapper: lapses: %w", err)
+	}
+
+	result := &model.CardSchedule{
+		CardID: schedule.CardID.String(),
+		State:  state,
+		Due:    schedule.Due.Format(time.RFC3339),
+		Reps:   reps,
+		Lapses: lapses,
+	}
+	if !schedule.LastReview.IsZero() {
+		lastReview := schedule.LastReview.Format(time.RFC3339)
+		result.LastReview = &lastReview
+	}
+	return result, nil
+}
+
+func toGraphQLCardState(state domain.State) (model.CardState, error) {
+	switch state {
+	case domain.StateNew:
+		return model.CardStateNew, nil
+	case domain.StateLearning:
+		return model.CardStateLearning, nil
+	case domain.StateReview:
+		return model.CardStateReview, nil
+	case domain.StateRelearning:
+		return model.CardStateRelearning, nil
+	default:
+		return "", fmt.Errorf("mapper: unknown card state %d", state)
+	}
+}
+
+// toInt32 converts a counter for GraphQL's 32-bit Int, refusing to wrap around.
+func toInt32(n int) (int32, error) {
+	if n < math.MinInt32 || n > math.MaxInt32 {
+		return 0, fmt.Errorf("%d does not fit in a GraphQL Int", n)
+	}
+	return int32(n), nil
+}

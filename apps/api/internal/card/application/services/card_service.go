@@ -2,12 +2,19 @@ package services
 
 import (
 	"context"
+	"errors"
 
+	"github.com/JosePintos/tora/apps/api/internal/apperror"
 	"github.com/JosePintos/tora/apps/api/internal/card/application/commands"
 	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/google/uuid"
 )
+
+// ErrCardNotFound is returned when a card doesn't exist or is in a deck the user
+// doesn't own. Both cases look the same, so card IDs of other users can't be
+// probed.
+var ErrCardNotFound = apperror.New(apperror.NotFound, "card not found")
 
 type CardService struct {
 	cardRepository ports.CardRepository
@@ -75,5 +82,69 @@ func (s *CardService) ListByDecks(ctx context.Context, userID uuid.UUID, deckIDs
 		result[card.DeckID] = append(result[card.DeckID], card)
 	}
 
+	return result, nil
+}
+
+// GetOwned returns the card if it is in a deck the user owns, or
+// ErrCardNotFound. Other contexts use it to check access to a card, for example
+// before reviewing it.
+func (s *CardService) GetOwned(ctx context.Context, userID, cardID uuid.UUID) (*domain.Card, error) {
+	card, err := s.cardRepository.GetByID(ctx, cardID)
+	if err != nil {
+		return nil, err
+	}
+	if card == nil {
+		return nil, ErrCardNotFound
+	}
+
+	// A card belongs to whoever owns its deck. Not owning the deck must look
+	// exactly like the card not existing.
+	err = s.deckAccess.EnsureOwnsDeck(ctx, userID, card.DeckID)
+	if errors.Is(err, ports.ErrDeckNotFound) {
+		return nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return card, nil
+}
+
+// GetOwnedMany is the batch version of GetOwned: it returns the cards with the
+// given IDs, keyed by ID, checking ownership of all their decks at once. IDs
+// of cards that don't exist are left out of the map.
+//
+// If any card is in a deck the user doesn't own, the whole call fails with
+// ErrCardNotFound, so one batch can't reveal another user's cards.
+func (s *CardService) GetOwnedMany(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]*domain.Card, error) {
+	result := make(map[uuid.UUID]*domain.Card, len(cardIDs))
+	if len(cardIDs) == 0 {
+		return result, nil
+	}
+
+	cards, err := s.cardRepository.ListByIDs(ctx, cardIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[uuid.UUID]bool)
+	var deckIDs []uuid.UUID
+	for _, card := range cards {
+		result[card.ID] = card
+		if !seen[card.DeckID] {
+			seen[card.DeckID] = true
+			deckIDs = append(deckIDs, card.DeckID)
+		}
+	}
+	if len(deckIDs) == 0 {
+		return result, nil
+	}
+
+	err = s.deckAccess.EnsureOwnsDecks(ctx, userID, deckIDs)
+	if errors.Is(err, ports.ErrDeckNotFound) {
+		return nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
 	return result, nil
 }

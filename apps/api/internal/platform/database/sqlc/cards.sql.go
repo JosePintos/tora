@@ -44,6 +44,25 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 	return i, err
 }
 
+const getCardByID = `-- name: GetCardByID :one
+SELECT id, deck_id, front, back, created_at
+FROM cards
+WHERE id = $1
+`
+
+func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error) {
+	row := q.db.QueryRow(ctx, getCardByID, id)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.DeckID,
+		&i.Front,
+		&i.Back,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listCardsByDeck = `-- name: ListCardsByDeck :many
 SELECT id, deck_id, front, back, created_at
 FROM cards
@@ -89,6 +108,39 @@ ORDER BY deck_id, created_at ASC, id ASC
 // Same order as ListCardsByDeck within each deck.
 func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) ([]Card, error) {
 	rows, err := q.db.Query(ctx, listCardsByDecks, deckIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Card
+	for rows.Next() {
+		var i Card
+		if err := rows.Scan(
+			&i.ID,
+			&i.DeckID,
+			&i.Front,
+			&i.Back,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCardsByIDs = `-- name: ListCardsByIDs :many
+SELECT id, deck_id, front, back, created_at
+FROM cards
+WHERE id = ANY($1::uuid[])
+`
+
+// Cards by ID in one query (used by the DataLoader for ScheduledCard.card).
+func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listCardsByIDs, ids)
 	if err != nil {
 		return nil, err
 	}

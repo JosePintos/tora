@@ -2,11 +2,13 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -23,6 +25,17 @@ func New(queries *sqlc.Queries) *Repository {
 func (r *Repository) Create(ctx context.Context, card *domain.Card) error {
 	_, err := r.queries.CreateCard(ctx, toDB(card))
 	return err
+}
+
+func (r *Repository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Card, error) {
+	card, err := r.queries.GetCardByID(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toDomain(card), nil
 }
 
 func (r *Repository) ListByDeck(ctx context.Context, deckID uuid.UUID) ([]*domain.Card, error) {
@@ -59,3 +72,21 @@ func (r *Repository) ListByDecks(ctx context.Context, deckIDs []uuid.UUID) ([]*d
 }
 
 var _ ports.CardRepository = (*Repository)(nil)
+
+func (r *Repository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error) {
+	pgIDs := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		pgIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
+	}
+
+	cards, err := r.queries.ListCardsByIDs(ctx, pgIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]*domain.Card, 0, len(cards))
+	for _, card := range cards {
+		result = append(result, toDomain(card))
+	}
+	return result, nil
+}

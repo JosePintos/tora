@@ -16,11 +16,40 @@ type Card struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type CardSchedule struct {
+	UserID     pgtype.UUID
+	CardID     pgtype.UUID
+	State      string
+	Due        pgtype.Timestamptz
+	Stability  float64
+	Difficulty float64
+	StepsLeft  int32
+	Reps       int32
+	Lapses     int32
+	LastReview pgtype.Timestamptz
+}
+
 type Deck struct {
 	ID        pgtype.UUID
 	OwnerID   pgtype.UUID
 	Name      string
 	CreatedAt pgtype.Timestamptz
+}
+
+type Review struct {
+	ID             pgtype.UUID
+	UserID         pgtype.UUID
+	CardID         pgtype.UUID
+	Rating         string
+	ReviewedAt     pgtype.Timestamptz
+	PrevState      string
+	PrevDue        pgtype.Timestamptz
+	PrevStability  float64
+	PrevDifficulty float64
+	PrevStepsLeft  int32
+	PrevReps       int32
+	PrevLapses     int32
+	PrevLastReview pgtype.Timestamptz
 }
 
 type User struct {

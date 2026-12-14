@@ -272,6 +272,7 @@ type mockCardRepository struct {
 	created          []*carddomain.Card
 	listByDeckCalls  int
 	listByDecksCalls int
+	listByIDsCalls   int
 }
 
 func (m *mockCardRepository) ListByDecks(_ context.Context, deckIDs []uuid.UUID) ([]*carddomain.Card, error) {
@@ -280,6 +281,28 @@ func (m *mockCardRepository) ListByDecks(_ context.Context, deckIDs []uuid.UUID)
 	for _, card := range m.created {
 		for _, id := range deckIDs {
 			if card.DeckID == id {
+				result = append(result, card)
+			}
+		}
+	}
+	return result, nil
+}
+
+func (m *mockCardRepository) GetByID(_ context.Context, id uuid.UUID) (*carddomain.Card, error) {
+	for _, card := range m.created {
+		if card.ID == id {
+			return card, nil
+		}
+	}
+	return nil, nil
+}
+
+func (m *mockCardRepository) ListByIDs(_ context.Context, ids []uuid.UUID) ([]*carddomain.Card, error) {
+	m.listByIDsCalls++
+	var result []*carddomain.Card
+	for _, card := range m.created {
+		for _, id := range ids {
+			if card.ID == id {
 				result = append(result, card)
 			}
 		}
@@ -307,6 +330,11 @@ func (m *mockCardRepository) ListByDeck(_ context.Context, deckID uuid.UUID) ([]
 // deckaccess adapter between them) over in-memory repositories. The token
 // "valid" authenticates as caller; decks maps each existing deck to its owner.
 func newCardTestRouter(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards *mockCardRepository) http.Handler {
+	container := newCardTestContainer(caller, decks, cards)
+	return NewRouter(resolvers.New(container), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), RouterOptions{})
+}
+
+func newCardTestContainer(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards *mockCardRepository) *bootstrap.Container {
 	deckRepo := &mockDeckRepository{
 		GetByIDFn: func(_ context.Context, id uuid.UUID) (*deckdomain.Deck, error) {
 			owner, ok := decks[id]
@@ -337,14 +365,12 @@ func newCardTestRouter(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards *m
 	tokens := mockTokenProvider{userID: caller}
 
 	deckService := deckservices.NewDeckService(deckRepo)
-	container := &bootstrap.Container{
+	return &bootstrap.Container{
 		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens),
 		DeckService:   deckService,
 		CardService:   cardservices.NewCardService(cards, deckaccess.New(deckService)),
 		TokenProvider: tokens,
 	}
-
-	return NewRouter(resolvers.New(container), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), RouterOptions{})
 }
 
 func TestRouter_CardErrors(t *testing.T) {

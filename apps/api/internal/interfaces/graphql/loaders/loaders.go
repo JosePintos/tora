@@ -11,6 +11,7 @@ import (
 	"context"
 	"net/http"
 
+	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/auth"
 	"github.com/google/uuid"
@@ -20,6 +21,7 @@ import (
 // CardLister is the part of the card service the loaders need.
 type CardLister interface {
 	ListByDecks(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) (map[uuid.UUID][]*domain.Card, error)
+	GetOwnedMany(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]*domain.Card, error)
 }
 
 // Loaders are the DataLoaders for one request.
@@ -27,12 +29,16 @@ type Loaders struct {
 	// CardsByDeck loads a deck's cards; all Load calls made while a batch is
 	// open become one CardLister.ListByDecks call.
 	CardsByDeck *dataloadgen.Loader[uuid.UUID, []*domain.Card]
+	// CardByID loads one card; all Load calls made while a batch is open become
+	// one CardLister.GetOwnedMany call.
+	CardByID *dataloadgen.Loader[uuid.UUID, *domain.Card]
 }
 
 // New builds the loaders for one request made by userID.
 func New(cards CardLister, userID uuid.UUID, options ...dataloadgen.Option) *Loaders {
 	return &Loaders{
 		CardsByDeck: dataloadgen.NewLoader(cardsByDeck(cards, userID), options...),
+		CardByID:    dataloadgen.NewLoader(cardByID(cards, userID), options...),
 	}
 }
 
@@ -51,6 +57,33 @@ func cardsByDeck(cards CardLister, userID uuid.UUID) func(ctx context.Context, d
 			result[i] = byDeck[id]
 		}
 		return result, nil
+	}
+}
+
+// cardByID returns the batch function behind CardByID. A card that no longer
+// exists (deleted between the list query and this one) fails only its own key
+// with ErrCardNotFound; the other keys still load.
+func cardByID(cards CardLister, userID uuid.UUID) func(ctx context.Context, cardIDs []uuid.UUID) ([]*domain.Card, []error) {
+	return func(ctx context.Context, cardIDs []uuid.UUID) ([]*domain.Card, []error) {
+		byID, err := cards.GetOwnedMany(ctx, userID, cardIDs)
+		if err != nil {
+			return nil, []error{err}
+		}
+
+		result := make([]*domain.Card, len(cardIDs))
+		var errs []error
+		for i, id := range cardIDs {
+			card, ok := byID[id]
+			if !ok {
+				if errs == nil {
+					errs = make([]error, len(cardIDs))
+				}
+				errs[i] = cardservices.ErrCardNotFound
+				continue
+			}
+			result[i] = card
+		}
+		return result, errs
 	}
 }
 

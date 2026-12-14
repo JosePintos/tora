@@ -164,6 +164,12 @@ models:
     fields:
       cards:
         resolver: true
+  # ScheduledCard.card is resolved through the CardByID DataLoader: a page of
+  # due cards loads all their cards with one query.
+  ScheduledCard:
+    fields:
+      card:
+        resolver: true
   ID:
     model:
       - github.com/99designs/gqlgen/graphql.ID
