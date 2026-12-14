@@ -158,11 +158,13 @@ autobind:
 # modelgen, the others will be allowed when binding to fields. Configure them to
 # your liking
 models:
-  # Deck.cards is resolved by a resolver function (through the cards DataLoader),
-  # not stored as a field on the Deck model.
+  # Deck.cards and Deck.cardCount are resolved by resolver functions (through
+  # DataLoaders), not stored as fields on the Deck model.
   Deck:
     fields:
       cards:
+        resolver: true
+      cardCount:
         resolver: true
   # ScheduledCard.card is resolved through the CardByID DataLoader: a page of
   # due cards loads all their cards with one query.

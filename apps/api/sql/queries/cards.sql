@@ -18,6 +18,15 @@ FROM cards
 WHERE deck_id = ANY(@deck_ids::uuid[])
 ORDER BY deck_id, created_at ASC, id ASC;
 
+-- name: CountCardsByDecks :many
+-- Card counts of several decks in one query (used by the DataLoader for
+-- Deck.cardCount). Decks without cards have no row. The idx_cards_deck_id
+-- index answers it without reading card contents.
+SELECT deck_id, COUNT(*)::int AS card_count
+FROM cards
+WHERE deck_id = ANY(@deck_ids::uuid[])
+GROUP BY deck_id;
+
 -- name: GetCardByID :one
 SELECT *
 FROM cards

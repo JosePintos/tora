@@ -44,15 +44,18 @@ func ToGraphQLCardSchedule(schedule domain.Schedule) (*model.CardSchedule, error
 		return nil, fmt.Errorf("mapper: lapses: %w", err)
 	}
 
+	// RFC3339Nano keeps the stored microseconds (and drops trailing zeros).
+	// Plain RFC3339 would round the due time down to the second, so a client
+	// could think a card is due up to a second before the server does.
 	result := &model.CardSchedule{
 		CardID: schedule.CardID.String(),
 		State:  state,
-		Due:    schedule.Due.Format(time.RFC3339),
+		Due:    schedule.Due.Format(time.RFC3339Nano),
 		Reps:   reps,
 		Lapses: lapses,
 	}
 	if !schedule.LastReview.IsZero() {
-		lastReview := schedule.LastReview.Format(time.RFC3339)
+		lastReview := schedule.LastReview.Format(time.RFC3339Nano)
 		result.LastReview = &lastReview
 	}
 	return result, nil
@@ -71,6 +74,16 @@ func toGraphQLCardState(state domain.State) (model.CardState, error) {
 	default:
 		return "", fmt.Errorf("mapper: unknown card state %d", state)
 	}
+}
+
+// ToGraphQLCount converts a count, such as a deck's number of cards, for
+// GraphQL's 32-bit Int. It fails only on a count no real deck reaches.
+func ToGraphQLCount(n int) (int32, error) {
+	count, err := toInt32(n)
+	if err != nil {
+		return 0, fmt.Errorf("mapper: count: %w", err)
+	}
+	return count, nil
 }
 
 // toInt32 converts a counter for GraphQL's 32-bit Int, refusing to wrap around.

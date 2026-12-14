@@ -21,6 +21,7 @@ import (
 // CardLister is the part of the card service the loaders need.
 type CardLister interface {
 	ListByDecks(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) (map[uuid.UUID][]*domain.Card, error)
+	CountByDecks(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) (map[uuid.UUID]int, error)
 	GetOwnedMany(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]*domain.Card, error)
 }
 
@@ -29,6 +30,9 @@ type Loaders struct {
 	// CardsByDeck loads a deck's cards; all Load calls made while a batch is
 	// open become one CardLister.ListByDecks call.
 	CardsByDeck *dataloadgen.Loader[uuid.UUID, []*domain.Card]
+	// CardCountByDeck loads how many cards a deck has; all Load calls made
+	// while a batch is open become one CardLister.CountByDecks call.
+	CardCountByDeck *dataloadgen.Loader[uuid.UUID, int]
 	// CardByID loads one card; all Load calls made while a batch is open become
 	// one CardLister.GetOwnedMany call.
 	CardByID *dataloadgen.Loader[uuid.UUID, *domain.Card]
@@ -37,8 +41,9 @@ type Loaders struct {
 // New builds the loaders for one request made by userID.
 func New(cards CardLister, userID uuid.UUID, options ...dataloadgen.Option) *Loaders {
 	return &Loaders{
-		CardsByDeck: dataloadgen.NewLoader(cardsByDeck(cards, userID), options...),
-		CardByID:    dataloadgen.NewLoader(cardByID(cards, userID), options...),
+		CardsByDeck:     dataloadgen.NewLoader(cardsByDeck(cards, userID), options...),
+		CardCountByDeck: dataloadgen.NewLoader(cardCountByDeck(cards, userID), options...),
+		CardByID:        dataloadgen.NewLoader(cardByID(cards, userID), options...),
 	}
 }
 
@@ -55,6 +60,23 @@ func cardsByDeck(cards CardLister, userID uuid.UUID) func(ctx context.Context, d
 		result := make([][]*domain.Card, len(deckIDs))
 		for i, id := range deckIDs {
 			result[i] = byDeck[id]
+		}
+		return result, nil
+	}
+}
+
+// cardCountByDeck returns the batch function behind CardCountByDeck, with the
+// same contract as cardsByDeck.
+func cardCountByDeck(cards CardLister, userID uuid.UUID) func(ctx context.Context, deckIDs []uuid.UUID) ([]int, []error) {
+	return func(ctx context.Context, deckIDs []uuid.UUID) ([]int, []error) {
+		counts, err := cards.CountByDecks(ctx, userID, deckIDs)
+		if err != nil {
+			return nil, []error{err}
+		}
+
+		result := make([]int, len(deckIDs))
+		for i, id := range deckIDs {
+			result[i] = counts[id]
 		}
 		return result, nil
 	}

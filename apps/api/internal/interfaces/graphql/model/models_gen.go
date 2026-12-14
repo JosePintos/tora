@@ -57,6 +57,8 @@ type Deck struct {
 	CreatedAt string `json:"createdAt"`
 	// The deck's cards, oldest first. Batched across decks by a DataLoader.
 	Cards []*Card `json:"cards"`
+	// How many cards the deck has, without loading them. Batched across decks by a DataLoader.
+	CardCount int32 `json:"cardCount"`
 }
 
 type LoginInput struct {

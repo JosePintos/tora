@@ -59,6 +59,7 @@ type ComplexityRoot struct {
 	}
 
 	Deck struct {
+		CardCount func(childComplexity int) int
 		Cards     func(childComplexity int) int
 		CreatedAt func(childComplexity int) int
 		ID        func(childComplexity int) int
@@ -115,6 +116,7 @@ type ComplexityRoot struct {
 
 type DeckResolver interface {
 	Cards(ctx context.Context, obj *model.Deck) ([]*model.Card, error)
+	CardCount(ctx context.Context, obj *model.Deck) (int32, error)
 }
 type MutationResolver interface {
 	Register(ctx context.Context, input model.RegisterInput) (*model.User, error)
@@ -227,6 +229,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.CardSchedule.State(childComplexity), true
 
+	case "Deck.cardCount":
+		if e.ComplexityRoot.Deck.CardCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Deck.CardCount(childComplexity), true
 	case "Deck.cards":
 		if e.ComplexityRoot.Deck.Cards == nil {
 			break
@@ -565,6 +573,8 @@ extend type Query {
     createdAt: String!
     "The deck's cards, oldest first. Batched across decks by a DataLoader."
     cards: [Card!]!
+    "How many cards the deck has, without loading them. Batched across decks by a DataLoader."
+    cardCount: Int!
 }
 
 input CreateDeckInput {
@@ -740,6 +750,8 @@ func (ec *executionContext) childFields_Deck(ctx context.Context, field graphql.
 		return ec.fieldContext_Deck_createdAt(ctx, field)
 	case "cards":
 		return ec.fieldContext_Deck_cards(ctx, field)
+	case "cardCount":
+		return ec.fieldContext_Deck_cardCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Deck", field.Name)
 }
@@ -1526,6 +1538,29 @@ func (ec *executionContext) fieldContext_Deck_cards(_ context.Context, field gra
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _Deck_cardCount(ctx context.Context, field graphql.CollectedField, obj *model.Deck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Deck_cardCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Deck().CardCount(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int32) graphql.Marshaler {
+			return ec.marshalNInt2int32(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Deck_cardCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Deck", field, true, true, "Int")
 }
 
 func (ec *executionContext) _Mutation_register(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -3815,6 +3850,12 @@ func (ec *executionContext) _Deck(ctx context.Context, sel ast.SelectionSet, obj
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Deck_cards(ctx, field, obj)
+				})
+		case "cardCount":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Deck_cardCount(ctx, field, obj)
 				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))

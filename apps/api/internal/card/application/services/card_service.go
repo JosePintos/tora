@@ -85,6 +85,33 @@ func (s *CardService) ListByDecks(ctx context.Context, userID uuid.UUID, deckIDs
 	return result, nil
 }
 
+// CountByDecks returns how many cards each of several decks the user owns has,
+// keyed by deck ID, using one ownership check and one query whatever the
+// number of decks. Every requested deck has an entry; a deck without cards
+// maps to 0. If any deck is missing or not owned, the whole call fails with
+// ports.ErrDeckNotFound.
+func (s *CardService) CountByDecks(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	result := make(map[uuid.UUID]int, len(deckIDs))
+	if len(deckIDs) == 0 {
+		return result, nil
+	}
+
+	if err := s.deckAccess.EnsureOwnsDecks(ctx, userID, deckIDs); err != nil {
+		return nil, err
+	}
+
+	counts, err := s.cardRepository.CountByDecks(ctx, deckIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, id := range deckIDs {
+		result[id] = counts[id]
+	}
+
+	return result, nil
+}
+
 // GetOwned returns the card if it is in a deck the user owns, or
 // ErrCardNotFound. Other contexts use it to check access to a card, for example
 // before reviewing it.

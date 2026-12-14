@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCardsByDecks = `-- name: CountCardsByDecks :many
+SELECT deck_id, COUNT(*)::int AS card_count
+FROM cards
+WHERE deck_id = ANY($1::uuid[])
+GROUP BY deck_id
+`
+
+type CountCardsByDecksRow struct {
+	DeckID    pgtype.UUID
+	CardCount int32
+}
+
+// Card counts of several decks in one query (used by the DataLoader for
+// Deck.cardCount). Decks without cards have no row. The idx_cards_deck_id
+// index answers it without reading card contents.
+func (q *Queries) CountCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) ([]CountCardsByDecksRow, error) {
+	rows, err := q.db.Query(ctx, countCardsByDecks, deckIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCardsByDecksRow
+	for rows.Next() {
+		var i CountCardsByDecksRow
+		if err := rows.Scan(&i.DeckID, &i.CardCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createCard = `-- name: CreateCard :one
 INSERT INTO cards (id, deck_id, front, back, created_at)
 VALUES ($1, $2, $3, $4, $5)

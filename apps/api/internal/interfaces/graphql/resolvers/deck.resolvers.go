@@ -43,6 +43,31 @@ func (r *deckResolver) Cards(ctx context.Context, obj *model.Deck) ([]*model.Car
 	return mapper.ToGraphQLCards(cards), nil
 }
 
+// CardCount is the resolver for the cardCount field.
+func (r *deckResolver) CardCount(ctx context.Context, obj *model.Deck) (int32, error) {
+	if _, ok := auth.UserIDFromContext(ctx); !ok {
+		return 0, auth.ErrUnauthenticated
+	}
+
+	loader := loaders.For(ctx)
+	if loader == nil {
+		return 0, errors.New("card count loader missing from request context")
+	}
+
+	deckID, err := mapper.ParseID(obj.ID)
+	if err != nil {
+		return 0, err
+	}
+
+	// Like Deck.cards: every Deck.cardCount in this request becomes one query.
+	count, err := loader.CardCountByDeck.Load(ctx, deckID)
+	if err != nil {
+		return 0, err
+	}
+
+	return mapper.ToGraphQLCount(count)
+}
+
 // CreateDeck is the resolver for the createDeck field.
 func (r *mutationResolver) CreateDeck(ctx context.Context, input model.CreateDeckInput) (*model.Deck, error) {
 	userId, ok := auth.UserIDFromContext(ctx)

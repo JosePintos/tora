@@ -86,8 +86,10 @@ func TestRouter_IntrospectionEnabled(t *testing.T) {
 }
 
 func TestRouter_ComplexityLimit(t *testing.T) {
-	// Each aliased `decks { cards { front } }` costs 3, so this is just over the limit.
-	aliases := ComplexityLimit/3 + 1
+	// Each aliased `decks { cards { front } }` costs 10 decks × 10 cards × 1,
+	// so this is just over the limit.
+	perAlias := UnpaginatedListEstimate * UnpaginatedListEstimate
+	aliases := ComplexityLimit/perAlias + 1
 	var query strings.Builder
 	query.WriteString("{")
 	for i := range aliases {
@@ -112,6 +114,34 @@ func TestRouter_RealisticQueryIsWithinComplexityLimit(t *testing.T) {
 
 	if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {
 		t.Fatalf("expected an ordinary query to stay under the limit, got %d %s", status, body)
+	}
+}
+
+// Lists without pagination are priced by an estimated size, not as one item,
+// so a full `decks { cards }` query fits once but not twice in one operation.
+func TestRouter_UnpaginatedListComplexity(t *testing.T) {
+	const full = `decks { id ownerId name createdAt cards { id deckId front back createdAt } }`
+
+	resp := doQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), "valid", `{ a: `+full+` b: `+full+` }`)
+
+	if len(resp.Errors) == 0 {
+		t.Fatal("expected the doubled query to be rejected, got no errors")
+	}
+	if got := resp.Errors[0].Extensions["code"]; got != "COMPLEXITY_LIMIT_EXCEEDED" {
+		t.Fatalf("expected code COMPLEXITY_LIMIT_EXCEEDED, got %v (%q)", got, resp.Errors[0].Message)
+	}
+}
+
+// The web client's own queries must keep fitting the limit.
+func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
+	for _, query := range []string{
+		`{ decks { id name cardCount } }`,
+		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back } }`,
+	} {
+		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
+		if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {
+			t.Fatalf("expected %s to stay under the limit, got %s", query, body)
+		}
 	}
 }
 

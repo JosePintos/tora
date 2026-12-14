@@ -71,6 +71,25 @@ func (r *Repository) ListByDecks(ctx context.Context, deckIDs []uuid.UUID) ([]*d
 	return result, nil
 }
 
+func (r *Repository) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	pgIDs := make([]pgtype.UUID, len(deckIDs))
+	for i, id := range deckIDs {
+		pgIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
+	}
+
+	rows, err := r.queries.CountCardsByDecks(ctx, pgIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make(map[uuid.UUID]int, len(rows))
+	for _, row := range rows {
+		result[row.DeckID.Bytes] = int(row.CardCount)
+	}
+
+	return result, nil
+}
+
 var _ ports.CardRepository = (*Repository)(nil)
 
 func (r *Repository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error) {
