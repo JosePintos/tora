@@ -18,10 +18,11 @@ type Load = { status: 'loading' } | { status: 'error'; message: string } | { sta
 
 type Props = {
   onOpenDeck: (deck: Deck) => void
+  onStudy: () => void
   onUnauthenticated: () => void
 }
 
-export function DecksScreen({ onOpenDeck, onUnauthenticated }: Props) {
+export function DecksScreen({ onOpenDeck, onStudy, onUnauthenticated }: Props) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [reloads, setReloads] = useState(0)
 
@@ -54,6 +55,12 @@ export function DecksScreen({ onOpenDeck, onUnauthenticated }: Props) {
 
   return (
     <main>
+      <p>
+        {/* One queue across all decks: a per deck filter is post MVP. */}
+        <button type="button" onClick={onStudy}>
+          Study now
+        </button>
+      </p>
       <h2>Your decks</h2>
 
       {load.status === 'loading' && <p aria-busy="true">Loading decks…</p>}
