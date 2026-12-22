@@ -110,7 +110,9 @@ describe('StudyScreen', () => {
 
       renderStudy()
 
-      expect(await screen.findByText(/You're done for now/)).toBeInTheDocument()
+      // The list is also empty once you reach the daily limit, so the text must
+      // not claim that you have no new cards at all.
+      expect(await screen.findByText(/no new cards left for today/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Show answer' })).not.toBeInTheDocument()
     })
 

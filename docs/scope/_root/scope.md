@@ -19,7 +19,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap.
 | 0 | API hardening | Slice 0 | existing |
 | 1 | Web shell | Slice 1 | existing |
 | 2 | Study screen | Slice 2 | existing |
-| 3 | Daily new card limit | Slice 3 | planned |
+| 3 | Daily new card limit | Slice 3 | done |
 | 4 | Edit and delete a card | Slice 4 | planned |
 | 5 | Study stats | Slice 5 | planned |
 | 6 | Full loop test | Slice 6 | planned |
@@ -48,9 +48,9 @@ Show the front, reveal the back, rate your recall, move on. Due cards come befor
 ## Slice 3: A daily pace
 
 ### 3. Daily new card limit
-Cap how many new cards you start each day, so adding a big deck does not bury you in reviews a week later. Already decided: a fixed limit of 20 per user on the server, a day is a UTC calendar day read from the `Clock` port, and the count comes from the review log (first reviews made today) with no counter table. The limit is soft, so two open tabs may go one or two over.
-**Done when:** with 3 first reviews today, paging through `newCards` returns at most 17 cards and then reports no next page; the allowance resets on the next UTC day; due reviews are unaffected; the study screen no longer says there are no new cards when you have only reached the limit; the decision is recorded in `docs/adrs/review-scheduling.md`, and the UTC day and the soft limit in `docs/known-gaps.md`.
-- [ ] Build it: `/develop daily new card limit`
+Cap how many new cards you start each day, so adding a big deck does not bury you in reviews a week later. Already decided: a fixed limit of 20 per user on the server, a day is a UTC calendar day read from the `Clock` port, and the count comes from the review log (first reviews made today) with no counter table. The limit is soft: `answerCard` never enforces it, so answering a card that `newCards` did not offer can go over.
+**Done when:** with 3 first reviews today, paging through `newCards` returns at most 17 cards and then reports no next page; the allowance resets on the next UTC day; due reviews are unaffected; the study screen no longer says there are no new cards when you have only reached the limit; the decision is recorded in `docs/adrs/review-scheduling.md`, and the UTC day and the soft limit in `docs/known-gaps.md`. code in `apps/api/internal/review/`, `apps/web/src/screens/StudyScreen.tsx`
+- [x] Build it: `/develop daily new card limit`
 
 ## Slice 4: Fix your cards
 

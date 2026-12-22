@@ -75,7 +75,9 @@ extend type Query {
     dueCards(first: Int = 20, after: String): ScheduledCardConnection!
 
     """
-    The authenticated user's cards that have never been reviewed, oldest first.
+    The authenticated user's cards that have never been reviewed, oldest first,
+    up to the number they can still start today. A user can start 20 new cards
+    per UTC day; once they have, the list is empty until the next day.
     `first` is the page size, from 1 to 50.
     """
     newCards(first: Int = 20, after: String): ScheduledCardConnection!

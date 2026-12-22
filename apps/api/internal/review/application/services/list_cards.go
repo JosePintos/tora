@@ -40,11 +40,26 @@ func (s *ReviewService) ListDue(ctx context.Context, userID uuid.UUID, after *po
 
 // ListNew returns a page of the user's cards that have never been reviewed,
 // the oldest first. after works as in ListDue.
+//
+// The pages together hold only as many cards as the user can still start today
+// (domain.NewCardsPerDay). A card answered between two pages leaves the list
+// and uses up one of today's cards, so the end of the list doesn't move.
+//
+// The count and the list are two queries. If another answer is saved between
+// them, the list can offer one card too many, which the soft limit allows.
 func (s *ReviewService) ListNew(ctx context.Context, userID uuid.UUID, after *ports.Position, first int) (Page, error) {
 	if first < 1 || first > MaxPageSize {
 		return Page{}, ErrInvalidPageSize
 	}
-	schedules, err := s.reviewRepository.ListNew(ctx, userID, after, first+1)
+	startedToday, err := s.reviewRepository.CountFirstReviewsSince(ctx, userID, domain.StartOfDay(s.clock.Now()))
+	if err != nil {
+		return Page{}, err
+	}
+	left := domain.NewCardsLeft(startedToday)
+	if left == 0 {
+		return Page{}, nil
+	}
+	schedules, err := s.reviewRepository.ListNew(ctx, userID, left, after, first+1)
 	if err != nil {
 		return Page{}, err
 	}

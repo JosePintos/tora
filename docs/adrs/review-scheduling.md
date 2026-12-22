@@ -22,6 +22,11 @@ Schedule reviews with **FSRS** (Free Spaced Repetition Scheduler), using the `gi
   - FSRS-6's default parameters for everyone.
 
   Per-user parameters, trained from the review log, can come later.
+- **A user can start 20 new cards per day.** Every new card brings several reviews over the next days, so an unlimited start buries the user a week later.
+  - **What counts:** first reviews in the log (`prev_state = 'new'`) made since the day began. There is no counter to keep in sync.
+  - **What a day is:** a UTC calendar day for every user, taken from the `Clock`.
+  - **Where it applies:** `newCards` returns only the cards the user can still start today, across all its pages. Once none are left, the list is empty and `hasNextPage` is false. `dueCards` ignores the limit, because holding back due reviews would harm what the user already learned.
+  - **It is a soft limit:** `answerCard` never rejects an answer because of it. The number and the day boundary live in `review/domain`.
 
 ### Status
 
@@ -47,6 +52,9 @@ Accepted
 - **go-fsrs types directly in the domain.** Less mapping code, but the domain would depend on a third-party library and its versioning, and the database schema would follow the library's field names.
 - **Scheduling fields on the `cards` table.** One table and no join for due cards, but content and learning progress would be mixed, and shared decks would be impossible without a later split.
 - **Leitner boxes.** Very simple (a card moves up a box when answered correctly, back to box 1 when wrong). The intervals are fixed and not personal, so it isn't a real option for a spaced-repetition product.
+- **A counter table for the daily limit** (one row per user and day). Reading it is one lookup, but it is a second source of truth: every answer would have to update it in the same transaction, and undoing an answer would have to correct it. Counting today's log rows through an index is cheap enough.
+- **A hard daily limit, checked in `answerCard`.** It would hold under concurrency only with a lock per user: two simultaneous answers, one of them for a card `newCards` never offered, could both read 19. It would also throw away an answer the user already gave. The limit protects the user's own workload, not a resource, so going one or two over does no harm.
+- **Capping each page at what is left today.** Simpler SQL, but each page would get the full allowance again, so a client could walk past the limit with cursors.
 
 ### Consequences
 
@@ -58,4 +66,6 @@ Accepted
 - **Concurrency.** Two answers for the same card at the same time, for example from two devices, could both read the old schedule. An optimistic check (`UPDATE ... WHERE last_review = $old`) or `SELECT ... FOR UPDATE` prevents lost updates. Which one to use is decided during implementation. *Implemented:* the optimistic check. A losing answer saves nothing and returns `ErrReviewConflict` (`CONFLICT`), which the service returns to the client instead of retrying, since only the client knows what the user saw. An answer timed before the stored last review (a race between reading the clock and loading the schedule, or clocks a few milliseconds apart across instances) returns the same `ErrReviewConflict`, not an internal error. Answering a card before it is due is allowed; FSRS counts the shorter interval.
 - **The `Clock` port starts here.** The `review` context uses it from day one. Moving the existing contexts' `time.Now()` calls onto it (a known gap) is separate work.
 - **New dependency.** go-fsrs v4 requires Go 1.26, which the project already uses. Dependabot keeps it updated. Because FSRS versions change the model, a major version bump must be reviewed rather than merged automatically.
-- **Not decided here:** study sessions (`StudySession` in `docs/domain.md`), daily limits on new cards, and per-user parameter training. Each can build on the review log without changing this decision.
+- **The daily limit reads the log on every `newCards` request.** The index on `reviews(user_id, reviewed_at)` (migration 7) keeps that to the user's rows of today, however long the log gets. It costs one more index write per answer.
+- **Deleting a card deletes its reviews**, so deleting a card started today gives its place back.
+- **Not decided here:** study sessions (`StudySession` in `docs/domain.md`), a daily limit or time zone per user, and per-user parameter training. Each can build on the review log without changing this decision.

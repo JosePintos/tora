@@ -149,7 +149,7 @@ func TestListNew_PagesThroughUnreviewedCards(t *testing.T) {
 	// Card 1 has been reviewed, so it isn't New any more.
 	review(t, repo, userID, cards[1], jan1, jan1.Add(24*time.Hour))
 
-	first, err := repo.ListNew(ctx, userID, nil, 2)
+	first, err := repo.ListNew(ctx, userID, 10, nil, 2)
 	if err != nil {
 		t.Fatalf("unexpected error %v", err)
 	}
@@ -161,11 +161,93 @@ func TestListNew_PagesThroughUnreviewedCards(t *testing.T) {
 	}
 
 	last := first[1]
-	second, err := repo.ListNew(ctx, userID, &ports.Position{Due: last.Due, CardID: last.CardID}, 2)
+	second, err := repo.ListNew(ctx, userID, 10, &ports.Position{Due: last.Due, CardID: last.CardID}, 2)
 	if err != nil {
 		t.Fatalf("unexpected error %v", err)
 	}
 	if got := cardIDsOf(second); len(got) != 1 || got[0] != cards[3] {
 		t.Fatalf("expected only card 3 on the second page, got %v", got)
+	}
+}
+
+func TestListNew_PagesStopAtMaxTotal(t *testing.T) {
+	db := testdb.New(t)
+	repo := New(db)
+	ctx := context.Background()
+	userID, cards := createCards(t, sqlc.New(db), 5)
+
+	// 3 of the 5 cards are allowed, in pages of 2.
+	first, err := repo.ListNew(ctx, userID, 3, nil, 2)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if got := cardIDsOf(first); len(got) != 2 || got[0] != cards[0] || got[1] != cards[1] {
+		t.Fatalf("expected cards 0 and 1, got %v", got)
+	}
+	position := &ports.Position{Due: first[1].Due, CardID: first[1].CardID}
+
+	second, err := repo.ListNew(ctx, userID, 3, position, 2)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if got := cardIDsOf(second); len(got) != 1 || got[0] != cards[2] {
+		t.Fatalf("expected only card 2 before the total is reached, got %v", got)
+	}
+
+	// Answering card 0 between the pages uses up one of the 3, and card 0
+	// leaves the list: the second page still ends at card 2.
+	review(t, repo, userID, cards[0], jan1, jan1.Add(24*time.Hour))
+	second, err = repo.ListNew(ctx, userID, 2, position, 2)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if got := cardIDsOf(second); len(got) != 1 || got[0] != cards[2] {
+		t.Fatalf("expected the second page to still hold only card 2, got %v", got)
+	}
+}
+
+func TestCountFirstReviewsSince(t *testing.T) {
+	db := testdb.New(t)
+	repo := New(db)
+	ctx := context.Background()
+	userID, cards := createCards(t, sqlc.New(db), 4)
+	midnight := domain.StartOfDay(jan1).Add(24 * time.Hour)
+
+	count := func(since time.Time) int {
+		t.Helper()
+		n, err := repo.CountFirstReviewsSince(ctx, userID, since)
+		if err != nil {
+			t.Fatalf("unexpected error %v", err)
+		}
+		return n
+	}
+	if got := count(midnight); got != 0 {
+		t.Fatalf("expected 0 with an empty log, got %d", got)
+	}
+
+	// Card 0 was started the day before; cards 1 and 2 today, card 1 exactly at
+	// midnight. Card 3 is never answered.
+	review(t, repo, userID, cards[0], midnight.Add(-time.Microsecond), midnight)
+	review(t, repo, userID, cards[1], midnight, midnight.Add(time.Hour))
+	review(t, repo, userID, cards[2], midnight.Add(time.Minute), midnight.Add(time.Hour))
+
+	// Second answers today, for a card started yesterday and one started today,
+	// aren't first reviews.
+	for _, id := range cards[:2] {
+		r, after := answer(t, mustGetSchedule(t, repo, userID, id), domain.Again, midnight.Add(2*time.Hour))
+		if err := repo.SaveReview(ctx, r, after); err != nil {
+			t.Fatalf("failed to save second review: %v", err)
+		}
+	}
+
+	// Another user's first review today must not count.
+	otherUser, otherCards := createCards(t, sqlc.New(db), 1)
+	review(t, repo, otherUser, otherCards[0], midnight.Add(time.Minute), midnight.Add(time.Hour))
+
+	if got := count(midnight); got != 2 {
+		t.Fatalf("expected the 2 cards started today, got %d", got)
+	}
+	if got := count(midnight.Add(24 * time.Hour)); got != 0 {
+		t.Fatalf("expected the count to reset the next day, got %d", got)
 	}
 }

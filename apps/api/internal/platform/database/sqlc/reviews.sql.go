@@ -11,6 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countFirstReviewsSince = `-- name: CountFirstReviewsSince :one
+SELECT count(*)
+FROM reviews
+WHERE user_id = $1
+  AND reviewed_at >= $2
+  AND prev_state = 'new'
+`
+
+type CountFirstReviewsSinceParams struct {
+	UserID pgtype.UUID
+	Since  pgtype.Timestamptz
+}
+
+// CountFirstReviewsSince is how many cards the user has started since @since:
+// a card's first review is the only one whose previous state is 'new'.
+func (q *Queries) CountFirstReviewsSince(ctx context.Context, arg CountFirstReviewsSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countFirstReviewsSince, arg.UserID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getCardSchedule = `-- name: GetCardSchedule :one
 SELECT user_id, card_id, state, due, stability, difficulty, steps_left, reps, lapses, last_review
 FROM card_schedules
@@ -193,22 +215,28 @@ func (q *Queries) ListDueCardSchedules(ctx context.Context, arg ListDueCardSched
 }
 
 const listNewCards = `-- name: ListNewCards :many
-SELECT c.id, c.created_at
-FROM cards c
-JOIN decks d ON d.id = c.deck_id
-WHERE d.owner_id = $1
-  AND NOT EXISTS (
-      SELECT 1
-      FROM card_schedules s
-      WHERE s.user_id = $1 AND s.card_id = c.id
-  )
-  AND (c.created_at, c.id) > ($2::timestamptz, $3::uuid)
-ORDER BY c.created_at, c.id
-LIMIT $4
+SELECT n.id, n.created_at
+FROM (
+    SELECT c.id, c.created_at
+    FROM cards c
+    JOIN decks d ON d.id = c.deck_id
+    WHERE d.owner_id = $1
+      AND NOT EXISTS (
+          SELECT 1
+          FROM card_schedules s
+          WHERE s.user_id = $1 AND s.card_id = c.id
+      )
+    ORDER BY c.created_at, c.id
+    LIMIT $2
+) n
+WHERE (n.created_at, n.id) > ($3::timestamptz, $4::uuid)
+ORDER BY n.created_at, n.id
+LIMIT $5
 `
 
 type ListNewCardsParams struct {
 	UserID         pgtype.UUID
+	MaxTotal       int32
 	AfterCreatedAt pgtype.Timestamptz
 	AfterCardID    pgtype.UUID
 	MaxRows        int32
@@ -222,6 +250,11 @@ type ListNewCardsRow struct {
 // ListNewCards is one page of the user's cards that have never been reviewed,
 // oldest first, with the same keyset pagination on (created_at, id).
 //
+// The pages cover only the first @max_total of those cards, which is how the
+// daily limit is applied. The cut comes before the cursor, in the subquery:
+// capping each page instead would let a client pass the limit by asking for
+// the next page.
+//
 // Deliberate trade-off (docs/adrs/review-scheduling.md): this is the one query
 // in the review context that reads the card context's tables. "Cards with no
 // schedule" can't be paginated efficiently across two services, so it joins
@@ -229,6 +262,7 @@ type ListNewCardsRow struct {
 func (q *Queries) ListNewCards(ctx context.Context, arg ListNewCardsParams) ([]ListNewCardsRow, error) {
 	rows, err := q.db.Query(ctx, listNewCards,
 		arg.UserID,
+		arg.MaxTotal,
 		arg.AfterCreatedAt,
 		arg.AfterCardID,
 		arg.MaxRows,
