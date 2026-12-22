@@ -30,10 +30,17 @@ type ReviewRepository interface {
 	// first page).
 	ListDue(ctx context.Context, userID uuid.UUID, now time.Time, after *Position, limit int) ([]domain.Schedule, error)
 
+	// CountFirstReviewsSince returns how many cards the user reviewed for the
+	// first time at or after since, according to the review log.
+	CountFirstReviewsSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
+
 	// ListNew returns up to limit of the user's cards that have never been
 	// reviewed, as New schedules whose Due is the card's creation time, ordered
 	// by (Due, CardID), starting strictly after `after` (nil for the first page).
-	ListNew(ctx context.Context, userID uuid.UUID, after *Position, limit int) ([]domain.Schedule, error)
+	//
+	// Only the first maxTotal of those cards exist for this list: paging to the
+	// end returns at most maxTotal cards, whatever the page size.
+	ListNew(ctx context.Context, userID uuid.UUID, maxTotal int, after *Position, limit int) ([]domain.Schedule, error)
 }
 
 // Position is a place in a list of schedules ordered by (Due, CardID). It's

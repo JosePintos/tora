@@ -138,7 +138,7 @@ export function StudyScreen({ onBack, onUnauthenticated }: Props) {
 
       {load.status === 'done' && (
         <div>
-          <p>You're done for now. Nothing is due and there are no new cards.</p>
+          <p>You're done for now. Nothing is due and there are no new cards left for today.</p>
           <button type="button" onClick={refetch}>
             Check again
           </button>

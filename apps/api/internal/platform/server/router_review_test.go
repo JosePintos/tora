@@ -32,11 +32,13 @@ func (c fixedClock) Now() time.Time { return c.now }
 // mockReviewRepository keeps schedules in memory. saveErr makes SaveReview
 // fail, as a lost optimistic-locking race would. unreviewed is what ListNew
 // pages through (the SQL behind it is covered by the integration tests).
+// firstReviews are the times of the log's first reviews.
 type mockReviewRepository struct {
-	schedules  map[uuid.UUID]reviewdomain.Schedule
-	unreviewed []reviewdomain.Schedule
-	saved      int
-	saveErr    error
+	schedules    map[uuid.UUID]reviewdomain.Schedule
+	unreviewed   []reviewdomain.Schedule
+	firstReviews []time.Time
+	saved        int
+	saveErr      error
 }
 
 func (m *mockReviewRepository) GetSchedule(_ context.Context, _, cardID uuid.UUID) (*reviewdomain.Schedule, error) {
@@ -69,8 +71,18 @@ func (m *mockReviewRepository) ListDue(_ context.Context, _ uuid.UUID, now time.
 	return keysetPage(due, after, limit), nil
 }
 
-func (m *mockReviewRepository) ListNew(_ context.Context, _ uuid.UUID, after *ports.Position, limit int) ([]reviewdomain.Schedule, error) {
-	return keysetPage(m.unreviewed, after, limit), nil
+func (m *mockReviewRepository) CountFirstReviewsSince(_ context.Context, _ uuid.UUID, since time.Time) (int, error) {
+	count := 0
+	for _, reviewedAt := range m.firstReviews {
+		if !reviewedAt.Before(since) {
+			count++
+		}
+	}
+	return count, nil
+}
+
+func (m *mockReviewRepository) ListNew(_ context.Context, _ uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]reviewdomain.Schedule, error) {
+	return keysetPage(keysetPage(m.unreviewed, nil, maxTotal), after, limit), nil
 }
 
 // keysetPage does in memory what the SQL does: order by (Due, CardID) and
@@ -403,6 +415,112 @@ func TestRouter_NewCards(t *testing.T) {
 	}
 	if data.NewCards.PageInfo.HasNextPage || *data.NewCards.PageInfo.EndCursor != edges[0].Cursor {
 		t.Fatalf("unexpected pageInfo %+v", data.NewCards.PageInfo)
+	}
+}
+
+// TestRouter_NewCardsDailyLimit pages through more new cards than the user can
+// start today. Whatever the page size, all pages together stop at the limit.
+func TestRouter_NewCardsDailyLimit(t *testing.T) {
+	midnight := reviewdomain.StartOfDay(reviewNow)
+	startedToday := func(n int) []time.Time {
+		// One review just before midnight never counts towards today.
+		times := []time.Time{midnight.Add(-time.Microsecond)}
+		for i := range n {
+			times = append(times, midnight.Add(time.Duration(i)*time.Minute))
+		}
+		return times
+	}
+
+	tests := []struct {
+		name      string
+		started   int
+		pageSize  int
+		wantPages []int
+	}{
+		{"nothing started today", 0, 50, []int{20}},
+		{"3 started, one large page", 3, 50, []int{17}},
+		{"3 started, small pages can't pass the limit", 3, 10, []int{10, 7}},
+		{"3 started, the last page is exactly full", 3, 17, []int{17}},
+		{"limit reached", 20, 50, []int{0}},
+		{"over the soft limit", 22, 50, []int{0}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			caller, deckID := uuid.New(), uuid.New()
+			cards := make([]*carddomain.Card, 30)
+			unreviewed := make([]reviewdomain.Schedule, len(cards))
+			for i := range cards {
+				card, err := carddomain.NewCard(deckID, fmt.Sprintf("card %d", i), "back")
+				if err != nil {
+					t.Fatalf("failed to build card: %v", err)
+				}
+				cards[i] = card
+				unreviewed[i] = reviewdomain.NewSchedule(caller, card.ID, reviewNow.Add(time.Duration(i-100)*time.Hour))
+			}
+			router := newReviewTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller},
+				&mockCardRepository{created: cards},
+				&mockReviewRepository{
+					schedules:    map[uuid.UUID]reviewdomain.Schedule{},
+					unreviewed:   unreviewed,
+					firstReviews: startedToday(tt.started),
+				})
+
+			var pages []int
+			var after *string
+			for {
+				var data struct {
+					NewCards connectionPage `json:"newCards"`
+				}
+				postData(t, router, listQuery("newCards", tt.pageSize, after), &data)
+				pages = append(pages, len(data.NewCards.Edges))
+				if !data.NewCards.PageInfo.HasNextPage {
+					break
+				}
+				if len(pages) > 5 {
+					t.Fatal("pagination doesn't end")
+				}
+				after = data.NewCards.PageInfo.EndCursor
+			}
+			if !slices.Equal(pages, tt.wantPages) {
+				t.Fatalf("expected pages of %v cards, got %v", tt.wantPages, pages)
+			}
+		})
+	}
+}
+
+// The daily limit is soft: it only decides what newCards offers. A user at the
+// limit who answers a new card anyway, by its ID, keeps that answer
+// (docs/adrs/review-scheduling.md).
+func TestRouter_AnswerCardIsAcceptedAtTheDailyLimit(t *testing.T) {
+	caller, deckID := uuid.New(), uuid.New()
+	card, err := carddomain.NewCard(deckID, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	reviews := &mockReviewRepository{
+		schedules:    map[uuid.UUID]reviewdomain.Schedule{},
+		unreviewed:   []reviewdomain.Schedule{reviewdomain.NewSchedule(caller, card.ID, card.CreatedAt)},
+		firstReviews: slices.Repeat([]time.Time{reviewNow}, reviewdomain.NewCardsPerDay),
+	}
+	router := newReviewTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller},
+		&mockCardRepository{created: []*carddomain.Card{card}}, reviews)
+
+	var list struct {
+		NewCards connectionPage `json:"newCards"`
+	}
+	postData(t, router, listQuery("newCards", 50, nil), &list)
+	if len(list.NewCards.Edges) != 0 {
+		t.Fatalf("expected no new cards at the limit, got %+v", list.NewCards.Edges)
+	}
+
+	var answer struct {
+		AnswerCard struct {
+			Reps int `json:"reps"`
+		} `json:"answerCard"`
+	}
+	postData(t, router, answerCard(card.ID.String(), "GOOD"), &answer)
+	if answer.AnswerCard.Reps != 1 || reviews.saved != 1 {
+		t.Fatalf("expected the answer to be saved once, got %d reps and %d saves", answer.AnswerCard.Reps, reviews.saved)
 	}
 }
 

@@ -152,8 +152,23 @@ func (r *Repository) ListDue(ctx context.Context, userID uuid.UUID, now time.Tim
 	return schedules, nil
 }
 
-func (r *Repository) ListNew(ctx context.Context, userID uuid.UUID, after *ports.Position, limit int) ([]domain.Schedule, error) {
+func (r *Repository) CountFirstReviewsSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
+	count, err := r.queries.CountFirstReviewsSince(ctx, sqlc.CountFirstReviewsSinceParams{
+		UserID: toUUID(userID),
+		Since:  toTimestamp(since),
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int(count), nil
+}
+
+func (r *Repository) ListNew(ctx context.Context, userID uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]domain.Schedule, error) {
 	maxRows, err := toLimit(limit)
+	if err != nil {
+		return nil, err
+	}
+	total, err := toLimit(maxTotal)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +176,7 @@ func (r *Repository) ListNew(ctx context.Context, userID uuid.UUID, after *ports
 
 	rows, err := r.queries.ListNewCards(ctx, sqlc.ListNewCardsParams{
 		UserID:         toUUID(userID),
+		MaxTotal:       total,
 		AfterCreatedAt: afterCreatedAt,
 		AfterCardID:    afterCardID,
 		MaxRows:        maxRows,

@@ -23,8 +23,10 @@ type MockReviewRepository struct {
 	GetScheduleFn func(ctx context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error)
 	SaveReviewFn  func(ctx context.Context, review *domain.Review, after domain.Schedule) error
 	ListDueFn     func(ctx context.Context, userID uuid.UUID, now time.Time, after *ports.Position, limit int) ([]domain.Schedule, error)
-	ListNewFn     func(ctx context.Context, userID uuid.UUID, after *ports.Position, limit int) ([]domain.Schedule, error)
+	ListNewFn     func(ctx context.Context, userID uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]domain.Schedule, error)
+	CountFirstFn  func(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
 	ListCalls     int
+	CountCalls    int
 	SaveCalls     int
 }
 
@@ -55,12 +57,20 @@ func (m *MockReviewRepository) ListDue(ctx context.Context, userID uuid.UUID, no
 	return nil, nil
 }
 
-func (m *MockReviewRepository) ListNew(ctx context.Context, userID uuid.UUID, after *ports.Position, limit int) ([]domain.Schedule, error) {
+func (m *MockReviewRepository) ListNew(ctx context.Context, userID uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]domain.Schedule, error) {
 	m.ListCalls++
 	if m.ListNewFn != nil {
-		return m.ListNewFn(ctx, userID, after, limit)
+		return m.ListNewFn(ctx, userID, maxTotal, after, limit)
 	}
 	return nil, nil
+}
+
+func (m *MockReviewRepository) CountFirstReviewsSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
+	m.CountCalls++
+	if m.CountFirstFn != nil {
+		return m.CountFirstFn(ctx, userID, since)
+	}
+	return 0, nil
 }
 
 type MockScheduler struct {
