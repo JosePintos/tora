@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
@@ -19,6 +20,7 @@ import (
 	deckdomain "github.com/JosePintos/tora/apps/api/internal/deck/domain"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
+	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	userports "github.com/JosePintos/tora/apps/api/internal/user/application/ports"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
 	userdomain "github.com/JosePintos/tora/apps/api/internal/user/domain"
@@ -121,6 +123,26 @@ func (m mockTokenProvider) ParseToken(token string) (uuid.UUID, error) {
 	return m.userID, nil
 }
 
+// mockLoginAttempts reports count for every attempt, so the zero value never
+// blocks a login. It keeps the limits it was asked to count.
+type mockLoginAttempts struct {
+	count   int
+	counted []userdomain.LoginLimit
+}
+
+func (m *mockLoginAttempts) Count(_ context.Context, limit userdomain.LoginLimit, _ time.Time) (int, error) {
+	m.counted = append(m.counted, limit)
+	return m.count, nil
+}
+
+func (*mockLoginAttempts) DeleteExpired(context.Context, time.Time) error { return nil }
+
+func (*mockLoginAttempts) GiveBack(context.Context, userdomain.LoginLimit) error { return nil }
+
+func (*mockLoginAttempts) RecordSuccess(context.Context, userdomain.LoginLimit, userdomain.LoginLimit) error {
+	return nil
+}
+
 type graphqlResponse struct {
 	Errors []struct {
 		Message    string         `json:"message"`
@@ -132,7 +154,7 @@ func newTestRouter(deckRepo *mockDeckRepository, userRepo *mockUserRepository, l
 	tokens := mockTokenProvider{userID: uuid.New()}
 
 	container := &bootstrap.Container{
-		UserService:   userservices.NewUserService(userRepo, mockPasswordHasher{}, tokens, true),
+		UserService:   userservices.NewUserService(userRepo, mockPasswordHasher{}, tokens, &mockLoginAttempts{}, clock.System{}, true),
 		DeckService:   deckservices.NewDeckService(deckRepo),
 		TokenProvider: tokens,
 	}
@@ -418,7 +440,7 @@ func newCardTestContainer(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards
 
 	deckService := deckservices.NewDeckService(deckRepo)
 	return &bootstrap.Container{
-		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, true),
+		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, &mockLoginAttempts{}, clock.System{}, true),
 		DeckService:   deckService,
 		CardService:   cardservices.NewCardService(cards, deckaccess.New(deckService)),
 		TokenProvider: tokens,

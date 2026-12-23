@@ -11,6 +11,8 @@ export type Operation = {
 export type Reply = {
   data?: unknown
   errors?: { message: string; extensions?: { code?: string } }[]
+  // HTTP status, 200 unless set.
+  status?: number
 }
 
 // mockApi answers each GraphQL operation with whatever `handler` returns.
@@ -26,7 +28,8 @@ export function mockApi(handler: (op: Operation) => Reply | Promise<Reply>): Ope
       const op = { name, variables: body.variables ?? {} }
       sent.push(op)
       const reply = await handler(op)
-      return { status: 200, json: async () => reply }
+      const { status = 200, ...payload } = reply
+      return { status, json: async () => payload }
     }),
   )
   return sent

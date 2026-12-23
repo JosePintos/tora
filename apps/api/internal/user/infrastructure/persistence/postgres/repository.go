@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
 	"github.com/JosePintos/tora/apps/api/internal/user/application/ports"
@@ -46,6 +47,12 @@ func (r *Repository) GetByID(ctx context.Context, id uuid.UUID) (*domain.User, e
 }
 
 func (r *Repository) GetByUsername(ctx context.Context, username string) (*domain.User, error) {
+	// Postgres text can't hold a null character and rejects the query. No stored
+	// username can contain one, so there is no such user.
+	if strings.ContainsRune(username, 0) {
+		return nil, nil
+	}
+
 	user, err := r.queries.GetUserByUsername(ctx, username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

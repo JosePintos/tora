@@ -17,13 +17,13 @@ paths:
 ## Repository integration tests
 
 - They live in `<context>/infrastructure/persistence/postgres/repository_test.go` and need `postgres-test` (port 5433) running.
-- Start each test with `test/database.New(t)`: it loads `.env.test`, applies the migrations and truncates `users ... CASCADE` on cleanup. Shared fixtures are in `test/fixtures`.
+- Start each test with `test/database.New(t)`: it loads `.env.test`, applies the migrations and truncates `users` (with `CASCADE`) and `login_attempts` on cleanup. Shared fixtures are in `test/fixtures`.
 - Packages share one database, so run them with `-p 1` (CI does).
 - `internal/platform/dbadmin` tests create a database of their own next to `tora_test`, because they break migrations on purpose and start from an empty schema.
 - CI chooses the packages that need Postgres by path (`DB_PACKAGES` in `.github/workflows/api.yml`). Add any new location there, and to the unit test command in `AGENTS.md` and `apps/api/README.md`.
 
 ## End to end test
 
-- `test/e2e` drives the production wiring over real HTTP with a real Postgres. Only the review clock is replaced, so the test can move to when a card is due.
+- `test/e2e` drives the production wiring over real HTTP with a real Postgres. Only the clock is replaced, so the test can move to when a card is due. The login limit uses the same clock.
 - Keep it to the main path and the ownership checks. Rules and edge cases belong in the faster tests above.
 - When you add an operation that takes a deck or card ID, add it to `assertHidden`.

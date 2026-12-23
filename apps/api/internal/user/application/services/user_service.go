@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -35,6 +36,8 @@ type UserService struct {
 	userRepository ports.UserRepository
 	passwordHasher ports.PasswordHasher
 	tokenProvider  ports.TokenProvider
+	loginAttempts  ports.LoginAttempts
+	clock          ports.Clock
 
 	registrationOpen bool
 
@@ -44,11 +47,20 @@ type UserService struct {
 
 // NewUserService builds the service. registrationOpen decides whether Register
 // accepts new users; Create ignores it.
-func NewUserService(userRepository ports.UserRepository, passwordHasher ports.PasswordHasher, tokenProvider ports.TokenProvider, registrationOpen bool) *UserService {
+func NewUserService(
+	userRepository ports.UserRepository,
+	passwordHasher ports.PasswordHasher,
+	tokenProvider ports.TokenProvider,
+	loginAttempts ports.LoginAttempts,
+	clock ports.Clock,
+	registrationOpen bool,
+) *UserService {
 	return &UserService{
 		userRepository:   userRepository,
 		passwordHasher:   passwordHasher,
 		tokenProvider:    tokenProvider,
+		loginAttempts:    loginAttempts,
+		clock:            clock,
 		registrationOpen: registrationOpen,
 	}
 }
@@ -100,7 +112,17 @@ func (s *UserService) GetByUsername(ctx context.Context, username string) (*doma
 	return user, nil
 }
 
+// Login checks a username and password and returns a session token.
+//
+// The attempt is counted before the password is checked, and given back if the
+// login succeeds. Counting afterwards would let parallel guesses all pass the
+// limit before the first one is recorded. If counting fails, so does the login.
 func (s *UserService) Login(ctx context.Context, cmd commands.LoginCommand) (string, error) {
+	byIP, byUsername := domain.IPLoginLimit(cmd.ClientIP), domain.UsernameLoginLimit(cmd.Username)
+	if err := s.countLoginAttempt(ctx, byIP, byUsername); err != nil {
+		return "", err
+	}
+
 	user, err := s.userRepository.GetByUsername(ctx, cmd.Username)
 	if err != nil {
 		return "", err
@@ -121,7 +143,43 @@ func (s *UserService) Login(ctx context.Context, cmd commands.LoginCommand) (str
 		return "", err
 	}
 
+	if err := s.loginAttempts.RecordSuccess(ctx, byIP, byUsername); err != nil {
+		return "", fmt.Errorf("record successful login: %w", err)
+	}
+
 	return token, nil
+}
+
+// countLoginAttempt counts the attempt by IP address, then by username, and
+// returns domain.ErrTooManyLoginAttempts when either is over its limit. It does
+// the same for usernames that don't exist, so the limit doesn't reveal them.
+func (s *UserService) countLoginAttempt(ctx context.Context, byIP, byUsername domain.LoginLimit) error {
+	now := s.clock.Now()
+
+	failures, err := s.loginAttempts.Count(ctx, byIP, now)
+	if err != nil {
+		return fmt.Errorf("count login attempt by IP address: %w", err)
+	}
+	if err := s.loginAttempts.DeleteExpired(ctx, now); err != nil {
+		return fmt.Errorf("delete expired login attempts: %w", err)
+	}
+	if byIP.Exceeded(failures) {
+		return domain.ErrTooManyLoginAttempts
+	}
+
+	failures, err = s.loginAttempts.Count(ctx, byUsername, now)
+	if err != nil {
+		return fmt.Errorf("count login attempt by username: %w", err)
+	}
+	if byUsername.Exceeded(failures) {
+		// No password was checked, so this attempt doesn't count against the
+		// address. Otherwise one blocked name could block everyone behind it.
+		if err := s.loginAttempts.GiveBack(ctx, byIP); err != nil {
+			return fmt.Errorf("give back login attempt: %w", err)
+		}
+		return domain.ErrTooManyLoginAttempts
+	}
+	return nil
 }
 
 // compareWithDummyHash runs a password comparison whose result is ignored. The

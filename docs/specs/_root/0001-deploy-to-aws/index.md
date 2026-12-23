@@ -253,10 +253,10 @@ The order follows Tracer Bullet: get one thin thread live first, then thicken it
 
 **Slice 2: protect login**
 
-8. [ ] Add migration `000008`, its queries, and regenerate sqlc, satisfies **AC-4**
-9. [ ] Add the limiter policy, port, Postgres adapter and `Login` steps, satisfies **AC-4**, **AC-5**, **AC-6**
-10. [ ] Add the `RATE_LIMITED` kind and code, and update `docs/adrs/error-kinds.md`, satisfies **AC-4**
-11. [ ] Handle API Gateway's 429 and 5xx replies in the web client, satisfies **AC-1**, **AC-4**
+8. [x] Add migration `000008`, its queries, and regenerate sqlc, satisfies **AC-4**
+9. [x] Add the limiter policy, port, Postgres adapter and `Login` steps, satisfies **AC-4**, **AC-5**, **AC-6**
+10. [x] Add the `RATE_LIMITED` kind and code, and update `docs/adrs/error-kinds.md`, satisfies **AC-4**
+11. [x] Handle API Gateway's 429 and 5xx replies in the web client, satisfies **AC-1**, **AC-4**
 
 **Slice 3: ship with a button**
 

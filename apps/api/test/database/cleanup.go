@@ -14,7 +14,7 @@ func Cleanup(t *testing.T, db *pgxpool.Pool) {
 		_, err := db.Exec(
 			context.Background(),
 			`
-			TRUNCATE TABLE users
+			TRUNCATE TABLE users, login_attempts
 			RESTART IDENTITY
 			CASCADE;
 			`,

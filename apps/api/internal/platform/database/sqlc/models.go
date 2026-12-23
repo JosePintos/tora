@@ -36,6 +36,12 @@ type Deck struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type LoginAttempt struct {
+	Key             string
+	WindowStartedAt pgtype.Timestamptz
+	Failures        int32
+}
+
 type Review struct {
 	ID             pgtype.UUID
 	UserID         pgtype.UUID

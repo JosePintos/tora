@@ -14,6 +14,7 @@ import (
 	deckservices "github.com/JosePintos/tora/apps/api/internal/deck/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
+	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
 	userdomain "github.com/JosePintos/tora/apps/api/internal/user/domain"
 	"github.com/google/uuid"
@@ -22,7 +23,7 @@ import (
 func newHardeningRouter(opts RouterOptions, logs *bytes.Buffer) http.Handler {
 	tokens := mockTokenProvider{userID: uuid.New()}
 	container := &bootstrap.Container{
-		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, true),
+		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, &mockLoginAttempts{}, clock.System{}, true),
 		DeckService:   deckservices.NewDeckService(&mockDeckRepository{}),
 		TokenProvider: tokens,
 	}
@@ -243,12 +244,48 @@ func TestRouter_OriginSecret(t *testing.T) {
 	}
 }
 
+// The address a login is counted under comes from CloudFront's header, after the
+// secret matched, and a block reaches the client with its own code.
+func TestRouter_LoginRateLimited(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	attempts := &mockLoginAttempts{count: userdomain.MaxFailuresPerIP + 1}
+	container := &bootstrap.Container{
+		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, mockTokenProvider{}, attempts, clock.System{}, false),
+		TokenProvider: mockTokenProvider{},
+	}
+	var logs bytes.Buffer
+	router := NewRouter(resolvers.New(container), slog.New(slog.NewTextHandler(&logs, nil)), RouterOptions{OriginSecret: secret})
+
+	req := httptest.NewRequest(http.MethodPost, "/query",
+		strings.NewReader(`{"query":"mutation { login(input: { username: \"alice\", password: \"x\" }) { token } }"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Origin-Secret", secret)
+	req.Header.Set("X-Viewer-IP", "203.0.113.7")
+	req.Header.Set("X-Forwarded-For", "198.51.100.1")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	var resp graphqlResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || len(resp.Errors) != 1 {
+		t.Fatalf("body = %s, want one GraphQL error (%v)", rec.Body, err)
+	}
+	if got := resp.Errors[0]; got.Extensions["code"] != "RATE_LIMITED" || got.Message != "too many sign in attempts, try again in a few minutes" {
+		t.Errorf("error = %+v, want RATE_LIMITED", got)
+	}
+	if want := userdomain.IPLoginLimit("203.0.113.7"); len(attempts.counted) != 1 || attempts.counted[0] != want {
+		t.Errorf("counted %+v, want only %+v", attempts.counted, want)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("a blocked login is not a server error and must not be logged, got %q", logs.String())
+	}
+}
+
 func TestRouter_RegistrationClosed(t *testing.T) {
 	created := false
 	container := &bootstrap.Container{
 		UserService: userservices.NewUserService(&mockUserRepository{
 			CreateFn: func(context.Context, *userdomain.User) error { created = true; return nil },
-		}, mockPasswordHasher{}, mockTokenProvider{}, false),
+		}, mockPasswordHasher{}, mockTokenProvider{}, &mockLoginAttempts{}, clock.System{}, false),
 		TokenProvider: mockTokenProvider{},
 	}
 	router := NewRouter(resolvers.New(container), slog.New(slog.DiscardHandler), RouterOptions{})
@@ -260,5 +297,71 @@ func TestRouter_RegistrationClosed(t *testing.T) {
 	}
 	if created {
 		t.Error("a user was created while registration is closed")
+	}
+}
+
+// Every login and register costs several queries, and register also hashes a
+// password. The limiter refuses extra guesses but still pays for counting them,
+// so one request may hold only two.
+func TestRouter_AliasedCredentialMutationsAreExpensive(t *testing.T) {
+	mutations := map[string]string{
+		"login":    `login(input: { username: "alice", password: "guess" }) { token }`,
+		"register": `register(input: { username: "alice", password: "password123" }) { id username }`,
+	}
+	for name, mutation := range mutations {
+		t.Run(name, func(t *testing.T) {
+			attempts := &mockLoginAttempts{count: 1}
+			created := 0
+			container := &bootstrap.Container{
+				UserService: userservices.NewUserService(&mockUserRepository{
+					CreateFn: func(context.Context, *userdomain.User) error { created++; return nil },
+				}, mockPasswordHasher{}, mockTokenProvider{}, attempts, clock.System{}, true),
+				TokenProvider: mockTokenProvider{},
+			}
+			router := NewRouter(resolvers.New(container), slog.New(slog.DiscardHandler), RouterOptions{})
+
+			_, body := postQuery(t, router, "mutation { a: "+mutation+" b: "+mutation+" }")
+			if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {
+				t.Fatalf("two in one request were refused: %s", body)
+			}
+
+			attempts.counted, created = nil, 0
+			_, body = postQuery(t, router, "mutation { a: "+mutation+" b: "+mutation+" c: "+mutation+" }")
+			if !strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {
+				t.Errorf("three in one request were accepted: %s", body)
+			}
+			if len(attempts.counted) != 0 || created != 0 {
+				t.Errorf("a refused request still counted %d attempts and created %d users", len(attempts.counted), created)
+			}
+		})
+	}
+}
+
+// One request can hold more than one login under different aliases. Each must
+// count as its own attempt, or aliases would get around the limit (AC-6).
+func TestRouter_AliasedLoginsAreCountedSeparately(t *testing.T) {
+	attempts := &mockLoginAttempts{count: 1}
+	container := &bootstrap.Container{
+		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, mockTokenProvider{}, attempts, clock.System{}, false),
+		TokenProvider: mockTokenProvider{},
+	}
+	router := NewRouter(resolvers.New(container), slog.New(slog.DiscardHandler), RouterOptions{})
+
+	_, body := postQuery(t, router, `mutation {
+		a: login(input: { username: "alice", password: "guess-1" }) { token }
+		b: login(input: { username: "alice", password: "guess-2" }) { token }
+	}`)
+
+	if got := strings.Count(body, `"UNAUTHENTICATED"`); got != 2 {
+		t.Errorf("got %d refused logins, want 2: %s", got, body)
+	}
+	byUsername := 0
+	for _, limit := range attempts.counted {
+		if limit == userdomain.UsernameLoginLimit("alice") {
+			byUsername++
+		}
+	}
+	if byUsername != 2 {
+		t.Errorf("2 aliased logins were counted %d times for the username", byUsername)
 	}
 }
