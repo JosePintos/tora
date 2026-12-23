@@ -25,6 +25,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 
 # No shell and no package manager, and it runs as a user without root rights.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS base
+# The base image starts in /home/nonroot, which only its own user can open.
+# Lambda ignores that user and runs as another one, so it couldn't start there.
+WORKDIR /
 # AWS's public certificates for RDS in us-east-1, for sslmode=verify-full.
 COPY certs/rds.pem /certs/rds.pem
 
