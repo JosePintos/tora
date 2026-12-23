@@ -30,15 +30,15 @@ type App struct {
 
 func New() *App {
 	cfg := config.Load()
-	log := logger.New()
+	log := logger.New(os.Stdout, cfg.IsProduction())
 
 	app := &App{
 		Config: cfg,
 		Logger: log,
 	}
 
-	if cfg.JWT.Secret == "" {
-		app.Logger.Error("JWT_SECRET must be set")
+	if err := cfg.Validate(); err != nil {
+		app.Logger.Error("invalid settings", "error", err)
 		os.Exit(1)
 	}
 

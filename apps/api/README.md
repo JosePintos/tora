@@ -30,7 +30,10 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
    PORT=8080
    DATABASE_URL=postgres://postgres:postgres@localhost:5432/tora?sslmode=disable
    JWT_SECRET=<any long random string>
+   REGISTRATION_ENABLED=true
    ```
+
+   Without `REGISTRATION_ENABLED=true`, `register` answers `FORBIDDEN`. See [Settings](#settings) for the rest.
 
 3. Apply the migrations:
 
@@ -46,11 +49,35 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
 
 GraphQL is served at `POST http://localhost:8080/query`. To call authenticated operations, send `Authorization: Bearer <token>` with the token returned by the `login` mutation.
 
+## Settings
+
+| Name | Needed | Purpose |
+|---|---|---|
+| `APP_ENV` | no | `development` allows GraphQL introspection. `production` turns on JSON logs and strict setting checks |
+| `PORT` | no | Port to listen on, 8080 by default |
+| `DATABASE_URL` | yes | Connection string |
+| `JWT_SECRET` | yes | Signs tokens. At least 32 characters in production |
+| `REGISTRATION_ENABLED` | no | Opens `register` only when it is exactly `true` |
+| `ORIGIN_SECRET` | in production | Proves a request came through CloudFront, at least 32 characters. Leave it unset locally: once set, `/query` refuses requests without it |
+
+In production the server refuses to start when a needed setting is missing or a secret is too short.
+
+## Container images
+
+The `Dockerfile` builds two images for AWS Lambda: `api` (the server) and `migrate` (`cmd/migrate`, with the SQL files embedded). The infrastructure is in [`infrastructure/`](../../infrastructure).
+
+```bash
+docker buildx build --platform linux/arm64 --provenance=false --target api -t tora-api .
+docker buildx build --platform linux/arm64 --provenance=false --target migrate -t tora-migrate .
+```
+
+`cmd/migrate` runs only on Lambda. Locally, keep using the `migrate` CLI.
+
 ## Tests
 
 ```bash
 go test ./...                                                # unit + integration (needs postgres-test)
-go test $(go list ./... | grep -vE 'persistence/postgres|test/e2e')  # unit only
+go test $(go list ./... | grep -vE 'persistence/postgres|platform/dbadmin|test/e2e')  # unit only
 ```
 
 Integration tests read `.env.test` and apply the migrations to `tora_test` themselves. Run them one package at a time (`-p 1`), because the packages share and truncate the same database.

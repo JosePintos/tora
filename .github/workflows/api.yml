@@ -57,7 +57,7 @@ jobs:
     env:
       # Packages whose tests need Postgres. Both test steps use this one
       # pattern, so every package runs in exactly one of them.
-      DB_PACKAGES: /persistence/postgres$|/test/e2e$
+      DB_PACKAGES: /persistence/postgres$|/platform/dbadmin$|/test/e2e$
 
     # Same database as the postgres-test service in docker-compose.yml, so the
     # committed apps/api/.env.test works unchanged.

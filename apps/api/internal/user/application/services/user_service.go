@@ -22,6 +22,8 @@ var (
 	// a wrong password. Using one error (and one response time) for both stops
 	// callers from discovering which usernames exist (user enumeration).
 	ErrInvalidCredentials = apperror.New(apperror.Unauthenticated, "invalid username or password")
+
+	ErrRegistrationClosed = apperror.New(apperror.Forbidden, "registration is closed")
 )
 
 // dummyPassword is hashed once to give Login a real hash to compare against when
@@ -34,18 +36,36 @@ type UserService struct {
 	passwordHasher ports.PasswordHasher
 	tokenProvider  ports.TokenProvider
 
+	registrationOpen bool
+
 	dummyHashOnce sync.Once
 	dummyHash     string
 }
 
-func NewUserService(userRepository ports.UserRepository, passwordHasher ports.PasswordHasher, tokenProvider ports.TokenProvider) *UserService {
+// NewUserService builds the service. registrationOpen decides whether Register
+// accepts new users; Create ignores it.
+func NewUserService(userRepository ports.UserRepository, passwordHasher ports.PasswordHasher, tokenProvider ports.TokenProvider, registrationOpen bool) *UserService {
 	return &UserService{
-		userRepository: userRepository,
-		passwordHasher: passwordHasher,
-		tokenProvider:  tokenProvider,
+		userRepository:   userRepository,
+		passwordHasher:   passwordHasher,
+		tokenProvider:    tokenProvider,
+		registrationOpen: registrationOpen,
 	}
 }
 
+// Register is public sign up: Create, but only while registration is open. The
+// switch is checked before anything else, so a closed API doesn't reveal which
+// usernames are taken or spend CPU on hashing.
+func (s *UserService) Register(ctx context.Context, cmd commands.CreateUserCommand) (*domain.User, error) {
+	if !s.registrationOpen {
+		return nil, ErrRegistrationClosed
+	}
+	return s.Create(ctx, cmd)
+}
+
+// Create adds a user whether or not registration is open. Only trusted callers
+// may use it, such as the operator's create_user command. Public sign up goes
+// through Register.
 func (s *UserService) Create(ctx context.Context, cmd commands.CreateUserCommand) (*domain.User, error) {
 	if err := validateUserCredentials(cmd.Username, cmd.Password); err != nil {
 		return nil, err
