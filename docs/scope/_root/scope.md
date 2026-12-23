@@ -21,7 +21,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap.
 | 2 | Study screen | Slice 2 | existing |
 | 3 | Daily new card limit | Slice 3 | done |
 | 4 | Edit and delete a card | Slice 4 | done |
-| 5 | Study stats | Slice 5 | planned |
+| 5 | Study stats | Slice 5 | done |
 | 6 | Full loop test | Slice 6 | planned |
 | 7 | Deploy to AWS | Slice 7 | planned |
 
@@ -61,10 +61,10 @@ Fix a typo or drop a bad card, which real use needs from day one. Already decide
 
 ## Slice 5: See what is left
 
-### 5. Study stats
+### 5. Study stats · done
 Answer "how much is left today?" at a glance. Already decided: one `studyStats` query with today's counts only, no streaks and no history. Builds on feature 3, whose rule sets the number of new cards left.
-**Done when:** a signed in user sees due now, new left today, reviewed today, and cards by state in the web header; the numbers match the study queue, and new left today never exceeds the new cards you really have; cards never studied count as `NEW`; the counts update after you study; the query requires sign in.
-- [ ] Build it: `/develop study stats`
+**Done when:** a signed in user sees due now, new left today, reviewed today, and cards by state in the web header; the numbers match the study queue, and new left today never exceeds the new cards you really have; cards never studied count as `NEW`; the counts update after you study; the query requires sign in. code in `apps/api/internal/review/`, `apps/web/src/StudyStatsBar.tsx`
+- [x] Build it: `/develop study stats`
 
 ## Slice 6: Prove the loop
 

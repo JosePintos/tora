@@ -35,7 +35,7 @@ function api(replies: { queue: (Reply | Error)[]; answer?: (Reply | Error | Prom
 }
 
 function renderStudy() {
-  const props = { onBack: vi.fn(), onUnauthenticated: vi.fn() }
+  const props = { onBack: vi.fn(), onCountsChanged: vi.fn(), onUnauthenticated: vi.fn() }
   render(<StudyScreen {...props} />)
   return props
 }
@@ -364,5 +364,66 @@ describe('StudyScreen', () => {
     await user.click(screen.getByRole('button', { name: '← All decks' }))
 
     expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  describe('telling the header that the counts changed', () => {
+    it('reports each saved answer', async () => {
+      const user = userEvent.setup()
+      api({ queue: [queue([scheduled('a'), scheduled('b')], [])] })
+      const { onCountsChanged } = renderStudy()
+      await screen.findByRole('heading', { name: 'front a' })
+
+      await rate(user, 'Good')
+      await screen.findByRole('heading', { name: 'front b' })
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a reload of the queue, because more cards may be due by then', async () => {
+      const user = userEvent.setup()
+      api({ queue: [queue([], []), queue([scheduled('a')], [])] })
+      const { onCountsChanged } = renderStudy()
+
+      await user.click(await screen.findByRole('button', { name: 'Check again' }))
+      await screen.findByRole('heading', { name: 'front a' })
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports nothing when the answer was not saved', async () => {
+      const user = userEvent.setup()
+      api({ queue: [queue([scheduled('a')], [])], answer: [apiError('INTERNAL_SERVER_ERROR')] })
+      const { onCountsChanged } = renderStudy()
+      await screen.findByRole('heading', { name: 'front a' })
+
+      await rate(user, 'Good')
+      await screen.findByRole('alert')
+
+      expect(onCountsChanged).not.toHaveBeenCalled()
+    })
+
+    it.each(['CONFLICT', 'NOT_FOUND'])('reports a card that changed elsewhere (%s)', async (code) => {
+      const user = userEvent.setup()
+      api({ queue: [queue([scheduled('a')], []), queue([scheduled('b')], [])], answer: [apiError(code)] })
+      const { onCountsChanged } = renderStudy()
+      await screen.findByRole('heading', { name: 'front a' })
+
+      await rate(user, 'Good')
+      await screen.findByRole('heading', { name: 'front b' })
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports the last answer of the queue once, not twice', async () => {
+      const user = userEvent.setup()
+      api({ queue: [queue([scheduled('a')], []), queue([], [])] })
+      const { onCountsChanged } = renderStudy()
+      await screen.findByRole('heading', { name: 'front a' })
+
+      await rate(user, 'Good')
+      await screen.findByText(/You're done for now/)
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
   })
 })

@@ -62,6 +62,77 @@ func (q *Queries) GetCardSchedule(ctx context.Context, arg GetCardScheduleParams
 	return i, err
 }
 
+const getStudyStats = `-- name: GetStudyStats :one
+SELECT s.due_now, s.learning, s.review, s.relearning,
+       n.new_cards,
+       r.reviewed_today, r.started_today
+FROM (
+    SELECT count(*) FILTER (WHERE own.due <= $1)            AS due_now,
+           count(*) FILTER (WHERE own.state = 'learning')     AS learning,
+           count(*) FILTER (WHERE own.state = 'review')       AS review,
+           count(*) FILTER (WHERE own.state = 'relearning')   AS relearning
+    FROM card_schedules own
+    WHERE own.user_id = $2
+) s
+CROSS JOIN (
+    SELECT count(*) AS new_cards
+    FROM cards c
+    JOIN decks d ON d.id = c.deck_id
+    WHERE d.owner_id = $2
+      AND NOT EXISTS (
+          SELECT 1
+          FROM card_schedules cs
+          WHERE cs.user_id = $2 AND cs.card_id = c.id
+      )
+) n
+CROSS JOIN (
+    SELECT count(*)                                           AS reviewed_today,
+           count(*) FILTER (WHERE today.prev_state = 'new')   AS started_today
+    FROM reviews today
+    WHERE today.user_id = $2
+      AND today.reviewed_at >= $3
+) r
+`
+
+type GetStudyStatsParams struct {
+	Now        pgtype.Timestamptz
+	UserID     pgtype.UUID
+	StartOfDay pgtype.Timestamptz
+}
+
+type GetStudyStatsRow struct {
+	DueNow        int64
+	Learning      int64
+	Review        int64
+	Relearning    int64
+	NewCards      int64
+	ReviewedToday int64
+	StartedToday  int64
+}
+
+// GetStudyStats is every count behind studyStats, in one statement. A statement
+// sees one snapshot of the data, so an answer saved at the same moment is in
+// all the counts or in none of them.
+//
+// The conditions must stay the same as in the study queue's queries: due_now as
+// in ListDueCardSchedules, new_cards as in ListNewCards (without the daily cut)
+// and started_today as in CountFirstReviewsSince. An integration test compares
+// them. Like ListNewCards, it reads the card context's tables.
+func (q *Queries) GetStudyStats(ctx context.Context, arg GetStudyStatsParams) (GetStudyStatsRow, error) {
+	row := q.db.QueryRow(ctx, getStudyStats, arg.Now, arg.UserID, arg.StartOfDay)
+	var i GetStudyStatsRow
+	err := row.Scan(
+		&i.DueNow,
+		&i.Learning,
+		&i.Review,
+		&i.Relearning,
+		&i.NewCards,
+		&i.ReviewedToday,
+		&i.StartedToday,
+	)
+	return i, err
+}
+
 const insertCardSchedule = `-- name: InsertCardSchedule :execrows
 INSERT INTO card_schedules (
     user_id, card_id, state, due, stability, difficulty,
@@ -255,10 +326,11 @@ type ListNewCardsRow struct {
 // capping each page instead would let a client pass the limit by asking for
 // the next page.
 //
-// Deliberate trade-off (docs/adrs/review-scheduling.md): this is the one query
-// in the review context that reads the card context's tables. "Cards with no
-// schedule" can't be paginated efficiently across two services, so it joins
-// cards and decks here instead of asking the card context for every card ID.
+// Deliberate trade-off (docs/adrs/review-scheduling.md): only this query and
+// GetStudyStats read the card context's tables from the review context. "Cards
+// with no schedule" can't be paginated or counted efficiently across two
+// services, so they join cards and decks here instead of asking the card
+// context for every card ID.
 func (q *Queries) ListNewCards(ctx context.Context, arg ListNewCardsParams) ([]ListNewCardsRow, error) {
 	rows, err := q.db.Query(ctx, listNewCards,
 		arg.UserID,

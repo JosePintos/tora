@@ -38,6 +38,12 @@ const ComplexityLimit = 1000
 // estimate is small. Replace it with pagedComplexity once they are paginated.
 const UnpaginatedListEstimate = 10
 
+// StudyStatsCost is the fixed price of `studyStats`, on top of its fields. It
+// returns a handful of numbers, but reads all of the user's cards and schedules
+// to count them. Priced like an ordinary field, 500 aliased copies would fit in
+// one request; at this price only a few do.
+const StudyStatsCost = 200
+
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
 // so the cap only stops a client from making the server read and parse an
@@ -76,6 +82,7 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	cfg.Complexity.Query.Decks = listComplexity
 	cfg.Complexity.Query.Cards = func(childComplexity int, _ string) int { return listComplexity(childComplexity) }
 	cfg.Complexity.Deck.Cards = listComplexity
+	cfg.Complexity.Query.StudyStats = func(childComplexity int) int { return StudyStatsCost + childComplexity }
 	srv := handler.New(generated.NewExecutableSchema(cfg))
 
 	srv.AddTransport(transport.POST{})

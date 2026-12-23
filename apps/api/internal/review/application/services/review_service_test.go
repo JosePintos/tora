@@ -25,6 +25,7 @@ type MockReviewRepository struct {
 	ListDueFn     func(ctx context.Context, userID uuid.UUID, now time.Time, after *ports.Position, limit int) ([]domain.Schedule, error)
 	ListNewFn     func(ctx context.Context, userID uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]domain.Schedule, error)
 	CountFirstFn  func(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
+	GetStatsFn    func(ctx context.Context, userID uuid.UUID, now, startOfDay time.Time) (domain.StudyStats, error)
 	ListCalls     int
 	CountCalls    int
 	SaveCalls     int
@@ -71,6 +72,13 @@ func (m *MockReviewRepository) CountFirstReviewsSince(ctx context.Context, userI
 		return m.CountFirstFn(ctx, userID, since)
 	}
 	return 0, nil
+}
+
+func (m *MockReviewRepository) GetStats(ctx context.Context, userID uuid.UUID, now, startOfDay time.Time) (domain.StudyStats, error) {
+	if m.GetStatsFn != nil {
+		return m.GetStatsFn(ctx, userID, now, startOfDay)
+	}
+	return domain.StudyStats{}, nil
 }
 
 type MockScheduler struct {

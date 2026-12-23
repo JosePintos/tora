@@ -120,3 +120,25 @@ func TestToGraphQLCardSchedule_ImpossibleValuesFail(t *testing.T) {
 		}
 	}
 }
+
+func TestToGraphQLStudyStats(t *testing.T) {
+	got, err := ToGraphQLStudyStats(domain.StudyStats{
+		DueNow: 1, ReviewedToday: 2, StartedToday: 3,
+		Cards: domain.CardsByState{New: 40, Learning: 5, Review: 6, Relearning: 7},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if got.DueNow != 1 || got.ReviewedToday != 2 || got.NewLeftToday != domain.NewCardsPerDay-3 {
+		t.Errorf("unexpected counts: %+v", got)
+	}
+	if want := (model.CardsByState{New: 40, Learning: 5, Review: 6, Relearning: 7}); *got.CardsByState != want {
+		t.Errorf("cards by state: got %+v, want %+v", *got.CardsByState, want)
+	}
+}
+
+func TestToGraphQLStudyStats_RefusesToWrapAround(t *testing.T) {
+	if got, err := ToGraphQLStudyStats(domain.StudyStats{DueNow: math.MaxInt32 + 1}); err == nil {
+		t.Fatalf("expected an error for a count over 32 bits, got %+v", got)
+	}
+}

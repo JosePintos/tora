@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -32,13 +33,16 @@ func (c fixedClock) Now() time.Time { return c.now }
 // mockReviewRepository keeps schedules in memory. saveErr makes SaveReview
 // fail, as a lost optimistic-locking race would. unreviewed is what ListNew
 // pages through (the SQL behind it is covered by the integration tests).
-// firstReviews are the times of the log's first reviews.
+// firstReviews are the times of the log's first reviews, and laterReviews of
+// its other ones.
 type mockReviewRepository struct {
 	schedules    map[uuid.UUID]reviewdomain.Schedule
 	unreviewed   []reviewdomain.Schedule
 	firstReviews []time.Time
+	laterReviews []time.Time
 	saved        int
 	saveErr      error
+	statsErr     error
 }
 
 func (m *mockReviewRepository) GetSchedule(_ context.Context, _, cardID uuid.UUID) (*reviewdomain.Schedule, error) {
@@ -83,6 +87,38 @@ func (m *mockReviewRepository) CountFirstReviewsSince(_ context.Context, _ uuid.
 
 func (m *mockReviewRepository) ListNew(_ context.Context, _ uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]reviewdomain.Schedule, error) {
 	return keysetPage(keysetPage(m.unreviewed, nil, maxTotal), after, limit), nil
+}
+
+func (m *mockReviewRepository) GetStats(_ context.Context, _ uuid.UUID, now, startOfDay time.Time) (reviewdomain.StudyStats, error) {
+	if m.statsErr != nil {
+		return reviewdomain.StudyStats{}, m.statsErr
+	}
+	stats := reviewdomain.StudyStats{Cards: reviewdomain.CardsByState{New: len(m.unreviewed)}}
+	for _, schedule := range m.schedules {
+		if schedule.IsDue(now) {
+			stats.DueNow++
+		}
+		switch schedule.State {
+		case reviewdomain.StateLearning:
+			stats.Cards.Learning++
+		case reviewdomain.StateReview:
+			stats.Cards.Review++
+		case reviewdomain.StateRelearning:
+			stats.Cards.Relearning++
+		}
+	}
+	for _, reviewedAt := range m.firstReviews {
+		if !reviewedAt.Before(startOfDay) {
+			stats.StartedToday++
+			stats.ReviewedToday++
+		}
+	}
+	for _, reviewedAt := range m.laterReviews {
+		if !reviewedAt.Before(startOfDay) {
+			stats.ReviewedToday++
+		}
+	}
+	return stats, nil
 }
 
 // keysetPage does in memory what the SQL does: order by (Due, CardID) and
@@ -521,6 +557,55 @@ func TestRouter_AnswerCardIsAcceptedAtTheDailyLimit(t *testing.T) {
 	postData(t, router, answerCard(card.ID.String(), "GOOD"), &answer)
 	if answer.AnswerCard.Reps != 1 || reviews.saved != 1 {
 		t.Fatalf("expected the answer to be saved once, got %d reps and %d saves", answer.AnswerCard.Reps, reviews.saved)
+	}
+}
+
+func TestRouter_StudyStats(t *testing.T) {
+	caller, deckID := uuid.New(), uuid.New()
+	yesterday := reviewNow.Add(-24 * time.Hour)
+	// 3 of these 5 are due, the last of them at reviewNow exactly.
+	_, schedules := newReviewedCards(t, caller, deckID, 5, reviewNow.Add(-2*time.Hour))
+	unreviewed := make([]reviewdomain.Schedule, 30)
+	for i := range unreviewed {
+		unreviewed[i] = reviewdomain.NewSchedule(caller, uuid.New(), yesterday)
+	}
+	router := newReviewTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller}, &mockCardRepository{},
+		&mockReviewRepository{
+			schedules:    schedules,
+			unreviewed:   unreviewed,
+			firstReviews: []time.Time{yesterday, reviewNow, reviewNow},
+			laterReviews: []time.Time{yesterday, reviewNow},
+		})
+
+	const query = `{ studyStats { dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } } }`
+	type stats struct {
+		DueNow        int
+		NewLeftToday  int
+		ReviewedToday int
+		CardsByState  struct{ New, Learning, Review, Relearning int }
+	}
+	want := stats{DueNow: 3, NewLeftToday: reviewdomain.NewCardsPerDay - 2, ReviewedToday: 3}
+	want.CardsByState.New, want.CardsByState.Review = 30, 5
+
+	var data struct{ StudyStats stats }
+	postData(t, router, query, &data)
+	if data.StudyStats != want {
+		t.Fatalf("got %+v, want %+v", data.StudyStats, want)
+	}
+
+	if code := doQuery(t, router, "", query).Errors[0].Extensions["code"]; code != "UNAUTHENTICATED" {
+		t.Fatalf("without token: code = %v, want UNAUTHENTICATED", code)
+	}
+}
+
+// A database failure must reach the client as a generic error, without details.
+func TestRouter_StudyStatsHidesInternalErrors(t *testing.T) {
+	router := newReviewTestRouter(uuid.New(), map[uuid.UUID]uuid.UUID{}, &mockCardRepository{},
+		&mockReviewRepository{statsErr: errors.New("dial tcp 10.0.0.5:5432: connection refused")})
+
+	got := doQuery(t, router, "valid", `{ studyStats { dueNow } }`).Errors[0]
+	if got.Extensions["code"] != "INTERNAL_SERVER_ERROR" || got.Message != "internal server error" {
+		t.Fatalf("got %v %q, want a generic INTERNAL_SERVER_ERROR", got.Extensions["code"], got.Message)
 	}
 }
 

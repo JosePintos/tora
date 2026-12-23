@@ -23,3 +23,11 @@ export type Deck = {
   name: string
   cardCount: number
 }
+
+// Today's counts. A day is a UTC day, and reviewedToday counts every answer.
+export type StudyStats = {
+  dueNow: number
+  newLeftToday: number
+  reviewedToday: number
+  cardsByState: { new: number; learning: number; review: number; relearning: number }
+}

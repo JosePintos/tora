@@ -13,7 +13,7 @@ function api(reply: (op: Operation) => Reply | Promise<Reply>): Operation[] {
 }
 
 async function renderDeck() {
-  const props = { onBack: vi.fn(), onUnauthenticated: vi.fn() }
+  const props = { onBack: vi.fn(), onCountsChanged: vi.fn(), onUnauthenticated: vi.fn() }
   render(<DeckScreen deck={{ id: 'd1', name: 'Animals' }} {...props} />)
   await screen.findByRole('cell', { name: '猫' })
   return props
@@ -192,7 +192,14 @@ describe('DeckScreen', () => {
         ],
       },
     }))
-    render(<DeckScreen deck={{ id: 'd1', name: 'Animals' }} onBack={vi.fn()} onUnauthenticated={vi.fn()} />)
+    render(
+      <DeckScreen
+        deck={{ id: 'd1', name: 'Animals' }}
+        onBack={vi.fn()}
+        onCountsChanged={vi.fn()}
+        onUnauthenticated={vi.fn()}
+      />,
+    )
 
     expect(await screen.findByRole('button', { name: 'Edit 橋 (bridge)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: `Edit 橋 (${'長'.repeat(30)}…)` })).toBeInTheDocument()
@@ -275,6 +282,57 @@ describe('DeckScreen', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't delete the card: Something broke.")
       expect(screen.getByRole('cell', { name: '猫' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Delete 猫 (cat)' })).toBeEnabled()
+    })
+  })
+
+  describe('telling the header that the counts changed', () => {
+    it('reports an added card', async () => {
+      const user = userEvent.setup()
+      api(() => ({ data: { createCard: { id: 'c3', front: '鳥', back: 'bird' } } }))
+      const { onCountsChanged } = await renderDeck()
+
+      await user.type(screen.getByLabelText('Front'), '鳥')
+      await user.type(screen.getByLabelText('Back'), 'bird')
+      await user.click(screen.getByRole('button', { name: 'Add card' }))
+      await screen.findByRole('cell', { name: '鳥' })
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a deleted card', async () => {
+      const user = userEvent.setup()
+      answerConfirm(true)
+      api(() => ({ data: { deleteCard: 'c1' } }))
+      const { onCountsChanged } = await renderDeck()
+
+      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
+      await waitFor(() => expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument())
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a card that was already deleted elsewhere', async () => {
+      const user = userEvent.setup()
+      answerConfirm(true)
+      api(() => apiError('NOT_FOUND', 'card not found'))
+      const { onCountsChanged } = await renderDeck()
+
+      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
+      await waitFor(() => expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument())
+
+      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports nothing when a delete fails', async () => {
+      const user = userEvent.setup()
+      answerConfirm(true)
+      api(() => apiError('INTERNAL_SERVER_ERROR'))
+      const { onCountsChanged } = await renderDeck()
+
+      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
+      await screen.findByRole('alert')
+
+      expect(onCountsChanged).not.toHaveBeenCalled()
     })
   })
 })

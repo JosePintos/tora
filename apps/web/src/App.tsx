@@ -5,6 +5,7 @@ import { AuthScreen } from './screens/AuthScreen'
 import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
 import { StudyScreen } from './screens/StudyScreen'
+import { StudyStatsBar } from './StudyStatsBar'
 
 // Which screen is showing. Plain state instead of a router: a few screens
 // don't need URLs yet, and it avoids a dependency.
@@ -14,6 +15,16 @@ function App() {
   const [token, setToken] = useState<string | null>(loadToken)
   const [view, setView] = useState<View>({ name: 'decks' })
   const [notice, setNotice] = useState<string | undefined>()
+  // Bumping this fetches the counts in the header again.
+  const [statsVersion, setStatsVersion] = useState(0)
+
+  const refreshStats = useCallback(() => setStatsVersion((n) => n + 1), [])
+
+  // Cards become due as time passes, so each screen opens with fresh counts.
+  function goTo(next: View) {
+    setView(next)
+    refreshStats()
+  }
 
   const signIn = useCallback((newToken: string) => {
     saveToken(newToken)
@@ -46,21 +57,27 @@ function App() {
         <button type="button" onClick={signOut}>
           Sign out
         </button>
+        <StudyStatsBar version={statsVersion} onUnauthenticated={handleUnauthenticated} />
       </header>
       {view.name === 'decks' && (
         <DecksScreen
-          onOpenDeck={(deck) => setView({ name: 'deck', deck: { id: deck.id, name: deck.name } })}
-          onStudy={() => setView({ name: 'study' })}
+          onOpenDeck={(deck) => goTo({ name: 'deck', deck: { id: deck.id, name: deck.name } })}
+          onStudy={() => goTo({ name: 'study' })}
           onUnauthenticated={handleUnauthenticated}
         />
       )}
       {view.name === 'study' && (
-        <StudyScreen onBack={() => setView({ name: 'decks' })} onUnauthenticated={handleUnauthenticated} />
+        <StudyScreen
+          onBack={() => goTo({ name: 'decks' })}
+          onCountsChanged={refreshStats}
+          onUnauthenticated={handleUnauthenticated}
+        />
       )}
       {view.name === 'deck' && (
         <DeckScreen
           deck={view.deck}
-          onBack={() => setView({ name: 'decks' })}
+          onBack={() => goTo({ name: 'decks' })}
+          onCountsChanged={refreshStats}
           onUnauthenticated={handleUnauthenticated}
         />
       )}

@@ -34,10 +34,12 @@ type Load = { status: 'loading' } | { status: 'error'; message: string } | { sta
 type Props = {
   deck: Pick<Deck, 'id' | 'name'>
   onBack: () => void
+  // Called when a card was added or is gone, which changes the counts in the header.
+  onCountsChanged: () => void
   onUnauthenticated: () => void
 }
 
-export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
+export function DeckScreen({ deck, onBack, onCountsChanged, onUnauthenticated }: Props) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [reloads, setReloads] = useState(0)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -66,6 +68,7 @@ export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
 
   function addCard(card: Card) {
     setLoad((current) => (current.status === 'ready' ? { ...current, cards: [...current.cards, card] } : current))
+    onCountsChanged()
   }
 
   function replaceCard(card: Card) {
@@ -80,6 +83,7 @@ export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
     setLoad((current) =>
       current.status === 'ready' ? { ...current, cards: current.cards.filter((c) => c.id !== id) } : current,
     )
+    onCountsChanged()
     // The button you pressed is gone with its row, which would drop focus to the page.
     if (moveFocus) headingRef.current?.focus()
   }

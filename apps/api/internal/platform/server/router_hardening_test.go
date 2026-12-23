@@ -132,11 +132,29 @@ func TestRouter_UnpaginatedListComplexity(t *testing.T) {
 	}
 }
 
+// studyStats returns few fields but counts all of the user's cards, so its fixed
+// price must stop one request from repeating it many times under aliases.
+func TestRouter_StudyStatsComplexity(t *testing.T) {
+	var query strings.Builder
+	query.WriteString("{")
+	for i := range ComplexityLimit / StudyStatsCost {
+		fmt.Fprintf(&query, " s%d: studyStats { dueNow }", i)
+	}
+	query.WriteString(" }")
+
+	resp := doQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), "valid", query.String())
+
+	if got := resp.Errors[0].Extensions["code"]; got != "COMPLEXITY_LIMIT_EXCEEDED" {
+		t.Fatalf("expected code COMPLEXITY_LIMIT_EXCEEDED, got %v (%q)", got, resp.Errors[0].Message)
+	}
+}
+
 // The web client's own queries must keep fitting the limit.
 func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
 	for _, query := range []string{
 		`{ decks { id name cardCount } }`,
 		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back } }`,
+		`{ studyStats { dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } } }`,
 	} {
 		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
 		if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {

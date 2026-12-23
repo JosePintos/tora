@@ -42,6 +42,11 @@ type ReviewRepository interface {
 	// Only the first maxTotal of those cards exist for this list: paging to the
 	// end returns at most maxTotal cards, whatever the page size.
 	ListNew(ctx context.Context, userID uuid.UUID, maxTotal int, after *Position, limit int) ([]domain.Schedule, error)
+
+	// GetStats returns the user's study counts, all taken at one moment: cards
+	// due at now, reviews made at or after startOfDay, and cards by state. They
+	// follow the same rules as ListDue, CountFirstReviewsSince and ListNew.
+	GetStats(ctx context.Context, userID uuid.UUID, now, startOfDay time.Time) (domain.StudyStats, error)
 }
 
 // Position is a place in a list of schedules ordered by (Due, CardID). It's
