@@ -54,6 +54,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    env:
+      # Packages whose tests need Postgres. Both test steps use this one
+      # pattern, so every package runs in exactly one of them.
+      DB_PACKAGES: /persistence/postgres$|/test/e2e$
+
     # Same database as the postgres-test service in docker-compose.yml, so the
     # committed apps/api/.env.test works unchanged.
     services:
@@ -85,13 +90,13 @@ jobs:
         run: go build ./...
 
       - name: Unit tests
-        run: go test -race -count=1 $(go list ./... | grep -v /persistence/postgres)
+        run: go test -race -count=1 $(go list ./... | grep -vE "$DB_PACKAGES")
 
-      # -p 1 runs one package at a time. The repository test packages share one
+      # -p 1 runs one package at a time. The repository and e2e tests share one
       # database and TRUNCATE it on cleanup, so running them in parallel would
       # let one package delete rows another is still using.
       - name: Integration tests
-        run: go test -race -count=1 -p 1 $(go list ./... | grep /persistence/postgres)
+        run: go test -race -count=1 -p 1 $(go list ./... | grep -E "$DB_PACKAGES")
 
   # Fails when committed files don't match what the tools would produce:
   # go.mod/go.sum not tidy, or sqlc/gqlgen output not regenerated after a change
