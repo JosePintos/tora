@@ -2,12 +2,14 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"log/slog"
 	"testing"
 
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
 	"github.com/JosePintos/tora/apps/api/internal/platform/config"
+	"github.com/JosePintos/tora/apps/api/internal/platform/logger"
 )
 
 func newTestServer() *Server {
@@ -55,5 +57,23 @@ func TestNew_ListensOnTheConfiguredPort(t *testing.T) {
 
 	if srv.Addr != ":9999" {
 		t.Fatalf("Addr = %q, want %q", srv.Addr, ":9999")
+	}
+}
+
+// The CloudWatch alarm on errors matches the JSON field level=ERROR, so what
+// net/http reports by itself has to go through the same logger.
+func TestNew_LogsServerErrorsAtErrorLevel(t *testing.T) {
+	var out bytes.Buffer
+	cfg := &config.Config{Server: config.ServerConfig{Port: "9999"}}
+	srv := New(cfg, resolvers.New(&bootstrap.Container{}), logger.New(&out, true)).Server
+
+	srv.ErrorLog.Print("http: panic serving")
+
+	var line map[string]any
+	if err := json.Unmarshal(out.Bytes(), &line); err != nil {
+		t.Fatalf("want exactly one JSON line, got %q: %v", out.String(), err)
+	}
+	if line["level"] != "ERROR" || line["msg"] != "http: panic serving" {
+		t.Errorf("line = %v", line)
 	}
 }

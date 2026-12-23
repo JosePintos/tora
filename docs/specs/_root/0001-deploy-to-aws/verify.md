@@ -2,7 +2,7 @@
 
 _Steps derived from spec 0001 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-This covers **slice 1** (one request through the whole path), **slice 2** (protect login) and **slice 3** (ship with a button), each at the end of its list. Slice 4 adds its own steps when it is built. The AWS steps need the first setup in [infrastructure/README.md](../../../../infrastructure/README.md), whose step 7 defines `$SITE`, `$DIRECT` and `$LOGIN`.
+This covers **slice 1** (one request through the whole path), **slice 2** (protect login), **slice 3** (ship with a button) and **slice 4** (run it with confidence), each at the end of its list. The AWS steps need the first setup in [infrastructure/README.md](../../../../infrastructure/README.md), whose step 7 defines `$SITE`, `$DIRECT` and `$LOGIN`.
 
 ## UI / manual
 
@@ -20,8 +20,16 @@ Slice 3, after "Connect GitHub" in the README:
 - [ ] Force a failed check: on GitHub, set the `SITE_URL` secret to `https://example.com` and deploy → the run is marked failed, "Go back to the previous version" ran, and `live` points to the version from before. Put the secret back with step 3 of "Connect GitHub" → AC-8
 - [ ] Run it with `rollback_to_version` set to an earlier version → only "Go back" runs, and `live` points to that version. Deploy again afterwards → AC-8
 - [ ] Run it with `rollback_to_version` set to `abc` → it fails at "The version is a number", and nothing changes → AC-8
-- [ ] Create your account as the README says, then sign up on the site → "registration is closed" → AC-3
-- [ ] From another device: sign in, create a deck and a card, study it → the stats match → AC-1
+- [x] Create your account as the README says, then sign up on the site → "registration is closed" → AC-3
+- [x] From another device: sign in, create a deck and a card, study it → the stats match → AC-1
+
+Slice 4, after an apply with `alert_email` set:
+
+- [x] Accept the message from AWS Notifications → `aws sns get-subscription-attributes` on the subscription shows `"PendingConfirmation": "false"` → AC-10
+- [x] Run "Test that the emails arrive" in the README → three emails, one for each alarm → AC-10
+- [x] In the Billing console, open the budget `tora-production-monthly` → $15 a month, credits left out, and an email above 100% for both actual and forecast spending → AC-10
+- [x] Follow "Rehearse it" in the README → `verify` gives the same counts on the copy and on the real database, `login_attempts` aside, and the copy is gone afterwards → AC-12
+- [ ] Read the README from the top as if you had an empty AWS account → no step needs something that an earlier step didn't give you → AC-11
 
 ## Commands
 
@@ -51,6 +59,11 @@ Slice 3:
 - [x] `aws iam simulate-principal-policy` for the `tora-production-deploy` role → `lambda:InvokeFunction` is allowed on migrate and denied on operator → AC-9
 - [ ] `terraform -chdir=infrastructure/production plan` right after a deploy → "No changes", because the workflow owns the image and the alias → AC-11
 
+Slice 4:
+
+- [x] `terraform -chdir=infrastructure/production plan` after the email is confirmed → "No changes" → AC-11
+- [ ] `git grep -nE 'alert_email *= *"[^"%]'` → prints nothing, so the address isn't in the repository → AC-9
+
 ### Local (from `apps/api`)
 
 - [x] `go test ./internal/platform/config ./internal/platform/logger` → pass: strict production settings, registration open only for exactly `true`, JSON logs → AC-3, AC-10, AC-13
@@ -61,6 +74,7 @@ Slice 3:
 - [ ] `go test ./internal/user/infrastructure/persistence/postgres` (needs `postgres-test`) → pass: of 50 parallel guesses, exactly 10 for one username and 30 from one address reach the password check → AC-6
 - [ ] `go test -run TestRouter_LoginRateLimited ./internal/platform/server` → pass: `RATE_LIMITED`, counted under CloudFront's address and not `X-Forwarded-For` → AC-4, AC-6
 - [ ] From `apps/web`, `corepack pnpm test` → pass: API Gateway's 429 and 5xx replies get a readable message → AC-1, AC-4
+- [ ] `go test -run TestNew_LogsServerErrorsAtErrorLevel ./internal/platform/server` → pass: errors from Go's own HTTP server are JSON at level `ERROR`, so the alarm sees them → AC-10
 
 ## Acceptance criteria coverage
 
@@ -74,7 +88,7 @@ Slice 3:
 | AC-7 | Yes, except stopping a real deploy: the script that decides it was tested with a fake AWS CLI | |
 | AC-8 | Yes | |
 | AC-9 | Yes | |
-| AC-10 | JSON logs kept 30 days | Emails (slice 4) |
-| AC-11 | No changes on a second plan | The complete README (slice 4) |
-| AC-12 | Backups are on | A tried restore (slice 4) |
+| AC-10 | Yes | |
+| AC-11 | Yes, by reading: nobody has rebuilt it in an empty account | |
+| AC-12 | Yes | |
 | AC-13 | Yes | |

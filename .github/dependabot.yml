@@ -33,3 +33,32 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "ci"
+
+  # Base images in the API's Dockerfile: the tag and the pinned digest together.
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      docker:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+
+  # Terraform providers, with their lock files. No workflow checks these pull
+  # requests: run terraform plan on the branch before merging one.
+  - package-ecosystem: terraform
+    directories:
+      - /infrastructure/bootstrap
+      - /infrastructure/production
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      terraform:
+        patterns: ["*"]
+    commit-message:
+      prefix: "infra"

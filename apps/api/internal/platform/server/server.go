@@ -29,6 +29,9 @@ func New(cfg *config.Config, resolver *resolvers.Resolver, logger *slog.Logger) 
 		ReadTimeout:       10 * time.Second,  // slow body, counted from the start of the request
 		WriteTimeout:      30 * time.Second,  // whole request until the response is written
 		IdleTimeout:       120 * time.Second, // keep-alive connections waiting for the next request
+		// net/http reports panics outside GraphQL here. By default it writes plain
+		// text, which the CloudWatch alarm on level ERROR would miss.
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 	return &Server{
 		Config: cfg,
