@@ -263,14 +263,14 @@ The order follows Tracer Bullet: get one thin thread live first, then thicken it
 12. [x] Add the GitHub sign in role to Terraform and create the `production` environment, satisfies **AC-9**
 13. [x] Make `api.yml` and `web.yml` callable, with fixed concurrency prefixes, satisfies **AC-7**
 14. [x] Write `deploy.yml` with migrate, check, automatic undo and `rollback_to_version`, satisfies **AC-7**, **AC-8**
-15. [ ] Deploy with the button, create your account with `create_user`, confirm `register` is refused, and run the full loop from another device, satisfies **AC-1**, **AC-3**
+15. [x] Deploy with the button, create your account with `create_user`, confirm `register` is refused, and run the full loop from another device, satisfies **AC-1**, **AC-3**
 
 **Slice 4: run it with confidence**
 
-16. [ ] Add the budget, alarms and email alerts, then test each alarm with `aws cloudwatch set-alarm-state` and check the budget settings by eye, satisfies **AC-10**
-17. [ ] Restore a backup to a temporary database, naming the same subnet group and security group. Compare `verify` on both, then delete the copy, satisfies **AC-12**
-18. [ ] Write `infrastructure/README.md`: setup from zero, create a user, open or close registration, change each secret, fix a failed migration with `status` and `force`, go back to a version, restore a backup, and tear everything down, satisfies **AC-11**, **AC-12**
-19. [ ] Update `docs/known-gaps.md` (remove the login limit part, keep the `register` name leak, add the new limits below), and extend Dependabot to Docker and Terraform, satisfies **AC-4**, **AC-11**
+16. [x] Add the budget, alarms and email alerts, then test each alarm with `aws cloudwatch set-alarm-state` and check the budget settings by eye, satisfies **AC-10**
+17. [x] Restore a backup to a temporary database, naming the same subnet group and security group. Compare `verify` on both, then delete the copy, satisfies **AC-12**
+18. [x] Write `infrastructure/README.md`: setup from zero, create a user, open or close registration, change each secret, fix a failed migration with `status` and `force`, go back to a version, restore a backup, and tear everything down, satisfies **AC-11**, **AC-12**
+19. [x] Update `docs/known-gaps.md` (remove the login limit part, keep the `register` name leak, add the new limits below), and extend Dependabot to Docker and Terraform, satisfies **AC-4**, **AC-11**
 
 ## Consequences
 

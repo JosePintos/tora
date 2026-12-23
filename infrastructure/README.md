@@ -5,7 +5,7 @@ Terraform for the production site: CloudFront, a private bucket for the web file
 - `bootstrap/`: the bucket for the Terraform state and the two image repositories. Its own state stays on your laptop, so keep the folder.
 - `production/`: everything else, with its state in that bucket.
 
-This guide covers the first setup, deploying from GitHub and creating your account. Alerts, changing secrets, restoring a backup and tearing everything down come with the next slice of the spec.
+To start from nothing, follow **First setup**, **Connect GitHub**, **Deploy** and **Create your account**, in that order. The rest is for later: [alerts](#alerts), [registration](#open-or-close-registration), [secrets](#change-a-secret), [a failed migration](#fix-a-failed-migration), [backups](#restore-a-backup) and [tearing it down](#tear-everything-down).
 
 ## Before you start
 
@@ -49,10 +49,11 @@ This guide covers the first setup, deploying from GitHub and creating your accou
    done
    ```
 
-4. **Create everything else.** Costs start here. The database takes about 10 minutes.
+4. **Create everything else.** Costs start here. The database takes about 10 minutes. Alarms go to the address you type, which stays out of git. AWS sends it a message: open **Confirm subscription** there, or no alarm will reach you.
 
    ```bash
-   echo "image_tag = \"$TAG\"" > infrastructure/production/terraform.tfvars
+   read -rp 'Email for alerts: ' EMAIL
+   printf 'alert_email = "%s"\nimage_tag   = "%s"\n' "$EMAIL" "$TAG" > infrastructure/production/terraform.tfvars
    terraform -chdir=infrastructure/production init -backend-config=backend.hcl
    terraform -chdir=infrastructure/production apply
    ```
@@ -165,3 +166,190 @@ aws lambda invoke --function-name tora-production-operator --cli-binary-format r
 ```
 
 The reply holds the new user's ID. An `errorMessage` means nothing was created.
+
+## Alerts
+
+Each one is an email. The first three are CloudWatch alarms in `us-east-1`, the last one is a budget.
+
+| Email about | What it means | Where to look |
+|---|---|---|
+| `tora-production-api-error-logs` | The API answered `INTERNAL_SERVER_ERROR`, or could not start | The command below. The line names the cause |
+| `tora-production-api-failed-invocations` | The API crashed or ran out of its 20 seconds | The same log group, around that time: look for `Task timed out` or `panic` |
+| `tora-production-database-disk` | Less than 2 GB is free. When the disk is full, nothing can be saved | The operator's `verify` shows which table grew. For more space, raise `allocated_storage` in `database.tf`. RDS can't make it smaller again |
+| Budget `tora-production-monthly` | This month's spending passed $15, or is on its way to. It covers the whole AWS account and leaves credits out | Cost Explorer, grouped by service |
+
+An alarm writes once, when it starts. It writes again only after it has gone back to normal.
+
+The API's errors of the last day:
+
+```bash
+aws logs filter-log-events --log-group-name /aws/lambda/tora-production-api \
+  --start-time "$(($(date +%s) - 86400))000" --filter-pattern '{ $.level = "ERROR" }' \
+  --query 'events[].message' --output text
+```
+
+**Test that the emails arrive**, once after the setup. This pretends that each alarm went off. CloudWatch corrects the state by itself within a few minutes.
+
+```bash
+for alarm in api-error-logs api-failed-invocations database-disk; do
+  aws cloudwatch set-alarm-state --alarm-name "tora-production-$alarm" --state-value ALARM --state-reason "Testing the email"
+done
+```
+
+## Use the operator function
+
+The private commands (`status`, `force`, `verify`, `create_user`) live in one function that only you can call. The sections below use this helper. Paste it once in each terminal:
+
+```bash
+operator() {
+  aws lambda invoke --function-name tora-production-operator --cli-binary-format raw-in-base64-out \
+    --payload "$1" reply.json >/dev/null && cat reply.json; echo; rm -f reply.json
+}
+operator '{"action":"status"}'   # {"version":8,"dirty":false}
+```
+
+An `errorMessage` in the reply means it failed. Don't create users this way: the password would stay in your history.
+
+## Open or close registration
+
+Before you open it to other people, build account deletion and limit `register` by IP address (both are follow ups in the spec).
+
+1. In `infrastructure/production/terraform.tfvars`, set `registration_enabled = true`, or remove the line to close it.
+2. Run `terraform -chdir=infrastructure/production apply`. Nothing changes for users yet.
+3. Deploy.
+4. Try to sign up on the site, to be sure.
+
+Going back to an earlier API version brings back the setting it had, so check again after that.
+
+## Change a secret
+
+Pick the row first. For two of them the site is down until the deploy finishes, so go through the steps without a break.
+
+| Secret | What users notice | Deploy afterwards? |
+|---|---|---|
+| `jwt-secret` | Everyone has to sign in again | Yes |
+| `origin-secret` | The API answers 403 from the apply until the deploy finishes, about 10 minutes | Yes, right away |
+| `db-app-password` | Errors for a minute or two during the deploy, between the migrate step and the switch | Yes, right away |
+| `db-owner-password` | Nothing. Only migrate and operator use it | No |
+
+1. Replace the value, and only that one:
+
+   ```bash
+   aws ssm put-parameter --overwrite --type SecureString \
+     --name /tora/production/jwt-secret --value "$(openssl rand -hex 32)"
+   ```
+
+2. Run `terraform -chdir=infrastructure/production apply`.
+3. Deploy, if the table says so. For `db-owner-password`, check with `operator '{"action":"status"}'` instead. RDS can take a few minutes to accept the new one.
+
+Afterwards, **don't go back to a version from before the change**. It still holds the old value. After a change of `origin-secret` or `db-app-password` it would not work at all, and that includes the automatic undo: if the deploy's check fails, fix the cause and deploy again.
+
+## Fix a failed migration
+
+The deploy stops at "Apply the migrations", and users keep the old version. The run's log shows the error from Postgres.
+
+1. Run `operator '{"action":"status"}'`. With `"dirty":false` there is nothing to repair: fix the cause and deploy again.
+2. With `"dirty":true`, `version` is the migration that failed. Postgres runs each of our files as one transaction, so normally nothing of it was kept. That is not true for a file with its own `COMMIT`. Check what you can: `operator '{"action":"verify"}'` lists the tables that exist.
+3. Record the version that matches the tables. If number 9 failed and left nothing behind, that is 8:
+
+   ```bash
+   operator '{"action":"force","version":8}'
+   ```
+
+   `force` runs no SQL. It only corrects the record, so a wrong number here makes the next deploy skip a migration or repeat one.
+4. Correct the migration file and deploy again.
+
+## Restore a backup
+
+RDS keeps 7 days of backups and can go back to any moment in them. A restore always creates a **new** database and never touches the running one.
+
+### Rehearse it
+
+Worth repeating now and then, because a backup you never restored is only a hope. The copy costs about 2 cents an hour. Expect 10 to 20 minutes.
+
+1. **Create the copy**, in the same private network, so that the operator can reach it.
+
+   ```bash
+   COPY=tora-restore-test
+   GROUP=$(aws rds describe-db-instances --db-instance-identifier tora-production \
+     --query 'DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId' --output text)
+   aws rds restore-db-instance-to-point-in-time --use-latest-restorable-time \
+     --source-db-instance-identifier tora-production --target-db-instance-identifier "$COPY" \
+     --db-instance-class db.t4g.micro --no-multi-az --no-publicly-accessible --no-deletion-protection \
+     --db-subnet-group-name tora-production --vpc-security-group-ids "$GROUP" \
+     --query 'DBInstance.DBInstanceStatus' --output text
+   aws rds wait db-instance-available --db-instance-identifier "$COPY"
+   ```
+
+2. **Compare both.** The counts must match, except for what changed in the last few minutes and `login_attempts`, which cleans itself up.
+
+   ```bash
+   HOST=$(aws rds describe-db-instances --db-instance-identifier "$COPY" --query 'DBInstances[0].Endpoint.Address' --output text)
+   operator '{"action":"verify"}'
+   operator "{\"action\":\"verify\",\"host\":\"$HOST\"}"
+   ```
+
+3. **Delete the copy.** This can't be undone, so read the name before you press Enter. `tora-production` itself is safe from it, because it has deletion protection.
+
+   ```bash
+   aws rds delete-db-instance --db-instance-identifier "$COPY" --skip-final-snapshot --delete-automated-backups \
+     --query 'DBInstance.[DBInstanceIdentifier,DBInstanceStatus]' --output text
+   ```
+
+### Restore for real
+
+> These steps have not been tried. Only the rehearsal above can be practised without taking the site down.
+
+The copy takes over the name `tora-production`, and with it the address, so no setting has to change.
+
+1. Create the copy as above, with `COPY=tora-restored` and, in place of `--use-latest-restorable-time`, `--restore-time 2026-12-31T15:04:05Z` (UTC, just before the damage). Compare it with `verify`.
+2. Swap the names. The site is down from here on. Wait for the old one to finish before you rename the second: each takes a few minutes.
+
+   ```bash
+   aws rds modify-db-instance --db-instance-identifier tora-production --new-db-instance-identifier tora-damaged --apply-immediately --query DBInstance.DBInstanceStatus
+   aws rds modify-db-instance --db-instance-identifier tora-restored --new-db-instance-identifier tora-production --apply-immediately --query DBInstance.DBInstanceStatus
+   ```
+
+3. Terraform still follows the old database under its new name. Point it to the restored one, and read the plan: it must change the database in place, never replace or destroy it.
+
+   ```bash
+   terraform -chdir=infrastructure/production state rm aws_db_instance.main
+   terraform -chdir=infrastructure/production import aws_db_instance.main tora-production
+   terraform -chdir=infrastructure/production plan
+   ```
+
+4. Apply it, then deploy. That puts back both database passwords, in case the backup is older than a change of them.
+5. Delete `tora-damaged` once you are sure you don't need it. It costs as much as the real one, and has deletion protection to turn off first.
+
+## Tear everything down
+
+This deletes the site and its data. Run it step by step and read each plan.
+
+1. **Turn off the database's deletion protection and empty the web bucket**, or Terraform can't delete them.
+
+   ```bash
+   aws rds modify-db-instance --db-instance-identifier tora-production --no-deletion-protection \
+     --apply-immediately --query DBInstance.DBInstanceStatus
+   aws s3 rm "s3://$(terraform -chdir=infrastructure/production output -raw web_bucket)" --recursive
+   ```
+
+2. **Delete production.** It can take 45 minutes, because AWS is slow to release the functions' network. The database leaves one last snapshot, `tora-production-final`. If one with that name exists from an earlier time, delete it first.
+
+   ```bash
+   terraform -chdir=infrastructure/production destroy
+   ```
+
+3. **Delete the images, the secrets and the GitHub environment.**
+
+   ```bash
+   for name in api migrate; do aws ecr delete-repository --repository-name "tora-$name" --force --query repository.repositoryName; done
+   aws ssm delete-parameters --names /tora/production/{jwt-secret,origin-secret,db-owner-password,db-app-password}
+   gh api -X DELETE repos/JosePintos/tora/environments/production
+   ```
+
+4. **Delete the state bucket, last.** It is protected in Terraform on purpose and keeps old versions, so use the S3 console: **Empty**, then **Delete**. Then delete `terraform.tfstate` in `infrastructure/bootstrap`.
+5. **Decide about the snapshot.** It is the only copy of your data left, and costs a few cents a month. Once it is gone, nothing can bring the data back.
+
+   ```bash
+   aws rds delete-db-snapshot --db-snapshot-identifier tora-production-final
+   ```

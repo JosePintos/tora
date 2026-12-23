@@ -22,4 +22,4 @@ Conventions:
 - golangci-lint, govulncheck and sqlc versions are pinned as plain text in the workflow. Dependabot doesn't update them; change them deliberately and keep local tools on the same versions.
 - Fix lint findings instead of silencing them. A `//nolint:<linter>` needs a reason in the comment.
 - The `go` line in `go.mod` sets CI's Go version, and Dependabot doesn't raise it. Raise it when a Go security release ships (`govulncheck` reports when).
-- Dependabot opens one grouped PR per week for Go modules and one for Actions, after a 5-day cooldown (security updates skip it). Review major-version bumps of go-fsrs by hand: FSRS versions change the model.
+- Dependabot opens one grouped PR per week for each of Go modules, Actions, Docker base images and Terraform providers, after a 5-day cooldown (security updates skip it). Review major-version bumps of go-fsrs by hand: FSRS versions change the model. No workflow checks Terraform: run `terraform plan` on the branch of a provider update before merging it.
