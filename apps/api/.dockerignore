@@ -1,0 +1,16 @@
+# Only what the build needs may enter the build context. Everything else could
+# end up in an image layer, secrets included.
+.env*
+.git
+tmp/
+coverage.out
+*.exe
+*.md
+Dockerfile
+.dockerignore
+.air.toml
+.golangci.yml
+/server
+/migrate
+**/*_test.go
+test/

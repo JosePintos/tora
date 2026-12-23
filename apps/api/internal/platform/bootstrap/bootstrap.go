@@ -39,7 +39,7 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 
 	tokenProvider := auth.NewJWTProvider(cfg.JWT.Secret)
 
-	userService := userservices.NewUserService(userRepository, passwordHasher, tokenProvider)
+	userService := userservices.NewUserService(userRepository, passwordHasher, tokenProvider, cfg.RegistrationEnabled)
 
 	deckRepository := deckpostgres.New(queries)
 	deckService := deckservices.NewDeckService(deckRepository)

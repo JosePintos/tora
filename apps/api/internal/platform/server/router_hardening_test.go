@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -14,13 +15,14 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
+	userdomain "github.com/JosePintos/tora/apps/api/internal/user/domain"
 	"github.com/google/uuid"
 )
 
 func newHardeningRouter(opts RouterOptions, logs *bytes.Buffer) http.Handler {
 	tokens := mockTokenProvider{userID: uuid.New()}
 	container := &bootstrap.Container{
-		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens),
+		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, true),
 		DeckService:   deckservices.NewDeckService(&mockDeckRepository{}),
 		TokenProvider: tokens,
 	}
@@ -209,5 +211,54 @@ func TestRouter_RequestBodyUnderLimitIsAccepted(t *testing.T) {
 
 	if status != http.StatusOK || !strings.Contains(body, `"health":"ok"`) {
 		t.Fatalf("expected a body under the limit to be served, got %d %s", status, body)
+	}
+}
+
+// API Gateway has its own public address, so /query must refuse requests that
+// didn't come through CloudFront. /health stays open for the Lambda adapter.
+func TestRouter_OriginSecret(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	router := newHardeningRouter(RouterOptions{OriginSecret: secret}, &bytes.Buffer{})
+
+	send := func(method, path string, headers map[string]string) int {
+		req := httptest.NewRequest(method, path, strings.NewReader(`{"query":"{ __typename }"}`))
+		req.Header.Set("Content-Type", "application/json")
+		for name, value := range headers {
+			req.Header.Set(name, value)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	if got := send(http.MethodPost, "/query", nil); got != http.StatusForbidden {
+		t.Errorf("/query without the secret = %d, want 403", got)
+	}
+	viaCloudFront := map[string]string{"X-Origin-Secret": secret, "X-Viewer-IP": "203.0.113.7"}
+	if got := send(http.MethodPost, "/query", viaCloudFront); got != http.StatusOK {
+		t.Errorf("/query through CloudFront = %d, want 200", got)
+	}
+	if got := send(http.MethodGet, "/health", nil); got != http.StatusOK {
+		t.Errorf("/health = %d, want 200", got)
+	}
+}
+
+func TestRouter_RegistrationClosed(t *testing.T) {
+	created := false
+	container := &bootstrap.Container{
+		UserService: userservices.NewUserService(&mockUserRepository{
+			CreateFn: func(context.Context, *userdomain.User) error { created = true; return nil },
+		}, mockPasswordHasher{}, mockTokenProvider{}, false),
+		TokenProvider: mockTokenProvider{},
+	}
+	router := NewRouter(resolvers.New(container), slog.New(slog.DiscardHandler), RouterOptions{})
+
+	resp := doQuery(t, router, "", `mutation { register(input: { username: "new", password: "password123" }) { id } }`)
+
+	if got := resp.Errors[0]; got.Extensions["code"] != "FORBIDDEN" || got.Message != "registration is closed" {
+		t.Errorf("error = %+v, want FORBIDDEN and \"registration is closed\"", got)
+	}
+	if created {
+		t.Error("a user was created while registration is closed")
 	}
 }

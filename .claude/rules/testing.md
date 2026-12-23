@@ -19,6 +19,7 @@ paths:
 - They live in `<context>/infrastructure/persistence/postgres/repository_test.go` and need `postgres-test` (port 5433) running.
 - Start each test with `test/database.New(t)`: it loads `.env.test`, applies the migrations and truncates `users ... CASCADE` on cleanup. Shared fixtures are in `test/fixtures`.
 - Packages share one database, so run them with `-p 1` (CI does).
+- `internal/platform/dbadmin` tests create a database of their own next to `tora_test`, because they break migrations on purpose and start from an empty schema.
 - CI chooses the packages that need Postgres by path (`DB_PACKAGES` in `.github/workflows/api.yml`). Add any new location there, and to the unit test command in `AGENTS.md` and `apps/api/README.md`.
 
 ## End to end test

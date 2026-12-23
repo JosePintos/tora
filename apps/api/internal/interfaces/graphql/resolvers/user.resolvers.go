@@ -21,7 +21,7 @@ func (r *mutationResolver) Register(ctx context.Context, input model.RegisterInp
 		Password: input.Password,
 	}
 
-	user, err := r.Container.UserService.Create(ctx, cmd)
+	user, err := r.Container.UserService.Register(ctx, cmd)
 	if err != nil {
 		return nil, err
 	}

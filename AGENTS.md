@@ -102,7 +102,7 @@ Run API commands from `apps/api`:
 
 ```bash
 go build ./... && go vet ./...
-go test $(go list ./... | grep -vE 'persistence/postgres|test/e2e')   # unit tests only (Bash)
+go test $(go list ./... | grep -vE 'persistence/postgres|platform/dbadmin|test/e2e')   # unit tests only (Bash)
 go test ./...                                             # also integration tests; needs postgres-test
 golangci-lint run ./...                                   # must be v2, same version as CI
 go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

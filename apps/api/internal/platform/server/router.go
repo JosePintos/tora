@@ -17,6 +17,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/generated"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/guard"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/loaders"
+	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/origin"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	reviewservices "github.com/JosePintos/tora/apps/api/internal/review/application/services"
 )
@@ -55,6 +56,9 @@ type RouterOptions struct {
 	// Introspection allows __schema and __type queries. Enable it only in
 	// development: in production it hands attackers a map of the whole API.
 	Introspection bool
+	// OriginSecret is the secret CloudFront adds to each request. When it is set,
+	// /query refuses requests without it. Empty (locally) turns the check off.
+	OriginSecret string
 }
 
 func NewRouter(resolver *resolvers.Resolver, logger *slog.Logger, opts RouterOptions) *http.ServeMux {
@@ -62,11 +66,13 @@ func NewRouter(resolver *resolvers.Resolver, logger *slog.Logger, opts RouterOpt
 
 	mux.HandleFunc("/health", handlers.HealthHandler)
 
-	mux.Handle("/query", http.MaxBytesHandler(auth.AuthMiddleware(resolver.Container.TokenProvider,
+	// /health skips the origin check: the Lambda Web Adapter calls it directly,
+	// and API Gateway never exposes it.
+	mux.Handle("/query", origin.Middleware(opts.OriginSecret, http.MaxBytesHandler(auth.AuthMiddleware(resolver.Container.TokenProvider,
 		// Order matters: AuthMiddleware puts the user ID in the context, and the
 		// loaders middleware needs it to build per-user, per-request DataLoaders.
 		loaders.Middleware(resolver.Container.CardService, newGraphQLServer(resolver, logger, opts))),
-		MaxRequestBodyBytes))
+		MaxRequestBodyBytes)))
 
 	return mux
 }

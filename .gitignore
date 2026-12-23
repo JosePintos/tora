@@ -6,3 +6,10 @@ coverage.out
 # Build outputs and downloaded tool binaries
 *.exe
 apps/api/migrate
+
+# Terraform: local state, plans and settings. .terraform.lock.hcl is committed.
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+backend.hcl

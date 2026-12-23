@@ -186,7 +186,10 @@ func assertHidden(t *testing.T, c *client, deckID, cardID string) {
 func startAPI(t *testing.T, clock *movableClock) string {
 	t.Helper()
 
-	cfg := &config.Config{JWT: config.JWTConfig{Secret: "e2e-" + uuid.NewString()}}
+	cfg := &config.Config{
+		JWT:                 config.JWTConfig{Secret: "e2e-" + uuid.NewString()},
+		RegistrationEnabled: true,
+	}
 	container := bootstrap.New(database.New(t), cfg, clock)
 	logger := slog.New(slog.NewTextHandler(t.Output(), nil))
 

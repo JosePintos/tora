@@ -132,7 +132,7 @@ func newTestRouter(deckRepo *mockDeckRepository, userRepo *mockUserRepository, l
 	tokens := mockTokenProvider{userID: uuid.New()}
 
 	container := &bootstrap.Container{
-		UserService:   userservices.NewUserService(userRepo, mockPasswordHasher{}, tokens),
+		UserService:   userservices.NewUserService(userRepo, mockPasswordHasher{}, tokens, true),
 		DeckService:   deckservices.NewDeckService(deckRepo),
 		TokenProvider: tokens,
 	}
@@ -418,7 +418,7 @@ func newCardTestContainer(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards
 
 	deckService := deckservices.NewDeckService(deckRepo)
 	return &bootstrap.Container{
-		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens),
+		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, true),
 		DeckService:   deckService,
 		CardService:   cardservices.NewCardService(cards, deckaccess.New(deckService)),
 		TokenProvider: tokens,
