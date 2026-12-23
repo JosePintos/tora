@@ -11,7 +11,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/joho/godotenv v1.5.1
 	github.com/open-spaced-repetition/go-fsrs/v4 v4.1.0
-	github.com/vektah/gqlparser/v2 v2.5.66
+	github.com/vektah/gqlparser/v2 v2.5.67
 	github.com/vikstrous/dataloadgen v0.0.10
 	golang.org/x/crypto v0.62.0
 )
