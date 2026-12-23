@@ -64,12 +64,13 @@ This guide covers the first setup. Deploying from GitHub, alerts, changing secre
      --cli-read-timeout 310 --payload '{}' reply.json; cat reply.json; rm reply.json
    ```
 
-6. **Upload the web app.** `index.html` goes last, so it never points to files that aren't there yet.
+6. **Upload the web app.** `index.html` goes last, so it never points to files that aren't there yet. `env -u` turns the path setting from above off for `corepack`, which can't start with it, and `&&` stops the upload if the build fails.
 
    ```bash
-   corepack pnpm install --frozen-lockfile && corepack pnpm build:web
    BUCKET=$(terraform -chdir=infrastructure/production output -raw web_bucket)
-   aws s3 cp apps/web/dist/assets "s3://$BUCKET/assets" --recursive --cache-control "public,max-age=31536000,immutable"
+   env -u MSYS_NO_PATHCONV corepack pnpm install --frozen-lockfile &&
+   env -u MSYS_NO_PATHCONV corepack pnpm --filter web build &&
+   aws s3 cp apps/web/dist/assets "s3://$BUCKET/assets" --recursive --cache-control "public,max-age=31536000,immutable" &&
    aws s3 cp apps/web/dist "s3://$BUCKET" --recursive --exclude "assets/*" --cache-control no-cache
    ```
 
