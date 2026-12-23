@@ -2,7 +2,7 @@
 
 ### Decision
 
-Classify errors by kind with a tiny shared package, `internal/apperror`. The domain and application layers attach a kind (`Invalid`, `NotFound`, `Conflict`, `Unauthenticated`, `Forbidden`, `Internal`) to every error a client can act on. A single GraphQL error presenter maps kinds to `extensions.code`. Any error without a kind is treated as `Internal`: it is logged and its message is replaced with "internal server error".
+Classify errors by kind with a tiny shared package, `internal/apperror`. The domain and application layers attach a kind (`Invalid`, `NotFound`, `Conflict`, `Unauthenticated`, `Forbidden`, `RateLimited`, `Internal`) to every error a client can act on. A single GraphQL error presenter maps kinds to `extensions.code`. Any error without a kind is treated as `Internal`: it is logged and its message is replaced with "internal server error".
 
 ### Status
 
@@ -21,7 +21,7 @@ With kinds:
 - The edge translates kinds into its own transport vocabulary.
 - Unknown errors are hidden by default, so forgetting to classify an error fails safe.
 
-The presenter only knows six kinds, not every error in every bounded context, so adding a context or an error doesn't require changing it.
+The presenter only knows seven kinds, not every error in every bounded context, so adding a context or an error doesn't require changing it.
 
 ### Alternatives
 
@@ -34,3 +34,4 @@ The presenter only knows six kinds, not every error in every bounded context, so
 - Every bounded context imports `internal/apperror`. Keep it free of dependencies on the rest of the module.
 - Messages of classified errors are shown to clients, so they must not contain internal details.
 - The `extensions.code` values are a public contract.
+- Adding a kind adds a code, so do it only when clients need to react in a new way. `RateLimited` (`RATE_LIMITED`) was added for the login limit: "wait and try again" is a different reaction from "fix your password" (`UNAUTHENTICATED`).

@@ -77,16 +77,16 @@ One automated Go test that proves the MVP works as a whole, over real HTTP and a
 
 ### 7. Deploy to AWS · in-progress · GA
 Put the app online for you alone, as cheaply and simply as is sensible, using Docker, Terraform and AWS. Already decided: the API on Lambda, Postgres on RDS and the web app behind one CloudFront address, for about $14 a month, with public registration closed. This is the first time Tora faces the internet, so it gets the highest level of rigor.
-**Done when:** the hosting choice and its monthly cost are recorded; you can complete the full loop over HTTPS from another device, with the web app and `/query` on one origin; the infrastructure can be created again from code; migrations run as a deploy step; secrets stay out of the repo and the image; login attempts are limited; production logs are structured and you know where to see errors. spec [0001](../../specs/_root/0001-deploy-to-aws/index.md) · code in `infrastructure/`, `apps/api/Dockerfile`, `apps/api/cmd/migrate/`, `apps/api/internal/platform/dbadmin/`, `apps/api/internal/interfaces/graphql/origin/`
+**Done when:** the hosting choice and its monthly cost are recorded; you can complete the full loop over HTTPS from another device, with the web app and `/query` on one origin; the infrastructure can be created again from code; migrations run as a deploy step; secrets stay out of the repo and the image; login attempts are limited; production logs are structured and you know where to see errors. spec [0001](../../specs/_root/0001-deploy-to-aws/index.md) · code in `infrastructure/`, `apps/api/Dockerfile`, `apps/api/cmd/migrate/`, `apps/api/internal/platform/dbadmin/`, `apps/api/internal/interfaces/graphql/origin/`, `apps/api/internal/user/domain/login_limit.go`
 - [x] Design it (spec): `/architect deploy to AWS`
 - [ ] Build it: `/develop deploy to AWS`
-  - [ ] One request through the whole path, from Terraform to a live page (AC-2, AC-3, AC-7, AC-9, AC-11, AC-13)
-  - [ ] Login attempts limited by username and IP address (AC-4, AC-5, AC-6)
+  - [x] One request through the whole path, from Terraform to a live page (AC-2, AC-3, AC-7, AC-9, AC-11, AC-13)
+  - [x] Login attempts limited by username and IP address (AC-4, AC-5, AC-6)
   - [ ] Ship and undo with a button, then your account and the full loop from another device (AC-1, AC-7, AC-8, AC-9)
   - [ ] Alerts, a tried restore, and the setup guide (AC-10, AC-11, AC-12)
 - [ ] Verify it: `/check verify deploy to AWS`
 - [ ] Test it: `/test deploy to AWS`
-- [ ] Review it (fresh model): `/check review deploy to AWS`
+- [x] Review it (fresh model): `/check review deploy to AWS`
 - [ ] Document it: `/document deploy to AWS`
 
 ## Deferred

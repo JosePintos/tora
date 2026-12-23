@@ -9,14 +9,20 @@ import (
 	"context"
 
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/model"
+	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/origin"
 	"github.com/JosePintos/tora/apps/api/internal/user/application/commands"
 )
 
 // Login is the resolver for the login field.
 func (r *mutationResolver) Login(ctx context.Context, input model.LoginInput) (*model.AuthPayload, error) {
+	// Behind CloudFront the address is always known. Locally it can be missing:
+	// those logins then share one count, which is stricter, not looser.
+	clientIP, _ := origin.ClientIPFromContext(ctx)
+
 	cmd := commands.LoginCommand{
 		Username: input.Username,
 		Password: input.Password,
+		ClientIP: clientIP,
 	}
 
 	token, err := r.Container.UserService.Login(

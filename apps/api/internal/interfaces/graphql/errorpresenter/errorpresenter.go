@@ -27,6 +27,7 @@ const (
 	CodeConflict            = "CONFLICT"
 	CodeUnauthenticated     = "UNAUTHENTICATED"
 	CodeForbidden           = "FORBIDDEN"
+	CodeRateLimited         = "RATE_LIMITED"
 	CodeInternalServerError = "INTERNAL_SERVER_ERROR"
 )
 
@@ -38,6 +39,7 @@ var codeByKind = map[apperror.Kind]string{
 	apperror.Conflict:        CodeConflict,
 	apperror.Unauthenticated: CodeUnauthenticated,
 	apperror.Forbidden:       CodeForbidden,
+	apperror.RateLimited:     CodeRateLimited,
 	apperror.Internal:        CodeInternalServerError,
 }
 

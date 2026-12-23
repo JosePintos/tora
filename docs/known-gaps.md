@@ -2,7 +2,7 @@
 
 Acknowledged problems that aren't addressed yet. Don't fix one as a side effect of unrelated work, but mention it when it's relevant. Remove an entry once it's resolved.
 
-- **No rate limiting or lockout on `login`**, so passwords can be brute-forced. `register` also reveals whether a username exists through `CONFLICT`. That's a common trade-off for usernames, but it means enumeration protection on `login` alone isn't complete.
+- **`register` reveals whether a username exists** through `CONFLICT`. That's a common trade-off for usernames, but it means enumeration protection on `login` alone isn't complete. It only matters while registration is open.
 - **Split validation:** username length and password rules live in `UserService` instead of the user domain (the empty-username rule is already shared through `domain.ErrEmptyUsername`).
 - **Unclassified gqlgen errors:** errors from gqlgen's own argument unmarshalling (for example a malformed custom scalar) reach the error presenter without a kind and are reported as `INTERNAL_SERVER_ERROR`. This doesn't matter while every input is a `String`, but it will once custom scalars are added.
 - **Oversized request bodies have no error code:** `/query` bodies over `MaxRequestBodyBytes` (1 MiB) are cut off by `http.MaxBytesHandler`, and gqlgen answers with HTTP 200 and "could not read request body: http: request body too large", without `extensions.code`. Nothing is executed or logged, but a client can't branch on it. A `Content-Length` check returning 413 would cover only bodies that declare their size, not chunked ones; fix both together if a client ever needs to handle this.

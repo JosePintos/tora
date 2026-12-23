@@ -88,7 +88,7 @@ func newTestUserService(repo ports.UserRepository) *UserService {
 		},
 	}
 
-	return NewUserService(repo, hasher, &MockTokenProvider{}, false)
+	return NewUserService(repo, hasher, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 }
 
 func TestCreateUser(t *testing.T) {
@@ -159,7 +159,7 @@ func TestCreateUser_ReturnsHashingError(t *testing.T) {
 		},
 	}
 
-	service := NewUserService(repo, hasher, &MockTokenProvider{}, false)
+	service := NewUserService(repo, hasher, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 	_, err := service.Create(context.Background(), commands.CreateUserCommand{
 		Username: "testuser",
 		Password: "password123",
@@ -239,7 +239,7 @@ func TestCreateUser_PasswordTooLongForHasher(t *testing.T) {
 			return "", fmt.Errorf("%w: %w", ports.ErrPasswordTooLong, errors.New("bcrypt: password length exceeds 72 bytes"))
 		},
 	}
-	service := NewUserService(repo, hasher, &MockTokenProvider{}, false)
+	service := NewUserService(repo, hasher, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	user, err := service.Create(context.Background(), commands.CreateUserCommand{
 		Username: "testuser",
@@ -311,7 +311,7 @@ func TestLogin_Successful(t *testing.T) {
 		},
 	}
 
-	service := NewUserService(repo, hasher, tokenProvider, false)
+	service := NewUserService(repo, hasher, tokenProvider, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	token, err := service.Login(context.Background(), commands.LoginCommand{
 		Username: "testuser",
@@ -348,7 +348,7 @@ func TestLogin_WrongPassword(t *testing.T) {
 		},
 	}
 
-	service := NewUserService(repo, hasher, tokenProvider, false)
+	service := NewUserService(repo, hasher, tokenProvider, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	_, err := service.Login(context.Background(), commands.LoginCommand{
 		Username: "testuser",
@@ -386,7 +386,7 @@ func TestLogin_FailGenerateToken(t *testing.T) {
 		},
 	}
 
-	service := NewUserService(repo, hasher, tokenProvider, false)
+	service := NewUserService(repo, hasher, tokenProvider, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	_, err := service.Login(context.Background(), commands.LoginCommand{
 		Username: "testuser",
@@ -425,7 +425,7 @@ func TestLogin_UnknownUsername(t *testing.T) {
 		},
 	}
 
-	service := NewUserService(repo, hasher, tokenProvider, false)
+	service := NewUserService(repo, hasher, tokenProvider, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	token, err := service.Login(context.Background(), commands.LoginCommand{
 		Username: "ghost",
@@ -457,7 +457,7 @@ func TestLogin_UnknownUserAndWrongPasswordAreIndistinguishable(t *testing.T) {
 		CompareFn: func(hash, password string) error { return errors.New("mismatch") },
 	}
 
-	service := NewUserService(repo, hasher, &MockTokenProvider{}, false)
+	service := NewUserService(repo, hasher, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	_, unknownErr := service.Login(context.Background(), commands.LoginCommand{Username: "nobody", Password: "x"})
 	_, wrongPasswordErr := service.Login(context.Background(), commands.LoginCommand{Username: "alice", Password: "x"})
@@ -486,7 +486,7 @@ func TestLogin_DummyHashIsComputedOnce(t *testing.T) {
 		CompareFn: func(hash, password string) error { return errors.New("mismatch") },
 	}
 
-	service := NewUserService(repo, hasher, &MockTokenProvider{}, false)
+	service := NewUserService(repo, hasher, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	for range 3 {
 		_, _ = service.Login(context.Background(), commands.LoginCommand{Username: "ghost", Password: "x"})
@@ -505,7 +505,7 @@ func TestLogin_RepositoryFailureIsNotReportedAsBadCredentials(t *testing.T) {
 		},
 	}
 
-	service := NewUserService(repo, &MockPasswordHasher{}, &MockTokenProvider{}, false)
+	service := NewUserService(repo, &MockPasswordHasher{}, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 	_, err := service.Login(context.Background(), commands.LoginCommand{Username: "alice", Password: "x"})
 	if !errors.Is(err, errDatabase) {
@@ -518,7 +518,7 @@ func TestRegister(t *testing.T) {
 
 	t.Run("open", func(t *testing.T) {
 		repo := &MockUserRepository{}
-		service := NewUserService(repo, MockPasswordHasher{}, &MockTokenProvider{}, true)
+		service := NewUserService(repo, MockPasswordHasher{}, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, true)
 
 		user, err := service.Register(context.Background(), cmd)
 		if err != nil {
@@ -535,7 +535,7 @@ func TestRegister(t *testing.T) {
 			t.Error("the password was hashed while registration is closed")
 			return "", nil
 		}}
-		service := NewUserService(repo, hasher, &MockTokenProvider{}, false)
+		service := NewUserService(repo, hasher, &MockTokenProvider{}, newFakeLoginAttempts(), &fixedClock{now: noon}, false)
 
 		// Invalid input gets the same answer: the switch comes first.
 		for _, cmd := range []commands.CreateUserCommand{cmd, {}} {

@@ -100,3 +100,25 @@ func TestRecover_ReturnsGenericErrorAndLogsPanic(t *testing.T) {
 		t.Fatalf("expected panic value to be logged, got %q", logs.String())
 	}
 }
+
+// The codes are API contract. A kind missing from the presenter's table would
+// reach clients with an empty code. Covers AC-4 (RATE_LIMITED).
+func TestPresenter_EveryKindHasItsCode(t *testing.T) {
+	tests := map[apperror.Kind]string{
+		apperror.Invalid:         "BAD_USER_INPUT",
+		apperror.NotFound:        "NOT_FOUND",
+		apperror.Conflict:        "CONFLICT",
+		apperror.Unauthenticated: "UNAUTHENTICATED",
+		apperror.Forbidden:       "FORBIDDEN",
+		apperror.RateLimited:     "RATE_LIMITED",
+		apperror.Internal:        "INTERNAL_SERVER_ERROR",
+	}
+	for kind, want := range tests {
+		t.Run(want, func(t *testing.T) {
+			got, _ := present(t, apperror.New(kind, "message"))
+			if got.Extensions["code"] != want {
+				t.Errorf("code = %v, want %s", got.Extensions["code"], want)
+			}
+		})
+	}
+}

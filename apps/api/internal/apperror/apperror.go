@@ -30,6 +30,8 @@ const (
 	Unauthenticated
 	// Forbidden means the caller is identified but not allowed to do this.
 	Forbidden
+	// RateLimited means the caller tried too often and should wait.
+	RateLimited
 )
 
 func (k Kind) String() string {
@@ -44,6 +46,8 @@ func (k Kind) String() string {
 		return "unauthenticated"
 	case Forbidden:
 		return "forbidden"
+	case RateLimited:
+		return "rate_limited"
 	default:
 		return "internal"
 	}

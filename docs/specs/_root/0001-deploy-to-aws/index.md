@@ -249,14 +249,14 @@ The order follows Tracer Bullet: get one thin thread live first, then thicken it
 4. [x] Write the Dockerfile, `.dockerignore` and `cmd/migrate`, including the `tora_app` setup and the operator actions, satisfies **AC-7**, **AC-9**
 5. [x] Write `infrastructure/bootstrap`, and extend `.gitignore`, satisfies **AC-9**, **AC-11**
 6. [x] Write `infrastructure/production`: network, RDS, the three Lambdas, API Gateway, S3 and CloudFront, satisfies **AC-2**, **AC-11**, **AC-12**
-7. [ ] Follow "First setup" above until the site loads, satisfies **AC-1**
+7. [x] Follow "First setup" above until the site loads, satisfies **AC-1**
 
 **Slice 2: protect login**
 
-8. [ ] Add migration `000008`, its queries, and regenerate sqlc, satisfies **AC-4**
-9. [ ] Add the limiter policy, port, Postgres adapter and `Login` steps, satisfies **AC-4**, **AC-5**, **AC-6**
-10. [ ] Add the `RATE_LIMITED` kind and code, and update `docs/adrs/error-kinds.md`, satisfies **AC-4**
-11. [ ] Handle API Gateway's 429 and 5xx replies in the web client, satisfies **AC-1**, **AC-4**
+8. [x] Add migration `000008`, its queries, and regenerate sqlc, satisfies **AC-4**
+9. [x] Add the limiter policy, port, Postgres adapter and `Login` steps, satisfies **AC-4**, **AC-5**, **AC-6**
+10. [x] Add the `RATE_LIMITED` kind and code, and update `docs/adrs/error-kinds.md`, satisfies **AC-4**
+11. [x] Handle API Gateway's 429 and 5xx replies in the web client, satisfies **AC-1**, **AC-4**
 
 **Slice 3: ship with a button**
 

@@ -30,6 +30,7 @@ type Container struct {
 
 // the bootstrap needs the config because it is responsible for wiring concrete infrastructure, and the JWT adapter needs the secret from configuration.
 // The clock is a parameter so the end-to-end test can move time forward to when a card is due.
+// The login limit uses it too.
 func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Container {
 	queries := sqlc.New(db)
 
@@ -39,7 +40,14 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 
 	tokenProvider := auth.NewJWTProvider(cfg.JWT.Secret)
 
-	userService := userservices.NewUserService(userRepository, passwordHasher, tokenProvider, cfg.RegistrationEnabled)
+	userService := userservices.NewUserService(
+		userRepository,
+		passwordHasher,
+		tokenProvider,
+		userpostgres.NewLoginAttempts(db),
+		clock,
+		cfg.RegistrationEnabled,
+	)
 
 	deckRepository := deckpostgres.New(queries)
 	deckService := deckservices.NewDeckService(deckRepository)

@@ -17,6 +17,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/generated"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/guard"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/loaders"
+	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/model"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/origin"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	reviewservices "github.com/JosePintos/tora/apps/api/internal/review/application/services"
@@ -44,6 +45,12 @@ const UnpaginatedListEstimate = 10
 // to count them. Priced like an ordinary field, 500 aliased copies would fit in
 // one request; at this price only a few do.
 const StudyStatsCost = 200
+
+// CredentialsCost is the fixed price of `login` and `register`, on top of their
+// fields. Anyone can call both, and each one costs several queries (login counts
+// the attempt even when it refuses it) or a password hash. Priced like ordinary
+// fields, 500 aliased copies would fit in one request; at this price two do.
+const CredentialsCost = 400
 
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
@@ -89,6 +96,8 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	cfg.Complexity.Query.Cards = func(childComplexity int, _ string) int { return listComplexity(childComplexity) }
 	cfg.Complexity.Deck.Cards = listComplexity
 	cfg.Complexity.Query.StudyStats = func(childComplexity int) int { return StudyStatsCost + childComplexity }
+	cfg.Complexity.Mutation.Login = func(childComplexity int, _ model.LoginInput) int { return CredentialsCost + childComplexity }
+	cfg.Complexity.Mutation.Register = func(childComplexity int, _ model.RegisterInput) int { return CredentialsCost + childComplexity }
 	srv := handler.New(generated.NewExecutableSchema(cfg))
 
 	srv.AddTransport(transport.POST{})
