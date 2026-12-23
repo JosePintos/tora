@@ -26,6 +26,7 @@ const ANSWER = `
 const PAGE_SIZE = 20
 
 const CONFLICT_NOTICE = 'That card changed on the server before your answer was saved, so your cards were reloaded.'
+const DELETED_NOTICE = 'That card was deleted, so your cards were reloaded.'
 
 type Page = { edges: { node: ScheduledCard }[]; pageInfo?: { hasNextPage: boolean } }
 
@@ -100,17 +101,22 @@ export function StudyScreen({ onBack, onUnauthenticated }: Props) {
     else refetch()
   }
 
-  // CONFLICT means another answer to the same card was saved while the server
-  // was handling this one (two requests overlapping on the server). The card's
-  // schedule has moved on, so reload the queue instead of retrying.
+  // The card on screen is out of date, so rating it again can't work. Reload the
+  // queue and say why, in our own words: the server's message asks you to
+  // reload, which we just did.
   //
-  // It does NOT catch a stale screen: answerCard sends no version of what you
-  // saw, so answering a card that another tab already answered minutes ago
+  // NOT_FOUND means the card was deleted, for example in another tab.
+  //
+  // CONFLICT means another answer to the same card was saved while the server
+  // was handling this one (two requests overlapping on the server), so the
+  // card's schedule has moved on.
+  //
+  // CONFLICT does NOT catch a stale screen: answerCard sends no version of what
+  // you saw, so answering a card that another tab already answered minutes ago
   // succeeds and is logged as a second review. The same happens if you retry
   // after a save whose response was lost.
-  function conflicted() {
-    // Our own text: the server's message asks you to reload, which we just did.
-    setNotice(CONFLICT_NOTICE)
+  function outdated(reason: string) {
+    setNotice(reason)
     refetch()
   }
 
@@ -152,7 +158,7 @@ export function StudyScreen({ onBack, onUnauthenticated }: Props) {
           key={load.queue[0].card.id}
           item={load.queue[0]}
           onAnswered={next}
-          onConflict={conflicted}
+          onOutdated={outdated}
           onUnauthenticated={onUnauthenticated}
         />
       )}
@@ -163,11 +169,11 @@ export function StudyScreen({ onBack, onUnauthenticated }: Props) {
 type CardProps = {
   item: ScheduledCard
   onAnswered: () => void
-  onConflict: () => void
+  onOutdated: (notice: string) => void
   onUnauthenticated: () => void
 }
 
-function StudyCard({ item, onAnswered, onConflict, onUnauthenticated }: CardProps) {
+function StudyCard({ item, onAnswered, onOutdated, onUnauthenticated }: CardProps) {
   const [revealed, setRevealed] = useState(false)
   const [answering, setAnswering] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -189,7 +195,8 @@ function StudyCard({ item, onAnswered, onConflict, onUnauthenticated }: CardProp
       onAnswered()
     } catch (err) {
       if (isUnauthenticated(err)) return onUnauthenticated()
-      if (err instanceof GraphQLError && err.code === 'CONFLICT') return onConflict()
+      if (err instanceof GraphQLError && err.code === 'CONFLICT') return onOutdated(CONFLICT_NOTICE)
+      if (err instanceof GraphQLError && err.code === 'NOT_FOUND') return onOutdated(DELETED_NOTICE)
       // Anything else (network, server error): keep the card so you can retry.
       setError(errorMessage(err))
       setAnswering(false)

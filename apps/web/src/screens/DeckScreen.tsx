@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
-import { errorMessage, graphql, isUnauthenticated } from '../api/graphql'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { GraphQLError, errorMessage, graphql, isUnauthenticated } from '../api/graphql'
 import type { Card, Deck } from '../api/types'
 
 const CARDS = `
@@ -14,6 +14,21 @@ const CREATE_CARD = `
   }
 `
 
+const UPDATE_CARD = `
+  mutation UpdateCard($input: UpdateCardInput!) {
+    updateCard(input: $input) { id front back }
+  }
+`
+
+const DELETE_CARD = `
+  mutation DeleteCard($cardId: ID!) {
+    deleteCard(cardId: $cardId)
+  }
+`
+
+const DELETED_ELSEWHERE =
+  "This card was deleted, so your changes can't be saved. Copy any text you want to keep, then press Cancel to remove the card from the list."
+
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; cards: Card[] }
 
 type Props = {
@@ -25,6 +40,7 @@ type Props = {
 export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [reloads, setReloads] = useState(0)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -52,6 +68,22 @@ export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
     setLoad((current) => (current.status === 'ready' ? { ...current, cards: [...current.cards, card] } : current))
   }
 
+  function replaceCard(card: Card) {
+    setLoad((current) =>
+      current.status === 'ready'
+        ? { ...current, cards: current.cards.map((c) => (c.id === card.id ? card : c)) }
+        : current,
+    )
+  }
+
+  function removeCard(id: string, moveFocus: boolean) {
+    setLoad((current) =>
+      current.status === 'ready' ? { ...current, cards: current.cards.filter((c) => c.id !== id) } : current,
+    )
+    // The button you pressed is gone with its row, which would drop focus to the page.
+    if (moveFocus) headingRef.current?.focus()
+  }
+
   return (
     <main>
       <p>
@@ -59,7 +91,9 @@ export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
           ← All decks
         </button>
       </p>
-      <h2>{deck.name}</h2>
+      <h2 ref={headingRef} tabIndex={-1}>
+        {deck.name}
+      </h2>
 
       {load.status === 'loading' && <p aria-busy="true">Loading cards…</p>}
 
@@ -83,14 +117,18 @@ export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
             <tr>
               <th scope="col">Front</th>
               <th scope="col">Back</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
             {load.cards.map((card) => (
-              <tr key={card.id}>
-                <td lang="ja">{card.front}</td>
-                <td>{card.back}</td>
-              </tr>
+              <CardRow
+                key={card.id}
+                card={card}
+                onUpdated={replaceCard}
+                onDeleted={removeCard}
+                onUnauthenticated={onUnauthenticated}
+              />
             ))}
           </tbody>
         </table>
@@ -103,15 +141,189 @@ export function DeckScreen({ deck, onBack, onUnauthenticated }: Props) {
   )
 }
 
-type FormProps = {
+const isNotFound = (err: unknown): boolean => err instanceof GraphQLError && err.code === 'NOT_FOUND'
+
+// focusIsFree tells whether moving focus is safe after a request: it is still
+// inside `within`, or nowhere. If you moved on to another field while waiting,
+// taking focus away would lose what you type next.
+function focusIsFree(within: Element | null): boolean {
+  const active = document.activeElement
+  return !active || active === document.body || (within?.contains(active) ?? false)
+}
+
+// describe names a card in button labels and the delete question. It has both
+// sides, because two cards can share a front, and cuts long ones.
+function describe({ front, back }: Card): string {
+  const cut = (text: string) => {
+    const characters = [...text]
+    return characters.length > 30 ? `${characters.slice(0, 30).join('')}…` : text
+  }
+  return `${cut(front)} (${cut(back)})`
+}
+
+type RowProps = {
+  card: Card
+  onUpdated: (card: Card) => void
+  // moveFocus is false when you are already busy somewhere else on the page.
+  onDeleted: (id: string, moveFocus: boolean) => void
+  onUnauthenticated: () => void
+}
+
+function CardRow({ card, onUpdated, onDeleted, onUnauthenticated }: RowProps) {
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // Saving found out that the card no longer exists.
+  const [gone, setGone] = useState(false)
+  const rowRef = useRef<HTMLTableRowElement>(null)
+  const editRef = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+
+  // Closing the form brings the Edit button back: return focus to it, unless you
+  // moved on while the card was being saved.
+  useEffect(() => {
+    if (wasEditing.current && !editing && focusIsFree(null)) editRef.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
+
+  function startEditing() {
+    setError(null)
+    setEditing(true)
+  }
+
+  async function save(sides: Sides) {
+    try {
+      const data = await graphql<{ updateCard: Card }>(UPDATE_CARD, { input: { cardId: card.id, ...sides } })
+      onUpdated(data.updateCard)
+      setEditing(false)
+    } catch (err) {
+      if (!isNotFound(err)) throw err
+      // Keep the form open, so the text you typed isn't lost with the card.
+      setGone(true)
+      throw new GraphQLError(DELETED_ELSEWHERE, 'NOT_FOUND')
+    }
+  }
+
+  function cancelEditing() {
+    if (gone) onDeleted(card.id, true)
+    else setEditing(false)
+  }
+
+  function removed() {
+    onDeleted(card.id, focusIsFree(rowRef.current))
+  }
+
+  async function handleDelete() {
+    if (!window.confirm(`Delete ${describe(card)}? This also deletes its review history and can't be undone.`)) return
+    setDeleting(true)
+    setError(null)
+    try {
+      await graphql(DELETE_CARD, { cardId: card.id })
+      removed()
+    } catch (err) {
+      if (isUnauthenticated(err)) return onUnauthenticated()
+      // Already deleted, for example in another tab: what you asked for is done.
+      if (isNotFound(err)) return removed()
+      setError(errorMessage(err))
+      setDeleting(false)
+    }
+  }
+
+  if (editing) {
+    return (
+      <tr>
+        <td colSpan={3}>
+          <CardForm
+            title="Edit card"
+            initial={card}
+            submitLabel="Save"
+            submittingLabel="Saving…"
+            autoFocus
+            onSubmit={save}
+            onCancel={cancelEditing}
+            onUnauthenticated={onUnauthenticated}
+          />
+        </td>
+      </tr>
+    )
+  }
+
+  return (
+    <tr ref={rowRef} aria-busy={deleting}>
+      <td lang="ja">{card.front}</td>
+      <td>{card.back}</td>
+      <td>
+        <button
+          type="button"
+          ref={editRef}
+          aria-label={`Edit ${describe(card)}`}
+          disabled={deleting}
+          onClick={startEditing}
+        >
+          Edit
+        </button>{' '}
+        <button type="button" aria-label={`Delete ${describe(card)}`} disabled={deleting} onClick={handleDelete}>
+          {deleting ? 'Deleting…' : 'Delete'}
+        </button>
+        {error && <p role="alert">Couldn't delete the card: {error}</p>}
+      </td>
+    </tr>
+  )
+}
+
+type NewCardProps = {
   deckId: string
   onCreated: (card: Card) => void
   onUnauthenticated: () => void
 }
 
-function NewCardForm({ deckId, onCreated, onUnauthenticated }: FormProps) {
-  const [front, setFront] = useState('')
-  const [back, setBack] = useState('')
+function NewCardForm({ deckId, onCreated, onUnauthenticated }: NewCardProps) {
+  async function create(sides: Sides) {
+    const data = await graphql<{ createCard: Card }>(CREATE_CARD, { input: { deckId, ...sides } })
+    onCreated(data.createCard)
+  }
+
+  return (
+    <CardForm
+      title="New card"
+      initial={EMPTY_SIDES}
+      submitLabel="Add card"
+      submittingLabel="Adding…"
+      onSubmit={create}
+      onUnauthenticated={onUnauthenticated}
+    />
+  )
+}
+
+type Sides = Pick<Card, 'front' | 'back'>
+
+const EMPTY_SIDES: Sides = { front: '', back: '' }
+
+type FormProps = {
+  title: string
+  initial: Sides
+  submitLabel: string
+  submittingLabel: string
+  autoFocus?: boolean
+  // Sends the card to the API. If it rejects, the form shows the error and
+  // keeps what you typed; if it resolves, the form goes back to `initial`.
+  onSubmit: (sides: Sides) => Promise<void>
+  onCancel?: () => void
+  onUnauthenticated: () => void
+}
+
+function CardForm({
+  title,
+  initial,
+  submitLabel,
+  submittingLabel,
+  autoFocus,
+  onSubmit,
+  onCancel,
+  onUnauthenticated,
+}: FormProps) {
+  const [front, setFront] = useState(initial.front)
+  const [back, setBack] = useState(initial.back)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const frontId = useId()
@@ -122,10 +334,9 @@ function NewCardForm({ deckId, onCreated, onUnauthenticated }: FormProps) {
     setSubmitting(true)
     setError(null)
     try {
-      const data = await graphql<{ createCard: Card }>(CREATE_CARD, { input: { deckId, front, back } })
-      onCreated(data.createCard)
-      setFront('')
-      setBack('')
+      await onSubmit({ front, back })
+      setFront(initial.front)
+      setBack(initial.back)
     } catch (err) {
       if (isUnauthenticated(err)) return onUnauthenticated()
       setError(errorMessage(err))
@@ -136,11 +347,19 @@ function NewCardForm({ deckId, onCreated, onUnauthenticated }: FormProps) {
 
   return (
     <form onSubmit={handleSubmit} aria-busy={submitting}>
-      <h3>New card</h3>
+      <h3>{title}</h3>
       <p>
         <label htmlFor={frontId}>Front</label>
         <br />
-        <textarea id={frontId} lang="ja" required rows={2} value={front} onChange={(e) => setFront(e.target.value)} />
+        <textarea
+          id={frontId}
+          lang="ja"
+          required
+          rows={2}
+          autoFocus={autoFocus}
+          value={front}
+          onChange={(e) => setFront(e.target.value)}
+        />
       </p>
       <p>
         <label htmlFor={backId}>Back</label>
@@ -149,8 +368,16 @@ function NewCardForm({ deckId, onCreated, onUnauthenticated }: FormProps) {
       </p>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={submitting}>
-        {submitting ? 'Adding…' : 'Add card'}
+        {submitting ? submittingLabel : submitLabel}
       </button>
+      {onCancel && (
+        <>
+          {' '}
+          <button type="button" disabled={submitting} onClick={onCancel}>
+            Cancel
+          </button>
+        </>
+      )}
     </form>
   )
 }

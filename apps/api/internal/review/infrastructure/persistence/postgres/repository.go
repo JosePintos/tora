@@ -11,6 +11,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/review/domain"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -51,6 +52,12 @@ func (r *Repository) GetSchedule(ctx context.Context, userID, cardID uuid.UUID) 
 	return &schedule, nil
 }
 
+// Postgres error details this adapter translates into port errors.
+const (
+	pgForeignKeyViolation = "23503"
+	reviewsCardForeignKey = "reviews_card_id_fkey" // default name for reviews.card_id REFERENCES cards
+)
+
 func (r *Repository) SaveReview(ctx context.Context, review *domain.Review, after domain.Schedule) error {
 	schedule, err := scheduleToDB(after)
 	if err != nil {
@@ -64,8 +71,25 @@ func (r *Repository) SaveReview(ctx context.Context, review *domain.Review, afte
 	// Both writes happen in one transaction. If anything fails, including the
 	// conflict check, the transaction rolls back and nothing is saved, so the
 	// schedule and the log never disagree.
+	//
+	// The log goes first because of its foreign key: inserting the row locks the
+	// card against deletion until we commit. A concurrent delete locks the card
+	// and then, through the cascade, its schedule. Taking the locks in the same
+	// order (card, then schedule) means one waits for the other. Writing the
+	// schedule first would let the two deadlock.
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		q := r.queries.WithTx(tx)
+
+		if err := q.InsertReview(ctx, logEntry); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) &&
+				pgErr.Code == pgForeignKeyViolation &&
+				pgErr.ConstraintName == reviewsCardForeignKey {
+				// The card was deleted after the service checked it.
+				return ports.ErrCardNotFound
+			}
+			return fmt.Errorf("save review: log: %w", err)
+		}
 
 		var saved int64
 		if review.Before.LastReview.IsZero() {
@@ -94,10 +118,6 @@ func (r *Repository) SaveReview(ctx context.Context, review *domain.Review, afte
 		}
 		if saved == 0 {
 			return domain.ErrReviewConflict
-		}
-
-		if err := q.InsertReview(ctx, logEntry); err != nil {
-			return fmt.Errorf("save review: log: %w", err)
 		}
 		return nil
 	})

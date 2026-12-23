@@ -18,8 +18,28 @@ type MockCardRepository struct {
 	ListByDecksFn  func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	ListByIDsFn    func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	CountByDecksFn func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
+	UpdateFn       func(context.Context, *domain.Card) (bool, error)
+	DeleteFn       func(context.Context, uuid.UUID) (bool, error)
 	CreateCalls    int
 	ListCalls      int
+	UpdateCalls    int
+	DeleteCalls    int
+}
+
+func (m *MockCardRepository) Update(ctx context.Context, card *domain.Card) (bool, error) {
+	m.UpdateCalls++
+	if m.UpdateFn != nil {
+		return m.UpdateFn(ctx, card)
+	}
+	return true, nil
+}
+
+func (m *MockCardRepository) Delete(ctx context.Context, id uuid.UUID) (bool, error) {
+	m.DeleteCalls++
+	if m.DeleteFn != nil {
+		return m.DeleteFn(ctx, id)
+	}
+	return true, nil
 }
 
 func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card) error {
@@ -509,5 +529,124 @@ func TestGetOwnedMany_EmptyInputAndErrors(t *testing.T) {
 	repo = &MockCardRepository{ListByIDsFn: func(context.Context, []uuid.UUID) ([]*domain.Card, error) { return nil, errDatabase }}
 	if _, err := NewCardService(repo, &MockDeckAccess{}).GetOwnedMany(context.Background(), uuid.New(), []uuid.UUID{uuid.New()}); !errors.Is(err, errDatabase) {
 		t.Fatalf("expected the repository error, got %v", err)
+	}
+}
+
+// storedCard returns a card in deckID and a repository that holds only it.
+func storedCard(t *testing.T, deckID uuid.UUID) (*domain.Card, *MockCardRepository) {
+	t.Helper()
+	card, err := domain.NewCard(deckID, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	return card, &MockCardRepository{GetByIDFn: func(_ context.Context, id uuid.UUID) (*domain.Card, error) {
+		if id != card.ID {
+			return nil, nil
+		}
+		return card, nil
+	}}
+}
+
+func TestUpdateCard_Success(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	stored, repo := storedCard(t, deckID)
+	var saved *domain.Card
+	repo.UpdateFn = func(_ context.Context, card *domain.Card) (bool, error) {
+		saved = card
+		return true, nil
+	}
+
+	card, err := NewCardService(repo, ownedBy(owner, deckID)).Update(context.Background(), commands.UpdateCardCommand{
+		UserID: owner, CardID: stored.ID, Front: " 犬 ", Back: "dog",
+	})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if saved == nil || saved != card {
+		t.Fatal("expected the returned card to be the one saved")
+	}
+	if card.ID != stored.ID || card.DeckID != deckID || card.Front != "犬" || card.Back != "dog" {
+		t.Fatalf("unexpected card: %+v", card)
+	}
+}
+
+func TestUpdateCard_InvalidInputIsRejectedBeforeLoadingTheCard(t *testing.T) {
+	repo := &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+		t.Fatal("the card must not be loaded for invalid input")
+		return nil, nil
+	}}
+
+	_, err := NewCardService(repo, &MockDeckAccess{}).Update(context.Background(), commands.UpdateCardCommand{
+		UserID: uuid.New(), CardID: uuid.New(), Front: "猫", Back: "  ",
+	})
+	if !errors.Is(err, domain.ErrEmptyCardBack) {
+		t.Fatalf("expected ErrEmptyCardBack, got %v", err)
+	}
+	if repo.UpdateCalls != 0 {
+		t.Fatalf("expected nothing to be saved, got %d Update calls", repo.UpdateCalls)
+	}
+}
+
+// Update and Delete share these failures, and in none of them may the write
+// happen for a card the user can't reach.
+func TestUpdateAndDeleteCard_Errors(t *testing.T) {
+	owner, stranger, deckID := uuid.New(), uuid.New(), uuid.New()
+	errDatabase := errors.New("connection refused")
+
+	tests := []struct {
+		name       string
+		userID     uuid.UUID
+		missing    bool // ask for a card that doesn't exist
+		found      bool // what the write reports
+		writeErr   error
+		wantErr    error
+		wantWrites int
+	}{
+		{"another user's card", stranger, false, true, nil, ErrCardNotFound, 0},
+		{"missing card", owner, true, true, nil, ErrCardNotFound, 0},
+		{"deleted between the check and the write", owner, false, false, nil, ErrCardNotFound, 1},
+		{"repository failure", owner, false, false, errDatabase, errDatabase, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, repo := storedCard(t, deckID)
+			repo.UpdateFn = func(context.Context, *domain.Card) (bool, error) { return tt.found, tt.writeErr }
+			repo.DeleteFn = func(context.Context, uuid.UUID) (bool, error) { return tt.found, tt.writeErr }
+			service := NewCardService(repo, ownedBy(owner, deckID))
+			cardID := card.ID
+			if tt.missing {
+				cardID = uuid.New()
+			}
+
+			got, err := service.Update(context.Background(), commands.UpdateCardCommand{
+				UserID: tt.userID, CardID: cardID, Front: "犬", Back: "dog",
+			})
+			if !errors.Is(err, tt.wantErr) || got != nil {
+				t.Errorf("update: expected %v and no card, got %v, %+v", tt.wantErr, err, got)
+			}
+			if err := service.Delete(context.Background(), tt.userID, cardID); !errors.Is(err, tt.wantErr) {
+				t.Errorf("delete: expected %v, got %v", tt.wantErr, err)
+			}
+			if repo.UpdateCalls != tt.wantWrites || repo.DeleteCalls != tt.wantWrites {
+				t.Errorf("expected %d writes each, got %d updates and %d deletes", tt.wantWrites, repo.UpdateCalls, repo.DeleteCalls)
+			}
+		})
+	}
+}
+
+func TestDeleteCard_Success(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	card, repo := storedCard(t, deckID)
+	var deleted uuid.UUID
+	repo.DeleteFn = func(_ context.Context, id uuid.UUID) (bool, error) {
+		deleted = id
+		return true, nil
+	}
+
+	if err := NewCardService(repo, ownedBy(owner, deckID)).Delete(context.Background(), owner, card.ID); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if deleted != card.ID {
+		t.Fatalf("expected card %v to be deleted, got %v", card.ID, deleted)
 	}
 }

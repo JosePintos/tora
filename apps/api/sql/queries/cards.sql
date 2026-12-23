@@ -3,6 +3,18 @@ INSERT INTO cards (id, deck_id, front, back, created_at)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
+-- name: UpdateCard :execrows
+UPDATE cards
+SET front = @front,
+    back  = @back
+WHERE id = @id;
+
+-- DeleteCard also deletes the card's schedules and reviews, through the
+-- ON DELETE CASCADE of their foreign keys.
+-- name: DeleteCard :execrows
+DELETE FROM cards
+WHERE id = $1;
+
 -- name: ListCardsByDeck :many
 SELECT *
 FROM cards

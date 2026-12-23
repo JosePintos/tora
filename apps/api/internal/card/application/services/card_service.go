@@ -46,6 +46,54 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 	return card, nil
 }
 
+// Update replaces the front and back of a card in one of the user's decks. The
+// card keeps its schedule and reviews. It returns ErrCardNotFound if the card
+// is missing or not the user's.
+func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand) (*domain.Card, error) {
+	// Reject bad input before touching anything else.
+	if err := domain.ValidateSides(cmd.Front, cmd.Back); err != nil {
+		return nil, err
+	}
+
+	card, err := s.GetOwned(ctx, cmd.UserID, cmd.CardID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := card.Edit(cmd.Front, cmd.Back); err != nil {
+		return nil, err
+	}
+
+	found, err := s.cardRepository.Update(ctx, card)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		// Deleted between the check and the update.
+		return nil, ErrCardNotFound
+	}
+	return card, nil
+}
+
+// Delete permanently removes a card in one of the user's decks, along with its
+// schedule and reviews. It returns ErrCardNotFound if the card is missing, not
+// the user's, or already deleted.
+func (s *CardService) Delete(ctx context.Context, userID, cardID uuid.UUID) error {
+	if _, err := s.GetOwned(ctx, userID, cardID); err != nil {
+		return err
+	}
+
+	found, err := s.cardRepository.Delete(ctx, cardID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		// Another request deleted it between the check and the delete.
+		return ErrCardNotFound
+	}
+	return nil
+}
+
 // ListByDeck returns the cards of a deck the user owns, oldest first.
 func (s *CardService) ListByDeck(ctx context.Context, userID, deckID uuid.UUID) ([]*domain.Card, error) {
 	if err := s.deckAccess.EnsureOwnsDeck(ctx, userID, deckID); err != nil {

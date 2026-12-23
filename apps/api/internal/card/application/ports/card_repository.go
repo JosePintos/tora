@@ -9,6 +9,13 @@ import (
 
 type CardRepository interface {
 	Create(ctx context.Context, card *domain.Card) error
+	// Update stores the card's front and back. It returns false if the card
+	// doesn't exist.
+	Update(ctx context.Context, card *domain.Card) (bool, error)
+	// Delete removes the card for good, along with everything stored about it:
+	// every user's schedule and reviews. It returns false if the card doesn't
+	// exist.
+	Delete(ctx context.Context, id uuid.UUID) (bool, error)
 	// GetByID returns the card, or (nil, nil) if it doesn't exist.
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Card, error)
 	ListByDeck(ctx context.Context, deckID uuid.UUID) ([]*domain.Card, error)

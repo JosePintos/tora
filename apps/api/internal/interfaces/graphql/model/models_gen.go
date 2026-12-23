@@ -101,6 +101,12 @@ type ScheduledCardEdge struct {
 	Node   *ScheduledCard `json:"node"`
 }
 
+type UpdateCardInput struct {
+	CardID string `json:"cardId"`
+	Front  string `json:"front"`
+	Back   string `json:"back"`
+}
+
 type User struct {
 	ID        string `json:"id"`
 	Username  string `json:"username"`

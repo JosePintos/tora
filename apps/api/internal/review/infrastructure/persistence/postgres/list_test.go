@@ -250,4 +250,13 @@ func TestCountFirstReviewsSince(t *testing.T) {
 	if got := count(midnight.Add(24 * time.Hour)); got != 0 {
 		t.Fatalf("expected the count to reset the next day, got %d", got)
 	}
+
+	// Deleting a card started today removes its reviews, so its place in the
+	// daily limit is free again (docs/adrs/review-scheduling.md).
+	if _, err := sqlc.New(db).DeleteCard(ctx, toUUID(cards[2])); err != nil {
+		t.Fatalf("failed to delete card: %v", err)
+	}
+	if got := count(midnight); got != 1 {
+		t.Fatalf("expected deleting a card started today to free its place, got %d", got)
+	}
 }
