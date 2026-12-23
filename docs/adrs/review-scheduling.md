@@ -27,6 +27,11 @@ Schedule reviews with **FSRS** (Free Spaced Repetition Scheduler), using the `gi
   - **What a day is:** a UTC calendar day for every user, taken from the `Clock`.
   - **Where it applies:** `newCards` returns only the cards the user can still start today, across all its pages. Once none are left, the list is empty and `hasNextPage` is false. `dueCards` ignores the limit, because holding back due reviews would harm what the user already learned.
   - **It is a soft limit:** `answerCard` never rejects an answer because of it. The number and the day boundary live in `review/domain`.
+- **`studyStats` counts by the same rules as the study queue.**
+  - **Due now** is how many cards `dueCards` lists, and **new left today** how many `newCards` lists, across all pages. So new left today is never more than the new cards the user has.
+  - **Reviewed today** counts every answer since the UTC day began. A card answered three times counts three times.
+  - **Cards by state** counts a card without a schedule as `New`, including those the daily limit holds back.
+  - All the counts come from one SQL statement, so they describe the same moment.
 
 ### Status
 
@@ -54,6 +59,8 @@ Accepted
 - **Leitner boxes.** Very simple (a card moves up a box when answered correctly, back to box 1 when wrong). The intervals are fixed and not personal, so it isn't a real option for a spaced-repetition product.
 - **A counter table for the daily limit** (one row per user and day). Reading it is one lookup, but it is a second source of truth: every answer would have to update it in the same transaction, and undoing an answer would have to correct it. Counting today's log rows through an index is cheap enough.
 - **A hard daily limit, checked in `answerCard`.** It would hold under concurrency only with a lock per user: two simultaneous answers, one of them for a card `newCards` never offered, could both read 19. It would also throw away an answer the user already gave. The limit protects the user's own workload, not a resource, so going one or two over does no harm.
+- **Counting different cards as "reviewed today".** It hides the work of repeating a card: the number would not move when a card rated Again is answered once more.
+- **Building the stats from the queue's own queries.** No repeated SQL conditions, but several statements can each see a different moment, so the counts could disagree with each other. The conditions are repeated in one statement instead, and an integration test compares the results with the queue's queries.
 - **Capping each page at what is left today.** Simpler SQL, but each page would get the full allowance again, so a client could walk past the limit with cursors.
 
 ### Consequences
@@ -68,5 +75,5 @@ Accepted
 - **The `Clock` port starts here.** The `review` context uses it from day one. Moving the existing contexts' `time.Now()` calls onto it (a known gap) is separate work.
 - **New dependency.** go-fsrs v4 requires Go 1.26, which the project already uses. Dependabot keeps it updated. Because FSRS versions change the model, a major version bump must be reviewed rather than merged automatically.
 - **The daily limit reads the log on every `newCards` request.** The index on `reviews(user_id, reviewed_at)` (migration 7) keeps that to the user's rows of today, however long the log gets. It costs one more index write per answer.
-- **Deleting a card deletes its reviews**, so deleting a card started today gives its place back.
+- **Deleting a card deletes its reviews**, so deleting a card started today gives its place back, and "reviewed today" goes down by the card's answers of today.
 - **Not decided here:** study sessions (`StudySession` in `docs/domain.md`), a daily limit or time zone per user, and per-user parameter training. Each can build on the review log without changing this decision.

@@ -76,6 +76,31 @@ func toGraphQLCardState(state domain.State) (model.CardState, error) {
 	}
 }
 
+// ToGraphQLStudyStats maps the study counts to their GraphQL model. It fails
+// only on a count beyond int32.
+func ToGraphQLStudyStats(stats domain.StudyStats) (*model.StudyStats, error) {
+	result := &model.StudyStats{CardsByState: &model.CardsByState{}}
+	for _, count := range []struct {
+		to   *int32
+		from int
+	}{
+		{&result.DueNow, stats.DueNow},
+		{&result.NewLeftToday, stats.NewLeftToday()},
+		{&result.ReviewedToday, stats.ReviewedToday},
+		{&result.CardsByState.New, stats.Cards.New},
+		{&result.CardsByState.Learning, stats.Cards.Learning},
+		{&result.CardsByState.Review, stats.Cards.Review},
+		{&result.CardsByState.Relearning, stats.Cards.Relearning},
+	} {
+		n, err := ToGraphQLCount(count.from)
+		if err != nil {
+			return nil, err
+		}
+		*count.to = n
+	}
+	return result, nil
+}
+
 // ToGraphQLCount converts a count, such as a deck's number of cards, for
 // GraphQL's 32-bit Int. It fails only on a count no real deck reaches.
 func ToGraphQLCount(n int) (int32, error) {

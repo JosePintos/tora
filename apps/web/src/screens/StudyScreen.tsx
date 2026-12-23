@@ -52,10 +52,12 @@ const STATE_LABEL: Record<CardState, string> = {
 
 type Props = {
   onBack: () => void
+  // Called when the counts in the header may no longer match the queue.
+  onCountsChanged: () => void
   onUnauthenticated: () => void
 }
 
-export function StudyScreen({ onBack, onUnauthenticated }: Props) {
+export function StudyScreen({ onBack, onCountsChanged, onUnauthenticated }: Props) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   // Bumping this fetches the queue again from the start.
   const [fetches, setFetches] = useState(0)
@@ -88,17 +90,24 @@ export function StudyScreen({ onBack, onUnauthenticated }: Props) {
     }
   }, [fetches, onUnauthenticated])
 
+  // A new queue can hold cards that became due since the last one, so the
+  // counts are fetched again with it.
   function refetch() {
     setLoad({ status: 'loading' })
     setFetches((n) => n + 1)
+    onCountsChanged()
   }
 
   function next() {
     setNotice(null)
     if (load.status !== 'studying') return
     const rest = load.queue.slice(1)
-    if (rest.length > 0) setLoad({ status: 'studying', queue: rest })
-    else refetch()
+    if (rest.length > 0) {
+      setLoad({ status: 'studying', queue: rest })
+      onCountsChanged()
+    } else {
+      refetch()
+    }
   }
 
   // The card on screen is out of date, so rating it again can't work. Reload the

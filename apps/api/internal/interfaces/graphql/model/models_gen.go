@@ -40,6 +40,15 @@ type CardSchedule struct {
 	LastReview *string `json:"lastReview,omitempty"`
 }
 
+// How many cards are in each state.
+type CardsByState struct {
+	// Cards never reviewed, including those the daily limit holds back today.
+	New        int32 `json:"new"`
+	Learning   int32 `json:"learning"`
+	Review     int32 `json:"review"`
+	Relearning int32 `json:"relearning"`
+}
+
 type CreateCardInput struct {
 	DeckID string `json:"deckId"`
 	Front  string `json:"front"`
@@ -99,6 +108,19 @@ type ScheduledCardEdge struct {
 	// Pass it as `after` to get the cards that follow this one.
 	Cursor string         `json:"cursor"`
 	Node   *ScheduledCard `json:"node"`
+}
+
+// What the authenticated user has left to study and has done today. A day is a UTC calendar day.
+type StudyStats struct {
+	// How many cards `dueCards` lists now, across all its pages.
+	DueNow int32 `json:"dueNow"`
+	// How many cards `newCards` lists now, across all its pages: what is left of
+	// the daily limit, or every new card if there are fewer.
+	NewLeftToday int32 `json:"newLeftToday"`
+	// How many answers were recorded today. A card answered three times counts three times.
+	ReviewedToday int32 `json:"reviewedToday"`
+	// All of the user's cards, by state.
+	CardsByState *CardsByState `json:"cardsByState"`
 }
 
 type UpdateCardInput struct {

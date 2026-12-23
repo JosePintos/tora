@@ -213,3 +213,25 @@ func (r *Repository) ListNew(ctx context.Context, userID uuid.UUID, maxTotal int
 	}
 	return schedules, nil
 }
+
+func (r *Repository) GetStats(ctx context.Context, userID uuid.UUID, now, startOfDay time.Time) (domain.StudyStats, error) {
+	row, err := r.queries.GetStudyStats(ctx, sqlc.GetStudyStatsParams{
+		UserID:     toUUID(userID),
+		Now:        toTimestamp(now),
+		StartOfDay: toTimestamp(startOfDay),
+	})
+	if err != nil {
+		return domain.StudyStats{}, err
+	}
+	return domain.StudyStats{
+		DueNow:        int(row.DueNow),
+		ReviewedToday: int(row.ReviewedToday),
+		StartedToday:  int(row.StartedToday),
+		Cards: domain.CardsByState{
+			New:        int(row.NewCards),
+			Learning:   int(row.Learning),
+			Review:     int(row.Review),
+			Relearning: int(row.Relearning),
+		},
+	}, nil
+}

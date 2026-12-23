@@ -82,3 +82,32 @@ extend type Query {
     """
     newCards(first: Int = 20, after: String): ScheduledCardConnection!
 }
+
+"How many cards are in each state."
+type CardsByState {
+    "Cards never reviewed, including those the daily limit holds back today."
+    new: Int!
+    learning: Int!
+    review: Int!
+    relearning: Int!
+}
+
+"What the authenticated user has left to study and has done today. A day is a UTC calendar day."
+type StudyStats {
+    "How many cards `dueCards` lists now, across all its pages."
+    dueNow: Int!
+    """
+    How many cards `newCards` lists now, across all its pages: what is left of
+    the daily limit, or every new card if there are fewer.
+    """
+    newLeftToday: Int!
+    "How many answers were recorded today. A card answered three times counts three times."
+    reviewedToday: Int!
+    "All of the user's cards, by state."
+    cardsByState: CardsByState!
+}
+
+extend type Query {
+    "Today's study counts for the authenticated user."
+    studyStats: StudyStats!
+}

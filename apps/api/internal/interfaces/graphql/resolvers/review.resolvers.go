@@ -81,6 +81,21 @@ func (r *queryResolver) NewCards(ctx context.Context, first *int32, after *strin
 	return mapper.ToScheduledCardConnection(page.Schedules, page.HasNextPage)
 }
 
+// StudyStats is the resolver for the studyStats field.
+func (r *queryResolver) StudyStats(ctx context.Context) (*model.StudyStats, error) {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
+		return nil, auth.ErrUnauthenticated
+	}
+
+	stats, err := r.Container.ReviewService.Stats(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToGraphQLStudyStats(stats)
+}
+
 // Card is the resolver for the card field.
 func (r *scheduledCardResolver) Card(ctx context.Context, obj *model.ScheduledCard) (*model.Card, error) {
 	if _, ok := auth.UserIDFromContext(ctx); !ok {
