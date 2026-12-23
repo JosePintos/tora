@@ -16,14 +16,18 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/web.yml"
+  # Lets deploy.yml run these checks before it ships.
+  workflow_call:
 
 # Least privilege: jobs can read the repository and nothing else.
 permissions:
   contents: read
 
 # A newer push to the same branch cancels the run that is still in progress.
+# When deploy.yml calls this file, github.workflow is "Deploy", so the prefix
+# keeps the API and web checks from cancelling each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: web-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:

@@ -1,0 +1,252 @@
+name: Deploy
+run-name: ${{ inputs.rollback_to_version && format('Go back to API version {0}', inputs.rollback_to_version) || 'Deploy' }}
+
+# Design: docs/specs/_root/0001-deploy-to-aws. How to use it: infrastructure/README.md.
+#
+# This repository and its logs are public. The AWS CLI answers most Lambda calls
+# with the function's settings, passwords included, so every call here picks one
+# field with --query. Never print a whole reply.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollback_to_version:
+        description: "API version to go back to, for example 7. Leave empty to deploy main"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# One at a time. A newer run waits, because stopping a deploy halfway is worse.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  request:
+    name: Check the request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The production environment refuses other branches too. This says so sooner.
+      - name: Only main can be deployed
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from main"
+          exit 1
+
+      - name: The version is a number
+        if: inputs.rollback_to_version != ''
+        env:
+          VERSION: ${{ inputs.rollback_to_version }}
+        run: |
+          if [[ ! $VERSION =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::rollback_to_version must be a version number, for example 7"
+            exit 1
+          fi
+
+  # --- Deploy main ---
+
+  api-checks:
+    name: API
+    needs: request
+    if: inputs.rollback_to_version == ''
+    uses: ./.github/workflows/api.yml
+
+  web-checks:
+    name: Web
+    needs: request
+    if: inputs.rollback_to_version == ''
+    uses: ./.github/workflows/web.yml
+
+  # Apart from the deploy job, because installing and building runs code from
+  # many npm packages. Here it can't reach the secrets or AWS.
+  web-build:
+    name: Build the web app
+    needs: request
+    if: inputs.rollback_to_version == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same versions as web.yml. No cache: what ships is built from scratch.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.29.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --filter web build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy
+    needs: [api-checks, web-checks, web-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS
+    env:
+      API_FUNCTION: ${{ secrets.API_FUNCTION }}
+      MIGRATE_FUNCTION: ${{ secrets.MIGRATE_FUNCTION }}
+      OPERATOR_FUNCTION: ${{ secrets.OPERATOR_FUNCTION }}
+      REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+      SITE_URL: ${{ secrets.SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+          path: web
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      # Lambda rejects images with provenance attestations.
+      - name: Build and push the images
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          for target in api migrate; do
+            docker buildx build --platform linux/arm64 --provenance=false \
+              --target "$target" --tag "$REGISTRY/tora-$target:$GITHUB_SHA" --push apps/api
+          done
+
+      - name: Update the migrate and operator functions
+        run: |
+          for function in "$MIGRATE_FUNCTION" "$OPERATOR_FUNCTION"; do
+            aws lambda update-function-code --function-name "$function" \
+              --image-uri "$REGISTRY/tora-migrate:$GITHUB_SHA" --query LastUpdateStatus --output text
+            aws lambda wait function-updated-v2 --function-name "$function"
+          done
+
+      # If this fails, the deploy stops here and users keep the old version.
+      - name: Apply the migrations
+        run: bash .github/scripts/run-migrations.sh
+
+      - name: Publish the new API version
+        id: publish
+        run: |
+          aws lambda update-function-code --function-name "$API_FUNCTION" \
+            --image-uri "$REGISTRY/tora-api:$GITHUB_SHA" --query LastUpdateStatus --output text
+          aws lambda wait function-updated-v2 --function-name "$API_FUNCTION"
+
+          # The commit goes in the description, to recognise the version later.
+          version=$(aws lambda publish-version --function-name "$API_FUNCTION" \
+            --description "$GITHUB_SHA" --query Version --output text)
+          aws lambda wait function-active-v2 --function-name "$API_FUNCTION" --qualifier "$version"
+
+          previous=$(aws lambda get-alias --function-name "$API_FUNCTION" --name live \
+            --query FunctionVersion --output text)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "previous=$previous" >>"$GITHUB_OUTPUT"
+
+      - name: Switch users to the new version
+        id: switch
+        env:
+          VERSION: ${{ steps.publish.outputs.version }}
+          PREVIOUS: ${{ steps.publish.outputs.previous }}
+        run: |
+          aws lambda update-alias --function-name "$API_FUNCTION" --name live \
+            --function-version "$VERSION" --query FunctionVersion --output text
+          echo "API version $VERSION is live (before: $PREVIOUS)" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Check the site
+        id: check
+        run: bash .github/scripts/check-site.sh
+
+      # Also runs when the switch itself failed or someone cancelled the run,
+      # because users may already be on a version that nobody checked.
+      - name: Go back to the previous version
+        if: always() && steps.switch.outcome != 'skipped' && steps.check.outcome != 'success'
+        env:
+          PREVIOUS: ${{ steps.publish.outputs.previous }}
+        run: |
+          aws lambda update-alias --function-name "$API_FUNCTION" --name live \
+            --function-version "$PREVIOUS" --query FunctionVersion --output text
+          echo "The check did not pass, so API version $PREVIOUS is live again" >>"$GITHUB_STEP_SUMMARY"
+
+      # index.html goes last, so it never points to files that aren't there yet.
+      # Old assets stay, for pages that are already open.
+      - name: Upload the web app
+        env:
+          DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
+          WEB_BUCKET: ${{ secrets.WEB_BUCKET }}
+        run: |
+          aws s3 cp web/assets "s3://$WEB_BUCKET/assets" --recursive --only-show-errors \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp web "s3://$WEB_BUCKET" --recursive --only-show-errors \
+            --exclude "assets/*" --exclude index.html --cache-control no-cache
+          aws s3 cp web/index.html "s3://$WEB_BUCKET/index.html" --only-show-errors --cache-control no-cache
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" \
+            --paths / /index.html --query Invalidation.Status --output text
+
+  # --- Go back to an earlier API version ---
+
+  # Moves only the API. The web files and the database stay as they are.
+  rollback:
+    name: Go back
+    needs: request
+    if: inputs.rollback_to_version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS
+    env:
+      API_FUNCTION: ${{ secrets.API_FUNCTION }}
+      SITE_URL: ${{ secrets.SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Switch users to the chosen version
+        env:
+          VERSION: ${{ inputs.rollback_to_version }}
+        run: |
+          previous=$(aws lambda get-alias --function-name "$API_FUNCTION" --name live \
+            --query FunctionVersion --output text)
+          aws lambda update-alias --function-name "$API_FUNCTION" --name live \
+            --function-version "$VERSION" --query FunctionVersion --output text
+          echo "API version $VERSION is live (before: $previous)" >>"$GITHUB_STEP_SUMMARY"
+
+      # If this fails, the chosen version stays live: you were leaving the other
+      # one for a reason. The summary names it, in case you want it back.
+      - name: Check the site
+        run: bash .github/scripts/check-site.sh

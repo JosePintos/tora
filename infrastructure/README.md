@@ -5,7 +5,7 @@ Terraform for the production site: CloudFront, a private bucket for the web file
 - `bootstrap/`: the bucket for the Terraform state and the two image repositories. Its own state stays on your laptop, so keep the folder.
 - `production/`: everything else, with its state in that bucket.
 
-This guide covers the first setup. Deploying from GitHub, alerts, changing secrets, restoring a backup and tearing everything down come with the next slices of the spec.
+This guide covers the first setup, deploying from GitHub and creating your account. Alerts, changing secrets, restoring a backup and tearing everything down come with the next slice of the spec.
 
 ## Before you start
 
@@ -87,4 +87,81 @@ This guide covers the first setup. Deploying from GitHub, alerts, changing secre
    terraform -chdir=infrastructure/production plan                                     # No changes
    ```
 
-Registration is closed, and there are no accounts yet. Wait to create yours until the login limit is live (slice 2 of the spec).
+Registration is closed, and there are no accounts yet. Deploy once from GitHub before you create yours, so the login limit is live first.
+
+## Connect GitHub
+
+Once, after the first setup. You need the GitHub CLI, signed in as the owner of the repository.
+
+1. **Create the role that GitHub signs in with.** The plan should only add things: an identity provider, a role and its policy.
+
+   ```bash
+   terraform -chdir=infrastructure/production apply
+   ```
+
+2. **Create the `production` environment, open to `main` only.** The role trusts this environment, so this limit is what keeps other branches from deploying.
+
+   ```bash
+   echo '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
+     gh api -X PUT repos/JosePintos/tora/environments/production --input - --silent
+   gh api -X POST repos/JosePintos/tora/environments/production/deployment-branch-policies -f name=main --silent
+   gh api repos/JosePintos/tora/environments/production/deployment-branch-policies --jq '.branch_policies[].name'   # main
+   ```
+
+3. **Save the settings as secrets.** The logs are public, and GitHub hides secrets in them.
+
+   ```bash
+   terraform -chdir=infrastructure/production output -raw deploy_secrets | gh secret set --env production --env-file -
+   gh secret list --env production   # 8 names
+   ```
+
+## Deploy
+
+On GitHub, open **Actions**, **Deploy**, **Run workflow**, and leave the version empty. Or:
+
+```bash
+gh workflow run deploy.yml
+```
+
+It runs the API and web checks, applies the migrations, switches users to the new API, checks the site, and uploads the web app. If something fails:
+
+| Failed step | What users have | What to do |
+|---|---|---|
+| Before "Switch users to the new version" | The old version | Fix it and deploy again. A failed migration can leave the database marked as dirty: check with the operator's `status` |
+| "Check the site" | The old version, put back by itself | Read the reply in the log, then `/aws/lambda/tora-production-api` in CloudWatch |
+| "Upload the web app" | The new API with the old web app, which must keep working | Deploy again |
+
+Changes to the functions' settings in Terraform reach users only after `terraform apply` **and** a deploy.
+
+## Go back to an earlier API version
+
+List the versions. The description is the commit:
+
+```bash
+aws lambda list-versions-by-function --function-name tora-production-api \
+  --query 'Versions[].[Version,Description,LastModified]' --output table
+```
+
+Then run the workflow with that number, on GitHub or with:
+
+```bash
+gh workflow run deploy.yml -f rollback_to_version=7
+```
+
+- Only the API moves. The web files and the database stay as they are.
+- The version brings back its old settings too, so check whether `register` is open or closed afterwards.
+- If the check fails, the version you chose stays live. The run's summary names the one from before.
+- Only the last 10 images are kept, so stay within the last few deploys. An older version may not start.
+
+## Create your account
+
+Only after a deploy has put the login limit live. The password goes through a file, because command lines are kept in history. It needs at least 8 characters, and can't contain `"` or `\` here.
+
+```bash
+read -rp 'Username: ' NAME; read -rsp 'Password: ' PASSWORD; echo
+printf '{"action":"create_user","username":"%s","password":"%s"}' "$NAME" "$PASSWORD" > user.json
+aws lambda invoke --function-name tora-production-operator --cli-binary-format raw-in-base64-out \
+  --payload file://user.json reply.json; cat reply.json; rm user.json reply.json; unset PASSWORD
+```
+
+The reply holds the new user's ID. An `errorMessage` means nothing was created.

@@ -260,9 +260,9 @@ The order follows Tracer Bullet: get one thin thread live first, then thicken it
 
 **Slice 3: ship with a button**
 
-12. [ ] Add the GitHub sign in role to Terraform and create the `production` environment, satisfies **AC-9**
-13. [ ] Make `api.yml` and `web.yml` callable, with fixed concurrency prefixes, satisfies **AC-7**
-14. [ ] Write `deploy.yml` with migrate, check, automatic undo and `rollback_to_version`, satisfies **AC-7**, **AC-8**
+12. [x] Add the GitHub sign in role to Terraform and create the `production` environment, satisfies **AC-9**
+13. [x] Make `api.yml` and `web.yml` callable, with fixed concurrency prefixes, satisfies **AC-7**
+14. [x] Write `deploy.yml` with migrate, check, automatic undo and `rollback_to_version`, satisfies **AC-7**, **AC-8**
 15. [ ] Deploy with the button, create your account with `create_user`, confirm `register` is refused, and run the full loop from another device, satisfies **AC-1**, **AC-3**
 
 **Slice 4: run it with confidence**

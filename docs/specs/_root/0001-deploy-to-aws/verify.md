@@ -2,7 +2,7 @@
 
 _Steps derived from spec 0001 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-This covers **slice 1** (one request through the whole path) and **slice 2** (protect login, at the end of each list). Slices 3 and 4 add their own steps when they are built. The AWS steps need the first setup in [infrastructure/README.md](../../../../infrastructure/README.md), whose step 7 defines `$SITE`, `$DIRECT` and `$LOGIN`.
+This covers **slice 1** (one request through the whole path), **slice 2** (protect login) and **slice 3** (ship with a button), each at the end of its list. Slice 4 adds its own steps when it is built. The AWS steps need the first setup in [infrastructure/README.md](../../../../infrastructure/README.md), whose step 7 defines `$SITE`, `$DIRECT` and `$LOGIN`.
 
 ## UI / manual
 
@@ -11,6 +11,17 @@ This covers **slice 1** (one request through the whole path) and **slice 2** (pr
 - [x] In the RDS console, open `tora-production` → "Publicly accessible" is No, and backups are kept 7 days → AC-2, AC-12
 - [x] In CloudWatch, open `/aws/lambda/tora-production-api` → the server's lines are JSON, and the group keeps 30 days → AC-10
 - [ ] On the site, enter a wrong password 11 times for one username → the first 10 say "invalid username or password", the 11th says "too many sign in attempts, try again in a few minutes" → AC-4
+
+Slice 3, after "Connect GitHub" in the README:
+
+- [ ] Run the Deploy workflow from a branch other than `main` → it fails at "Only main can be deployed" → AC-9
+- [ ] Run it from `main` → every step is green, migrate replies `{"version":8}`, and the summary names the new and the previous version → AC-7
+- [ ] Read that run's log signed out of GitHub → no password, database address with a password, or account ID, and `***` in place of the secrets → AC-9
+- [ ] Force a failed check: on GitHub, set the `SITE_URL` secret to `https://example.com` and deploy → the run is marked failed, "Go back to the previous version" ran, and `live` points to the version from before. Put the secret back with step 3 of "Connect GitHub" → AC-8
+- [ ] Run it with `rollback_to_version` set to an earlier version → only "Go back" runs, and `live` points to that version. Deploy again afterwards → AC-8
+- [ ] Run it with `rollback_to_version` set to `abc` → it fails at "The version is a number", and nothing changes → AC-8
+- [ ] Create your account as the README says, then sign up on the site → "registration is closed" → AC-3
+- [ ] From another device: sign in, create a deck and a card, study it → the stats match → AC-1
 
 ## Commands
 
@@ -34,6 +45,12 @@ Slice 2, once it is deployed (migrate first, then the API). Each block lasts 15 
 - [ ] Right after that, send 21 logins with a different username each and a different made up `X-Viewer-IP` each → the first 20 get `UNAUTHENTICATED` and the 21st `RATE_LIMITED`, because all 31 count under your real address → AC-6
 - [ ] Wait 15 minutes and send `$LOGIN` again → `UNAUTHENTICATED` → AC-4
 
+Slice 3:
+
+- [ ] `aws lambda get-alias --function-name tora-production-api --name live --query FunctionVersion` after each deploy, forced failure and rollback above → the expected version → AC-8
+- [x] `aws iam simulate-principal-policy` for the `tora-production-deploy` role → `lambda:InvokeFunction` is allowed on migrate and denied on operator → AC-9
+- [ ] `terraform -chdir=infrastructure/production plan` right after a deploy → "No changes", because the workflow owns the image and the alias → AC-11
+
 ### Local (from `apps/api`)
 
 - [x] `go test ./internal/platform/config ./internal/platform/logger` → pass: strict production settings, registration open only for exactly `true`, JSON logs → AC-3, AC-10, AC-13
@@ -49,14 +66,14 @@ Slice 2, once it is deployed (migrate first, then the API). Each block lasts 15 
 
 | Criterion | Covered here | Still to come |
 |---|---|---|
-| AC-1 | The site and one request through the whole path | The full study loop from another device (slice 3) |
+| AC-1 | Yes | |
 | AC-2 | Yes | |
-| AC-3 | Closed registration | `create_user` on AWS (slice 3, after the login limit) |
+| AC-3 | Yes | |
 | AC-4, AC-5 | Yes | |
 | AC-6 | Yes | |
-| AC-7 | Migrations run apart from the API and report failures | Stopping a deploy (slice 3) |
-| AC-8 | No | Slice 3 |
-| AC-9 | Ignored files, `tora_app`'s rights, migrate's limits | The deploy role and workflow logs (slice 3) |
+| AC-7 | Yes, except stopping a real deploy: the script that decides it was tested with a fake AWS CLI | |
+| AC-8 | Yes | |
+| AC-9 | Yes | |
 | AC-10 | JSON logs kept 30 days | Emails (slice 4) |
 | AC-11 | No changes on a second plan | The complete README (slice 4) |
 | AC-12 | Backups are on | A tried restore (slice 4) |
