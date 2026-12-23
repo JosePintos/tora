@@ -6,32 +6,32 @@ This covers **slice 1** (one request through the whole path). Slices 2 to 4 add 
 
 ## UI / manual
 
-- [ ] Open the site address on another device → the sign in page loads over HTTPS, with no Content Security Policy errors in the browser console → AC-1
-- [ ] Try to sign up on the site → "registration is closed", and `verify` still counts 0 users → AC-3
-- [ ] In the RDS console, open `tora-production` → "Publicly accessible" is No, and backups are kept 7 days → AC-2, AC-12
-- [ ] In CloudWatch, open `/aws/lambda/tora-production-api` → the server's lines are JSON, and the group keeps 30 days → AC-10
+- [x] Open the site address on another device → the sign in page loads over HTTPS, with no Content Security Policy errors in the browser console → AC-1
+- [x] Try to sign up on the site → "registration is closed", and `verify` still counts 0 users → AC-3
+- [x] In the RDS console, open `tora-production` → "Publicly accessible" is No, and backups are kept 7 days → AC-2, AC-12
+- [x] In CloudWatch, open `/aws/lambda/tora-production-api` → the server's lines are JSON, and the group keeps 30 days → AC-10
 
 ## Commands
 
 ### On AWS
 
-- [ ] `curl -s "$SITE/query" -H 'Content-Type: application/json' -d "$LOGIN"` → `UNAUTHENTICATED`, which proves the path to the database, `tora_app`'s password and the verified certificate → AC-1
-- [ ] The same request to `"$DIRECT/query"` → HTTP 403 → AC-2
-- [ ] The same request to `"$DIRECT/query"` with a made up `X-Viewer-IP` and `X-Origin-Secret` → HTTP 403 → AC-2, AC-6
-- [ ] The same request to `"$SITE/query"` with `-H 'X-Viewer-IP: not-an-ip'` → still `UNAUTHENTICATED`, not 403, because CloudFront overwrites the header → AC-6
-- [ ] `curl -s -o /dev/null -w '%{http_code}' "$DIRECT/health"` → 404 → AC-2
-- [ ] Invoke `tora-production-migrate` with `{}` twice → `{"version":7}` both times → AC-7
-- [ ] Invoke `tora-production-migrate` with `{"action":"status"}` → an error saying it only applies migrations → AC-9
-- [ ] Invoke `tora-production-operator` with `{"action":"status"}` → `{"version":7,"dirty":false}` → AC-7
-- [ ] `terraform -chdir=infrastructure/production plan` right after an apply → "No changes" → AC-11
-- [ ] `git status --short --ignored infrastructure` → `backend.hcl`, `terraform.tfvars` and the state files are listed as ignored (`!!`) → AC-9
+- [x] `curl -s "$SITE/query" -H 'Content-Type: application/json' -d "$LOGIN"` → `UNAUTHENTICATED`, which proves the path to the database, `tora_app`'s password and the verified certificate → AC-1
+- [x] The same request to `"$DIRECT/query"` → HTTP 403 → AC-2
+- [x] The same request to `"$DIRECT/query"` with a made up `X-Viewer-IP` and `X-Origin-Secret` → HTTP 403 → AC-2, AC-6
+- [x] The same request to `"$SITE/query"` with `-H 'X-Viewer-IP: not-an-ip'` → still `UNAUTHENTICATED`, not 403, because CloudFront overwrites the header → AC-6
+- [x] `curl -s -o /dev/null -w '%{http_code}' "$DIRECT/health"` → 404 → AC-2
+- [x] Invoke `tora-production-migrate` with `{}` twice → `{"version":7}` both times → AC-7
+- [x] Invoke `tora-production-migrate` with `{"action":"status"}` → an error saying it only applies migrations → AC-9
+- [x] Invoke `tora-production-operator` with `{"action":"status"}` → `{"version":7,"dirty":false}` → AC-7
+- [x] `terraform -chdir=infrastructure/production plan` right after an apply → "No changes" → AC-11
+- [x] `git status --short --ignored infrastructure` → `backend.hcl`, `terraform.tfvars` and the state files are listed as ignored (`!!`) → AC-9
 
 ### Local (from `apps/api`)
 
-- [ ] `go test ./internal/platform/config ./internal/platform/logger` → pass: strict production settings, registration open only for exactly `true`, JSON logs → AC-3, AC-10, AC-13
-- [ ] `go test ./internal/interfaces/graphql/origin ./internal/platform/server` → pass: 403 without the secret or a valid address, IPv6 cut to /64, `/health` exempt → AC-2, AC-6
-- [ ] `go test ./internal/user/application/services ./cmd/migrate` → pass: closed registration touches nothing, and migrate refuses every operator action → AC-3, AC-9
-- [ ] `go test ./internal/platform/dbadmin` (needs `postgres-test`) → pass: a broken migration reports an error, and `tora_app` gets 42501 on table changes and `schema_migrations` → AC-7, AC-9
+- [x] `go test ./internal/platform/config ./internal/platform/logger` → pass: strict production settings, registration open only for exactly `true`, JSON logs → AC-3, AC-10, AC-13
+- [x] `go test ./internal/interfaces/graphql/origin ./internal/platform/server` → pass: 403 without the secret or a valid address, IPv6 cut to /64, `/health` exempt → AC-2, AC-6
+- [x] `go test ./internal/user/application/services ./cmd/migrate` → pass: closed registration touches nothing, and migrate refuses every operator action → AC-3, AC-9
+- [x] `go test ./internal/platform/dbadmin` (needs `postgres-test`) → pass: a broken migration reports an error, and `tora_app` gets 42501 on table changes and `schema_migrations` → AC-7, AC-9
 
 ## Acceptance criteria coverage
 

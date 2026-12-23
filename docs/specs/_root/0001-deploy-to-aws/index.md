@@ -249,7 +249,7 @@ The order follows Tracer Bullet: get one thin thread live first, then thicken it
 4. [x] Write the Dockerfile, `.dockerignore` and `cmd/migrate`, including the `tora_app` setup and the operator actions, satisfies **AC-7**, **AC-9**
 5. [x] Write `infrastructure/bootstrap`, and extend `.gitignore`, satisfies **AC-9**, **AC-11**
 6. [x] Write `infrastructure/production`: network, RDS, the three Lambdas, API Gateway, S3 and CloudFront, satisfies **AC-2**, **AC-11**, **AC-12**
-7. [ ] Follow "First setup" above until the site loads, satisfies **AC-1**
+7. [x] Follow "First setup" above until the site loads, satisfies **AC-1**
 
 **Slice 2: protect login**
 

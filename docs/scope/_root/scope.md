@@ -80,7 +80,7 @@ Put the app online for you alone, as cheaply and simply as is sensible, using Do
 **Done when:** the hosting choice and its monthly cost are recorded; you can complete the full loop over HTTPS from another device, with the web app and `/query` on one origin; the infrastructure can be created again from code; migrations run as a deploy step; secrets stay out of the repo and the image; login attempts are limited; production logs are structured and you know where to see errors. spec [0001](../../specs/_root/0001-deploy-to-aws/index.md) · code in `infrastructure/`, `apps/api/Dockerfile`, `apps/api/cmd/migrate/`, `apps/api/internal/platform/dbadmin/`, `apps/api/internal/interfaces/graphql/origin/`
 - [x] Design it (spec): `/architect deploy to AWS`
 - [ ] Build it: `/develop deploy to AWS`
-  - [ ] One request through the whole path, from Terraform to a live page (AC-2, AC-3, AC-7, AC-9, AC-11, AC-13)
+  - [x] One request through the whole path, from Terraform to a live page (AC-2, AC-3, AC-7, AC-9, AC-11, AC-13)
   - [ ] Login attempts limited by username and IP address (AC-4, AC-5, AC-6)
   - [ ] Ship and undo with a button, then your account and the full loop from another device (AC-1, AC-7, AC-8, AC-9)
   - [ ] Alerts, a tried restore, and the setup guide (AC-10, AC-11, AC-12)
