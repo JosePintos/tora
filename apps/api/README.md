@@ -50,7 +50,7 @@ GraphQL is served at `POST http://localhost:8080/query`. To call authenticated o
 
 ```bash
 go test ./...                                                # unit + integration (needs postgres-test)
-go test $(go list ./... | grep -v persistence/postgres)      # unit only
+go test $(go list ./... | grep -vE 'persistence/postgres|test/e2e')  # unit only
 ```
 
 Integration tests read `.env.test` and apply the migrations to `tora_test` themselves. Run them one package at a time (`-p 1`), because the packages share and truncate the same database.

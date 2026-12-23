@@ -12,6 +12,7 @@ import (
 
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
+	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	"github.com/JosePintos/tora/apps/api/internal/platform/config"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database"
 	"github.com/JosePintos/tora/apps/api/internal/platform/logger"
@@ -48,7 +49,7 @@ func New() *App {
 	}
 
 	app.Database = db
-	app.Container = bootstrap.New(db, cfg)
+	app.Container = bootstrap.New(db, cfg, clock.System{})
 
 	resolver := resolvers.New(app.Container)
 	app.Server = server.New(cfg, resolver, log)

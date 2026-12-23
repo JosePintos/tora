@@ -22,7 +22,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap.
 | 3 | Daily new card limit | Slice 3 | done |
 | 4 | Edit and delete a card | Slice 4 | done |
 | 5 | Study stats | Slice 5 | done |
-| 6 | Full loop test | Slice 6 | planned |
+| 6 | Full loop test | Slice 6 | in-progress |
 | 7 | Deploy to AWS | Slice 7 | planned |
 
 ## Already built
@@ -68,10 +68,10 @@ Answer "how much is left today?" at a glance. Already decided: one `studyStats` 
 
 ## Slice 6: Prove the loop
 
-### 6. Full loop test
+### 6. Full loop test · in-progress
 One automated Go test that proves the MVP works as a whole, over real HTTP and a real Postgres. Builds on features 3 and 5.
-**Done when:** the test registers, logs in, creates a deck and a card, finds it in `newCards`, answers it, sees it in `dueCards` once it is due, and reads matching `studyStats`; a second user cannot reach the first user's data; it runs in the CI step that has the database, which today only picks up packages under `persistence/postgres`.
-- [ ] Build it: `/develop full loop test`
+**Done when:** the test registers, logs in, creates a deck and a card, finds it in `newCards`, answers it, sees it in `dueCards` once it is due, and reads matching `studyStats`; a second user cannot reach the first user's data; it runs in the CI step that has the database, which used to pick up only packages under `persistence/postgres`. code in `apps/api/test/e2e/`, `.github/workflows/api.yml`
+- [x] Build it: `/develop full loop test`
 
 ## Slice 7: Study from anywhere
 

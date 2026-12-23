@@ -6,9 +6,9 @@ import (
 	cardpostgres "github.com/JosePintos/tora/apps/api/internal/card/infrastructure/persistence/postgres"
 	deckservices "github.com/JosePintos/tora/apps/api/internal/deck/application/services"
 	deckpostgres "github.com/JosePintos/tora/apps/api/internal/deck/infrastructure/persistence/postgres"
-	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	"github.com/JosePintos/tora/apps/api/internal/platform/config"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
+	reviewports "github.com/JosePintos/tora/apps/api/internal/review/application/ports"
 	reviewservices "github.com/JosePintos/tora/apps/api/internal/review/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/review/infrastructure/cardaccess"
 	"github.com/JosePintos/tora/apps/api/internal/review/infrastructure/fsrs"
@@ -29,7 +29,8 @@ type Container struct {
 }
 
 // the bootstrap needs the config because it is responsible for wiring concrete infrastructure, and the JWT adapter needs the secret from configuration.
-func New(db *pgxpool.Pool, cfg *config.Config) *Container {
+// The clock is a parameter so the end-to-end test can move time forward to when a card is due.
+func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Container {
 	queries := sqlc.New(db)
 
 	userRepository := userpostgres.New(queries)
@@ -54,7 +55,7 @@ func New(db *pgxpool.Pool, cfg *config.Config) *Container {
 		reviewpostgres.New(db),
 		fsrs.New(),
 		cardaccess.New(cardService),
-		clock.System{},
+		clock,
 	)
 
 	return &Container{

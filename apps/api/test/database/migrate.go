@@ -2,6 +2,7 @@ package database
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -9,11 +10,12 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
-func Migrate(t *testing.T, databaseURL string) {
+// Migrate applies the migrations in dir, a path relative to the test's package.
+func Migrate(t *testing.T, databaseURL, dir string) {
 	t.Helper()
 
 	m, err := migrate.New(
-		"file://../../../../../migrations",
+		"file://"+filepath.ToSlash(dir),
 		databaseURL,
 	)
 	if err != nil {
