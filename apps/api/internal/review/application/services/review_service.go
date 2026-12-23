@@ -34,7 +34,8 @@ func NewReviewService(
 //
 // It fails with:
 //   - domain.ErrInvalidRating for a rating that isn't one of the four;
-//   - ports.ErrCardNotFound if the card is missing or not the user's;
+//   - ports.ErrCardNotFound if the card is missing, not the user's, or deleted
+//     while the answer was being saved;
 //   - domain.ErrReviewConflict if the card was answered elsewhere in between.
 //
 // A card can be answered before it is due. FSRS accounts for the shorter

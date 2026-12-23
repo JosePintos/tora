@@ -347,6 +347,26 @@ func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card) er
 	return nil
 }
 
+func (m *mockCardRepository) Update(_ context.Context, card *carddomain.Card) (bool, error) {
+	for i := range m.created {
+		if m.created[i].ID == card.ID {
+			m.created[i] = card
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (m *mockCardRepository) Delete(_ context.Context, id uuid.UUID) (bool, error) {
+	for i := range m.created {
+		if m.created[i].ID == id {
+			m.created = append(m.created[:i], m.created[i+1:]...)
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (m *mockCardRepository) ListByDeck(_ context.Context, deckID uuid.UUID) ([]*carddomain.Card, error) {
 	m.listByDeckCalls++
 	var result []*carddomain.Card
@@ -481,6 +501,87 @@ func TestRouter_CreateAndListCards(t *testing.T) {
 	listed := post(`{ cards(deckId: "` + deckID.String() + `") { id front } }`)["cards"].([]any)
 	if len(listed) != 1 || listed[0].(map[string]any)["id"] != created["id"] {
 		t.Fatalf("expected the created card to be listed, got %v", listed)
+	}
+}
+
+func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
+	caller := uuid.New()
+	ownDeck, strangersDeck := uuid.New(), uuid.New()
+	decks := map[uuid.UUID]uuid.UUID{ownDeck: caller, strangersDeck: uuid.New()}
+
+	update := func(cardID, front string) string {
+		return `mutation { updateCard(input: { cardId: "` + cardID + `", front: "` + front + `", back: "dog" }) { id } }`
+	}
+	remove := func(cardID string) string { return `mutation { deleteCard(cardId: "` + cardID + `") }` }
+
+	own, err := carddomain.NewCard(ownDeck, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	strangers, err := carddomain.NewCard(strangersDeck, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+
+	tests := []struct {
+		name        string
+		token       string
+		query       string
+		wantCode    string
+		wantMessage string
+	}{
+		{"update without token", "", update(own.ID.String(), "犬"), "UNAUTHENTICATED", "unauthenticated"},
+		{"update with malformed id", "valid", update("not-a-uuid", "犬"), "BAD_USER_INPUT", "invalid id"},
+		{"update with blank front", "valid", update(own.ID.String(), " "), "BAD_USER_INPUT", "card front cannot be empty"},
+		{"update another user's card", "valid", update(strangers.ID.String(), "犬"), "NOT_FOUND", "card not found"},
+		{"update a missing card looks the same", "valid", update(uuid.NewString(), "犬"), "NOT_FOUND", "card not found"},
+		{"delete without token", "", remove(own.ID.String()), "UNAUTHENTICATED", "unauthenticated"},
+		{"delete with malformed id", "valid", remove("not-a-uuid"), "BAD_USER_INPUT", "invalid id"},
+		{"delete another user's card", "valid", remove(strangers.ID.String()), "NOT_FOUND", "card not found"},
+		{"delete a missing card looks the same", "valid", remove(uuid.NewString()), "NOT_FOUND", "card not found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cards := &mockCardRepository{created: []*carddomain.Card{own, strangers}}
+			got := doQuery(t, newCardTestRouter(caller, decks, cards), tt.token, tt.query).Errors[0]
+
+			if got.Extensions["code"] != tt.wantCode || got.Message != tt.wantMessage {
+				t.Errorf("got %v %q, want %s %q", got.Extensions["code"], got.Message, tt.wantCode, tt.wantMessage)
+			}
+			if len(cards.created) != 2 || own.Front != "猫" || strangers.Front != "猫" {
+				t.Errorf("expected both cards to stay the same, got %+v", cards.created)
+			}
+		})
+	}
+}
+
+func TestRouter_UpdateThenDeleteCard(t *testing.T) {
+	caller, deckID := uuid.New(), uuid.New()
+	card, err := carddomain.NewCard(deckID, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	router := newCardTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller},
+		&mockCardRepository{created: []*carddomain.Card{card}})
+	id := card.ID.String()
+
+	var updated struct {
+		UpdateCard struct{ ID, DeckID, Front, Back string }
+	}
+	postData(t, router, `mutation { updateCard(input: { cardId: "`+id+`", front: " 犬 ", back: "dog" }) { id deckId front back } }`, &updated)
+	if got := updated.UpdateCard; got.ID != id || got.DeckID != deckID.String() || got.Front != "犬" || got.Back != "dog" {
+		t.Fatalf("unexpected updated card: %+v", got)
+	}
+
+	remove := `mutation { deleteCard(cardId: "` + id + `") }`
+	var deleted struct{ DeleteCard string }
+	postData(t, router, remove, &deleted)
+	if deleted.DeleteCard != id {
+		t.Fatalf("expected the deleted card's ID, got %q", deleted.DeleteCard)
+	}
+
+	if code := doQuery(t, router, "valid", remove).Errors[0].Extensions["code"]; code != "NOT_FOUND" {
+		t.Fatalf("second delete: code = %v, want NOT_FOUND", code)
 	}
 }
 

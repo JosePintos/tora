@@ -19,7 +19,8 @@ type ReviewRepository interface {
 	//
 	// It saves only if the stored schedule is still review.Before (optimistic
 	// concurrency). If another review was saved in between, it saves nothing
-	// and returns domain.ErrReviewConflict.
+	// and returns domain.ErrReviewConflict. If the card was deleted in between, it
+	// saves nothing and returns ErrCardNotFound.
 	SaveReview(ctx context.Context, review *domain.Review, after domain.Schedule) error
 
 	// ListReviews returns the user's reviews of a card, oldest first.

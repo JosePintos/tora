@@ -79,6 +79,21 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 	return i, err
 }
 
+const deleteCard = `-- name: DeleteCard :execrows
+DELETE FROM cards
+WHERE id = $1
+`
+
+// DeleteCard also deletes the card's schedules and reviews, through the
+// ON DELETE CASCADE of their foreign keys.
+func (q *Queries) DeleteCard(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCard, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getCardByID = `-- name: GetCardByID :one
 SELECT id, deck_id, front, back, created_at
 FROM cards
@@ -198,4 +213,25 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateCard = `-- name: UpdateCard :execrows
+UPDATE cards
+SET front = $1,
+    back  = $2
+WHERE id = $3
+`
+
+type UpdateCardParams struct {
+	Front string
+	Back  string
+	ID    pgtype.UUID
+}
+
+func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCard, arg.Front, arg.Back, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

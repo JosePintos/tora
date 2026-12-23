@@ -39,6 +39,50 @@ func (r *mutationResolver) CreateCard(ctx context.Context, input model.CreateCar
 	return mapper.ToGraphQLCard(card), nil
 }
 
+// UpdateCard is the resolver for the updateCard field.
+func (r *mutationResolver) UpdateCard(ctx context.Context, input model.UpdateCardInput) (*model.Card, error) {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
+		return nil, auth.ErrUnauthenticated
+	}
+
+	cardID, err := mapper.ParseID(input.CardID)
+	if err != nil {
+		return nil, err
+	}
+
+	card, err := r.Container.CardService.Update(ctx, commands.UpdateCardCommand{
+		UserID: userID,
+		CardID: cardID,
+		Front:  input.Front,
+		Back:   input.Back,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToGraphQLCard(card), nil
+}
+
+// DeleteCard is the resolver for the deleteCard field.
+func (r *mutationResolver) DeleteCard(ctx context.Context, cardID string) (string, error) {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
+		return "", auth.ErrUnauthenticated
+	}
+
+	id, err := mapper.ParseID(cardID)
+	if err != nil {
+		return "", err
+	}
+
+	if err := r.Container.CardService.Delete(ctx, userID, id); err != nil {
+		return "", err
+	}
+
+	return id.String(), nil
+}
+
 // Cards is the resolver for the cards field.
 func (r *queryResolver) Cards(ctx context.Context, deckID string) ([]*model.Card, error) {
 	userID, ok := auth.UserIDFromContext(ctx)

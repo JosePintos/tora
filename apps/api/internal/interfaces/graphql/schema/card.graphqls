@@ -12,9 +12,22 @@ input CreateCardInput {
     back: String!
 }
 
+input UpdateCardInput {
+    cardId: ID!
+    front: String!
+    back: String!
+}
+
 extend type Mutation {
     "Adds a card to one of the authenticated user's decks."
     createCard(input: CreateCardInput!): Card!
+    "Replaces the front and back of one of the authenticated user's cards. The card keeps its schedule."
+    updateCard(input: UpdateCardInput!): Card!
+    """
+    Permanently deletes one of the authenticated user's cards, with its schedule and review history.
+    Returns the ID of the deleted card. Deleting it again is a NOT_FOUND error.
+    """
+    deleteCard(cardId: ID!): ID!
 }
 
 extend type Query {

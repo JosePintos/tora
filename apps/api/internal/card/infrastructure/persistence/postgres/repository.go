@@ -27,6 +27,23 @@ func (r *Repository) Create(ctx context.Context, card *domain.Card) error {
 	return err
 }
 
+func (r *Repository) Update(ctx context.Context, card *domain.Card) (bool, error) {
+	updated, err := r.queries.UpdateCard(ctx, sqlc.UpdateCardParams{
+		ID:    pgtype.UUID{Bytes: card.ID, Valid: true},
+		Front: card.Front,
+		Back:  card.Back,
+	})
+	return updated > 0, err
+}
+
+// Delete relies on ON DELETE CASCADE to remove the card's schedules and reviews
+// in the same statement, so this package never touches the review context's
+// tables.
+func (r *Repository) Delete(ctx context.Context, id uuid.UUID) (bool, error) {
+	deleted, err := r.queries.DeleteCard(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	return deleted > 0, err
+}
+
 func (r *Repository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Card, error) {
 	card, err := r.queries.GetCardByID(ctx, pgtype.UUID{Bytes: id, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) {

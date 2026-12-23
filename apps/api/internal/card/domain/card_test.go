@@ -120,3 +120,40 @@ func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestCardDomain_Edit(t *testing.T) {
+	ok := strings.Repeat("語", domain.MaxCardSideLength)
+
+	tests := []struct {
+		name                string
+		front, back         string
+		wantFront, wantBack string
+		wantErr             error
+	}{
+		{"replaces and trims both sides", " 犬 ", " dog ", "犬", "dog", nil},
+		{"both sides at the limit", ok, ok, ok, ok, nil},
+		{"blank front", "  ", "dog", "猫", "cat", domain.ErrEmptyCardFront},
+		// A valid front must not be kept when the back is rejected.
+		{"blank back", "犬", "  ", "猫", "cat", domain.ErrEmptyCardBack},
+		{"front over the limit", ok + "語", "dog", "猫", "cat", domain.ErrCardFrontTooLong},
+		{"back over the limit", "犬", ok + "語", "猫", "cat", domain.ErrCardBackTooLong},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, err := domain.NewCard(uuid.New(), "猫", "cat")
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			want := *card
+			want.Front, want.Back = tt.wantFront, tt.wantBack
+
+			if err := card.Edit(tt.front, tt.back); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
+			}
+			// Also covers the ID, deck and creation time, which never change.
+			if *card != want {
+				t.Fatalf("expected %+v, got %+v", want, *card)
+			}
+		})
+	}
+}

@@ -30,21 +30,9 @@ type Card struct {
 }
 
 func NewCard(deckID uuid.UUID, front, back string) (*Card, error) {
-	front = strings.TrimSpace(front)
-	back = strings.TrimSpace(back)
-
-	if front == "" {
-		return nil, ErrEmptyCardFront
-	}
-	if back == "" {
-		return nil, ErrEmptyCardBack
-	}
-	// Count characters, not bytes: a Japanese character is 3 bytes in UTF-8.
-	if utf8.RuneCountInString(front) > MaxCardSideLength {
-		return nil, ErrCardFrontTooLong
-	}
-	if utf8.RuneCountInString(back) > MaxCardSideLength {
-		return nil, ErrCardBackTooLong
+	front, back, err := cleanSides(front, back)
+	if err != nil {
+		return nil, err
 	}
 	return &Card{
 		ID:        uuid.New(),
@@ -53,4 +41,45 @@ func NewCard(deckID uuid.UUID, front, back string) (*Card, error) {
 		Back:      back,
 		CreatedAt: time.Now(),
 	}, nil
+}
+
+// Edit replaces both sides, under the same rules as NewCard. If it returns an
+// error, the card is unchanged.
+func (c *Card) Edit(front, back string) error {
+	front, back, err := cleanSides(front, back)
+	if err != nil {
+		return err
+	}
+	c.Front = front
+	c.Back = back
+	return nil
+}
+
+// ValidateSides reports whether front and back could be the sides of a card. It
+// lets a service reject bad input before it loads the card to edit.
+func ValidateSides(front, back string) error {
+	_, _, err := cleanSides(front, back)
+	return err
+}
+
+// cleanSides trims both sides and checks them. It is the one place that holds
+// the rules for card text.
+func cleanSides(front, back string) (cleanFront, cleanBack string, err error) {
+	front = strings.TrimSpace(front)
+	back = strings.TrimSpace(back)
+
+	if front == "" {
+		return "", "", ErrEmptyCardFront
+	}
+	if back == "" {
+		return "", "", ErrEmptyCardBack
+	}
+	// Count characters, not bytes: a Japanese character is 3 bytes in UTF-8.
+	if utf8.RuneCountInString(front) > MaxCardSideLength {
+		return "", "", ErrCardFrontTooLong
+	}
+	if utf8.RuneCountInString(back) > MaxCardSideLength {
+		return "", "", ErrCardBackTooLong
+	}
+	return front, back, nil
 }

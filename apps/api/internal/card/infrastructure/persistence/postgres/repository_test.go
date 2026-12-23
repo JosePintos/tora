@@ -241,3 +241,91 @@ func TestListByIDs(t *testing.T) {
 		}
 	}
 }
+
+// reviewCard stores a schedule and one log entry for the card, as answering it
+// would.
+func reviewCard(t *testing.T, queries *sqlc.Queries, userID, cardID pgtype.UUID) {
+	t.Helper()
+	now := pgtype.Timestamptz{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+	if _, err := queries.InsertCardSchedule(context.Background(), sqlc.InsertCardScheduleParams{
+		UserID: userID, CardID: cardID, State: "review", Due: now, Stability: 1, Difficulty: 5, Reps: 1, LastReview: now,
+	}); err != nil {
+		t.Fatalf("failed to create schedule: %v", err)
+	}
+	if err := queries.InsertReview(context.Background(), sqlc.InsertReviewParams{
+		ID: pgtype.UUID{Bytes: uuid.New(), Valid: true}, UserID: userID, CardID: cardID,
+		Rating: "good", ReviewedAt: now, PrevState: "new", PrevDue: now,
+	}); err != nil {
+		t.Fatalf("failed to create review: %v", err)
+	}
+}
+
+func TestUpdateAndDeleteCard(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(queries)
+	ctx := context.Background()
+
+	deckID := createDeck(t, queries)
+	learner := fixtures.CreateUser(t, queries).ID
+	var cards [2]*domain.Card
+	for i := range cards {
+		card, err := domain.NewCard(deckID, "猫", "cat")
+		if err != nil {
+			t.Fatalf("failed to build card: %v", err)
+		}
+		if err := repo.Create(ctx, card); err != nil {
+			t.Fatalf("failed to create card: %v", err)
+		}
+		reviewCard(t, queries, learner, pgtype.UUID{Bytes: card.ID, Valid: true})
+		cards[i] = card
+	}
+	target, other := cards[0], cards[1]
+
+	// history returns how many schedules and reviews the card has.
+	history := func(cardID uuid.UUID) (schedules, reviews int) {
+		t.Helper()
+		if err := db.QueryRow(ctx, `SELECT
+			(SELECT count(*) FROM card_schedules WHERE card_id = $1),
+			(SELECT count(*) FROM reviews WHERE card_id = $1)`, pgtype.UUID{Bytes: cardID, Valid: true}).Scan(&schedules, &reviews); err != nil {
+			t.Fatalf("failed to count history: %v", err)
+		}
+		return schedules, reviews
+	}
+
+	if err := target.Edit("犬", "dog"); err != nil {
+		t.Fatalf("failed to edit card: %v", err)
+	}
+	if found, err := repo.Update(ctx, target); err != nil || !found {
+		t.Fatalf("expected the card to be updated, got %v, %v", found, err)
+	}
+	if got, err := repo.GetByID(ctx, target.ID); err != nil || got == nil || got.Front != "犬" || got.Back != "dog" || got.DeckID != deckID {
+		t.Fatalf("expected the edited card, got %+v, %v", got, err)
+	}
+	if got, err := repo.GetByID(ctx, other.ID); err != nil || got == nil || got.Front != "猫" {
+		t.Fatalf("expected the other card to stay the same, got %+v, %v", got, err)
+	}
+	if schedules, reviews := history(target.ID); schedules != 1 || reviews != 1 {
+		t.Fatalf("expected editing to keep the history, got %d schedules and %d reviews", schedules, reviews)
+	}
+
+	if found, err := repo.Delete(ctx, target.ID); err != nil || !found {
+		t.Fatalf("expected the card to be deleted, got %v, %v", found, err)
+	}
+	if got, err := repo.GetByID(ctx, target.ID); err != nil || got != nil {
+		t.Fatalf("expected the card to be gone, got %+v, %v", got, err)
+	}
+	if schedules, reviews := history(target.ID); schedules != 0 || reviews != 0 {
+		t.Fatalf("expected deleting to remove the history, got %d schedules and %d reviews", schedules, reviews)
+	}
+	if schedules, reviews := history(other.ID); schedules != 1 || reviews != 1 {
+		t.Fatalf("expected the other card's history to stay, got %d schedules and %d reviews", schedules, reviews)
+	}
+
+	if found, err := repo.Delete(ctx, target.ID); err != nil || found {
+		t.Fatalf("expected a second delete to find nothing, got %v, %v", found, err)
+	}
+	if found, err := repo.Update(ctx, target); err != nil || found {
+		t.Fatalf("expected updating a deleted card to find nothing, got %v, %v", found, err)
+	}
+}

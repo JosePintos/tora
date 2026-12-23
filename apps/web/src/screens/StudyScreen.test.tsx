@@ -303,6 +303,25 @@ describe('StudyScreen', () => {
     })
   })
 
+  describe('when the card was deleted (NOT_FOUND)', () => {
+    it('reloads the queue and explains why, instead of leaving you stuck on the card', async () => {
+      const user = userEvent.setup()
+      const sent = api({
+        queue: [queue([scheduled('a'), scheduled('b')], []), queue([scheduled('b')], [])],
+        answer: [apiError('NOT_FOUND', 'card not found')],
+      })
+      renderStudy()
+      await screen.findByRole('heading', { name: 'front a' })
+
+      await rate(user, 'Good')
+
+      expect(await screen.findByRole('heading', { name: 'front b' })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('That card was deleted')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(queries(sent)).toHaveLength(2)
+    })
+  })
+
   describe('keyboard and focus', () => {
     it('puts focus on Show answer when a card appears', async () => {
       api({ queue: [queue([scheduled('a')], [])] })
