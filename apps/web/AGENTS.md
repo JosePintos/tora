@@ -6,18 +6,23 @@ The browser client for Tora: sign in, decks, cards and the study screen. It talk
 
 ## Stack
 
-React 19, TypeScript, Vite, Vitest with Testing Library and jsdom. There is no router, state library, GraphQL client library or component library.
+React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest with Testing Library and jsdom. GraphQL Code Generator writes the API types. There is no GraphQL client library or component library. The design is in [spec 0002](../../docs/specs/_root/0002-web-pages-and-data-layer/index.md).
 
 ## Key files
 
 | File | Owns |
 |---|---|
-| `src/App.tsx` | Session state, sign out, and which screen is showing |
+| `src/routes.tsx` | The route table, the signed in and signed out views, and focus when the page changes |
+| `src/layout/` | `Header` (navigation, sign out, study counts) and `Page` (`<main>`, the `h1` and the browser title) |
 | `src/api/graphql.ts` | The only place that calls `fetch`; error codes and messages |
-| `src/api/token.ts` | Reading and storing the session token |
-| `src/api/types.ts` | API types, written by hand to match the `.graphqls` schema |
-| `src/screens/` | One component per screen, with its queries and mutations in the same file |
+| `src/api/session.ts` | The current token and why the last session ended. The only module that reads or writes the stored token |
+| `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
+| `src/api/decks.ts`, `cards.ts`, `study.ts` | Queries, mutations, and what each change refreshes |
+| `src/api/generated/` | Generated types. Never edit them by hand |
+| `src/screens/` | One component per page |
+| `src/styles/tokens.css` | Shared CSS variables |
 | `src/test/api.ts` | The fake API for tests (`mockApi`, `apiError`, `deferred`) |
+| `src/test/app.tsx` | `renderApp(address)`, which opens the whole app at an address |
 
 ## Commands
 
@@ -27,6 +32,7 @@ Run from `apps/web`:
 pnpm dev      # forwards /query to http://localhost:8080; set TORA_API_URL to change it
 pnpm lint
 pnpm test     # Vitest, one run
+pnpm codegen  # generates the API types again, from the schema and the queries
 pnpm build    # typechecks the app and its tests, then bundles
 ```
 
@@ -34,28 +40,38 @@ pnpm build    # typechecks the app and its tests, then bundles
 
 - Send every request through `graphql()`. Pass user input in `variables`, never inside the query text.
 - Branch on `GraphQLError.code`, never on the message. Show errors with `errorMessage(err)`.
-- After sign in, every request handles `UNAUTHENTICATED` by calling the `onUnauthenticated` prop. `App` then clears the token and shows a notice.
-- Model loading as one `Load` union with a `status` field, not several booleans.
-- Effects that fetch set a `cancelled` flag in their cleanup, so a late response is ignored.
-- Keep callbacks that screens list as effect dependencies stable with `useCallback`. A new identity on each render would fetch again.
-- When the schema changes, update `src/api/types.ts` by hand. Add only the fields the screens use.
-- The UI is unstyled on purpose until a design direction is chosen. Use plain semantic HTML.
+- `graphql()` ends the session on `UNAUTHENTICATED`, but only if the request carried the current token. Screens don't handle it.
+- Load data with the hooks in `src/api/`, not in effects. Don't use route loaders, actions, `Form` or `useFetcher`: TanStack Query owns the data.
+- Each session gets its own `QueryClient` (`key={token}` in `routes.tsx`). Never share one between sessions, or save the cache to storage.
+- A new mutation states what it refreshes, in its `useMutation` options in `src/api/`. Callbacks passed to `mutate()` don't run once the screen is gone. Use `refresh`, which cancels running requests first, and don't return its promise from `onSuccess`, or the form stays busy.
+- Never let the app repeat a save or send it later: keep `networkMode: 'always'` and mutation `retry: false`.
+- Write queries with `gql(...)`. After changing one, or the schema, run `pnpm codegen` and commit the result. CI fails if they differ.
+- Wrap each page in `Page`, also while it loads, so it has one `h1` and a title. Change page with `Link`, not a button.
+- The UI is plain on purpose until a design direction is chosen. Use semantic HTML, CSS Modules and the variables in `tokens.css`.
 - Mark Japanese text and inputs with `lang="ja"`. Use `role="alert"` for errors, `role="status"` for notices, and a real `<label>` for each input.
 
 ## Testing
 
 - Tests sit beside the source as `*.test.tsx`. Import `describe`, `it`, `expect` and `vi` from `vitest`; globals are off.
 - Fake the network with `mockApi`, which replaces `fetch`. Don't mock `graphql()`, so request building and error mapping run too.
+- Open a page with `renderApp('/decks')`. It signs you in unless you pass `token: null`.
 - Name every GraphQL operation, because `mockApi` routes replies by that name.
 - Find elements by role or visible text, and use `userEvent` for interaction.
 
 ## Gotchas
 
+- An address must not start with `/query`, which goes to the API, or have a dot in its last part, which CloudFront reads as a file. Only `/decks/...` may have the dot, so no built file may live there.
+- The CloudFront rule for page addresses is in `infrastructure/production/web.tf`, and `src/pageAddress.test.ts` tests it.
+- In development, `StrictMode` runs effects twice, so opening Study sends `StudyQueue` twice. The production build sends one.
 - The study queue always fetches the first page and never sends a cursor. Answered cards leave the lists, and a card rated "Again" soon becomes due again.
 - While more due cards wait beyond the page, the study screen holds back new cards so due cards stay first.
 - `CONFLICT` on an answer reloads the queue. It does not detect a stale screen, because `answerCard` sends no version.
 - The password limit counts bytes on the server. Don't add `minLength` or `maxLength`, which count characters.
 - The dev proxy exists only in `vite dev`. A deployment must serve the web app and `/query` from the same origin.
 - `erasableSyntaxOnly` is on, so TypeScript enums and constructor parameter properties don't compile. Use string unions.
+
+## Agent skills
+
+- [react-router-data-mode](../../.claude/skills/react-router-data-mode/): `remix-run/agent-skills`, React Router's data mode. The conventions above override its advice on loaders, actions, `Form` and `useFetcher`.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
