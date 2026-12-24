@@ -26,7 +26,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 15 are t
 | 7 | Deploy to AWS | Slice 7 | done |
 | 8 | Pages with links | Web slice 1 | done |
 | 9 | Shared data layer | Web slice 1 | done |
-| 10 | Study session | Web slice 2 | in-progress |
+| 10 | Study session | Web slice 2 | done |
 | 11 | Browser test of the study loop | Web slice 2 | planned |
 | 12 | Today page | Web slice 3 | planned |
 | 13 | Sign in polish | Web slice 3 | planned |
@@ -125,7 +125,7 @@ Replace the fetching code each screen repeats with one shared cache, and generat
 
 ## Web slice 2: A session worth repeating
 
-### 10. Study session · in-progress
+### 10. Study session · done
 Make the screen you use every day fast and pleasant, and build the first shared components for it. The look and feel is still open, so start from two or three mockups of this screen. Needs no API change, because `answerCard` already returns when the card is due. Undo and interval previews on the rating buttons stay out.
 **Done when:** you can finish a session with only the keyboard (Space to reveal, 1 to 4 to rate), or with one thumb on a 375px wide screen; you see your progress and a summary at the end; the end screen never says you are done when a card from this session comes back soon, and says when it does; line breaks in a card show as you typed them, here and in the card list; text and controls meet WCAG 2.2 AA. spec [0003](../../specs/_root/0003-study-session/index.md) · code in `apps/web/src/screens/Study*.tsx`, `apps/web/src/screens/studySession.ts`, `apps/web/src/components/`, `apps/web/src/styles/`
 - [x] Design it (spec): `/architect study session`
