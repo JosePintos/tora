@@ -9,7 +9,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## At a glance
 
-Features 0 to 7 match slices S0 to S7 of the MVP roadmap.
+Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 15 are the next milestone: a web client as capable as the API and comfortable to use every day, on a phone or with only a keyboard.
 
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
@@ -24,6 +24,14 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap.
 | 5 | Study stats | Slice 5 | done |
 | 6 | Full loop test | Slice 6 | done |
 | 7 | Deploy to AWS | Slice 7 | done |
+| 8 | Pages with links | Web slice 1 | planned |
+| 9 | Shared data layer | Web slice 1 | planned |
+| 10 | Study session | Web slice 2 | planned |
+| 11 | Browser test of the study loop | Web slice 2 | planned |
+| 12 | Today page | Web slice 3 | planned |
+| 13 | Sign in polish | Web slice 3 | planned |
+| 14 | Card management | Web slice 4 | planned |
+| 15 | Rename a deck | Web slice 4 | planned |
 
 ## Already built
 
@@ -89,16 +97,65 @@ Put the app online for you alone, as cheaply and simply as is sensible, using Do
 - [x] Review it (fresh model): `/check review deploy to AWS`
 - [x] Document it: `/document deploy to AWS`
 
+## Web slice 1: Links that work
+
+### 8. Pages with links · planned · needs a decision
+Give every screen its own address, inside one page layout with navigation, so reload, the back button and bookmarks work. Shares one spec with feature 9. Already decided: styles use CSS Modules with design tokens (shared CSS variables), and this feature adds only the few tokens the layout needs. In production, CloudFront must serve `index.html` for page addresses without custom error pages, which would hide `/query` errors.
+**Done when:** reloading a deck's address keeps you on that deck, also in production; an unknown deck or address shows a "not found" page; the back button moves between screens; after an expired session you sign in and return to the page you were on; each page has its own title and one `h1`, and changing page moves focus to it.
+- [ ] Design it (spec): `/architect pages with links and shared data layer`
+
+### 9. Shared data layer · planned · needs a decision
+Replace the fetching code each screen repeats with one shared cache, and generate the API types from the schema so they cannot drift. Shares one spec with feature 8. Already decided: TanStack Query on top of the existing `graphql()` function; `answerCard` is never retried by itself, because a repeat can record a second review; the study queue is not served from cache.
+**Done when:** every screen and the study counts load through the shared layer; a screen you return to shows its data at once, then updates; counts update after an answer or a card change; signing out clears all cached data; CI fails when the schema changes and the web types were not generated again.
+- [ ] Design it (spec): `/architect pages with links and shared data layer`
+
+## Web slice 2: A session worth repeating
+
+### 10. Study session · planned · needs a decision
+Make the screen you use every day fast and pleasant, and build the first shared components for it. The look and feel is still open, so start from two or three mockups of this screen. Needs no API change, because `answerCard` already returns when the card is due. Undo and interval previews on the rating buttons stay out.
+**Done when:** you can finish a session with only the keyboard (Space to reveal, 1 to 4 to rate), or with one thumb on a 375px wide screen; you see your progress and a summary at the end; the end screen never says you are done when a card from this session comes back soon, and says when it does; line breaks in a card show as you typed them, here and in the card list; text and controls meet WCAG 2.2 AA.
+- [ ] Design it (spec): `/architect study session`
+
+### 11. Browser test of the study loop · planned
+One automated test that drives a real browser against the real API and Postgres. Today the web tests fake the network, and the full loop test in feature 6 never opens the web app. Builds on feature 10.
+**Done when:** the test signs in, studies a card with the keyboard and reaches the summary; it includes an automated accessibility check; the built app is served with the same security headers as production, so a blocked style or image fails the test; it runs in CI.
+- [ ] Build it: `/develop browser test of the study loop`
+
+## Web slice 3: Today
+
+### 12. Today page · planned
+A home page that answers "what should I do now?". Uses the existing `studyStats` and `decks` queries. Streaks, charts and history stay out.
+**Done when:** due now, new left today and reviewed today are easy to read, with one main action to study; having no decks, no cards, nothing due, or cards waiting each shows one clear next step; the full counts leave the header; the counts update when you come back to the tab.
+- [ ] Build it: `/develop today page`
+
+### 13. Sign in polish · planned
+Bring the sign in and sign up screen to the new style, and make its messages useful to someone who did not build Tora.
+**Done when:** signing up while registration is closed clearly says so and leads back to sign in; wrong password, too many attempts, expired session and unreachable server each have a clear message, with none that asks whether the API is running; the screen works on a 375px wide phone and with a password manager.
+- [ ] Build it: `/develop sign in polish`
+
+## Web slice 4: Manage a real collection
+
+### 14. Card management · planned
+Make adding 30 words quick and finding one card easy. Search runs in the browser, because the API already returns every card of a deck. Import, bulk edit, tags and pagination stay out.
+**Done when:** you can add several cards in a row without the mouse, and focus returns to the front field after each one; you can search a deck's cards, and the search survives a reload; the card list and its forms work on a 375px wide phone; deleting asks in an accessible dialog that says the review history goes too; adding, editing and deleting each confirm success; a deck with 1,000 cards stays usable.
+- [ ] Build it: `/develop card management`
+
+### 15. Rename a deck · planned
+Fix a typo in a deck name, which is permanent today. This is the only API change in the milestone: a `renameDeck` mutation that uses the existing `Deck.Rename` rules. Deleting a deck stays deferred.
+**Done when:** you can rename your own deck from its page, and the new name shows everywhere; the name follows the same rules as creating a deck; someone else's deck and a missing deck both return `NOT_FOUND`; the entry in `docs/known-gaps.md` is narrowed to deleting.
+- [ ] Build it: `/develop rename a deck`
+
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
 - **Account deletion**: let a user remove their account and data. Fine to skip while only you use the app, but build it before you invite anyone · needs a decision
-- **Rename and delete a deck**: deleting decks reopens a race that `docs/adrs/context-integration.md` accepts only while decks cannot be deleted · needs a decision
+- **Delete a deck**: it reopens a race that `docs/adrs/context-integration.md` accepts only while decks cannot be deleted · needs a decision
 - **Study one deck at a time**: filter the study queue by deck
 - **Personal study settings**: your own daily limit and time zone · needs a decision
 - **Streaks and history**: progress beyond today · needs a decision
 - **Undo the last answer**: take back a wrong rating · needs a decision
 - **Import cards from CSV**: add many cards at once · needs a decision
 - **Richer card types**: vocabulary fields, or studying a card in both directions · needs a decision
+- **Public demo**: let visitors try Tora while registration is closed · needs a decision
 
 ## Legend
 
