@@ -1,7 +1,7 @@
 # 0001. Deploy Tora to AWS on Lambda and RDS
 
 **Date**: 2026-12-23
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
