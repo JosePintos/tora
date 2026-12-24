@@ -18,7 +18,7 @@ Before an architectural or domain decision, read `docs/domain.md` and the ADRs i
 ## Stack
 
 - **API:** Go, gqlgen (GraphQL), pgx and sqlc, golang-migrate, go-fsrs. PostgreSQL 17.
-- **Web:** TypeScript, React 19, Vite, Vitest.
+- **Web:** TypeScript, React 19, React Router, TanStack Query, GraphQL Code Generator, Vite, Vitest.
 - **Package managers:** pnpm workspaces for the web app, Go modules for the API.
 
 ## Build approach
@@ -88,6 +88,7 @@ Rules:
 |---|---|---|
 | `migrations/*.sql`, `sql/queries/*.sql` | `sqlc generate` | `internal/platform/database/sqlc/` |
 | `internal/interfaces/graphql/schema/*.graphqls` | `go tool gqlgen generate` | `graphql/generated/`, `graphql/model/models_gen.go`, resolver stubs |
+| The same schema files, or a query in `apps/web/src` | `pnpm codegen`, from `apps/web` | `apps/web/src/api/generated/` |
 
 - Always inspect the generated diff, including resolver files gqlgen rewrites.
 - Commit regenerated code and a tidy `go.mod`: CI fails on any codegen or `go mod tidy` drift.

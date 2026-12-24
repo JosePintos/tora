@@ -1,7 +1,7 @@
 # 0002. Web pages with links and a shared data layer
 
 **Date**: 2026-12-24
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -268,7 +268,7 @@ The order follows Tracer Bullet: the deck list goes through every layer first, p
 
 11. [x] Remove `types.ts`, plain string queries, the `View` state and the `onUnauthenticated` and `onCountsChanged` props, satisfies **AC-7**, **AC-13**
 12. [x] Update the "no router, so it needs no fallback page" line in spec 0001, satisfies **AC-2**
-13. [ ] Apply the infrastructure, deploy, and check the live site, satisfies **AC-2**
+13. [x] Apply the infrastructure, deploy, and check the live site, satisfies **AC-2**
 
 You run task 13, because it changes AWS. Work isn't released until all four slices are merged, so users never see half of the pages moved.
 
