@@ -63,6 +63,13 @@
       "source": "github/awesome-copilot",
       "sourceType": "github"
     },
+    "react-router-data-mode": {
+      "commit": "33578aae4aa36a90c9f8f602105a1ccb0f4efe45",
+      "computedHash": "5d40bb993c36820762725a90d452b2dcc6055aac7f7ecc75e592303c486247cc",
+      "skillPath": "skills/react-router-data-mode/SKILL.md",
+      "source": "remix-run/agent-skills",
+      "sourceType": "github"
+    },
     "scope": {
       "commit": "43b69e44c9ca905fe3a3418ccdf4102255e20d40",
       "computedHash": "384dbf12c45824c6a4f676b954ce2fd9b9746fa714f781a25c567ef32400298e",
