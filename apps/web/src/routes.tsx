@@ -3,7 +3,7 @@
  * editing this file reloads the whole page. */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Navigate, Outlet, ScrollRestoration, useLocation, type RouteObject } from 'react-router'
+import { Navigate, Outlet, ScrollRestoration, useLocation, useMatch, type RouteObject } from 'react-router'
 import { createQueryClient } from './api/queryClient'
 import { useSession } from './api/session'
 import { useRefreshStudyStats } from './api/study'
@@ -14,6 +14,7 @@ import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
 import { NotFoundScreen } from './screens/NotFoundScreen'
 import { StudyScreen } from './screens/StudyScreen'
+import { loadCardFont } from './styles/cardFont'
 
 // No loaders or actions: TanStack Query fetches the data, and two systems would
 // mean two sets of rules. Addresses must not start with /query, which goes to
@@ -63,9 +64,15 @@ function Root() {
 
 function SignedIn() {
   const [queryClient] = useState(createQueryClient)
+  const studying = useMatch('/study') !== null
+
+  useEffect(loadCardFont, [])
+
   return (
     <QueryClientProvider client={queryClient}>
-      <RefreshCountsOnPageChange />
+      {/* Entering or leaving Study shows the counts in another component, which
+          fetches them by itself. Refreshing too would ask twice. */}
+      {!studying && <RefreshCountsOnPageChange />}
       <Header />
       <Outlet />
     </QueryClientProvider>

@@ -127,15 +127,15 @@ Replace the fetching code each screen repeats with one shared cache, and generat
 
 ### 10. Study session · in-progress
 Make the screen you use every day fast and pleasant, and build the first shared components for it. The look and feel is still open, so start from two or three mockups of this screen. Needs no API change, because `answerCard` already returns when the card is due. Undo and interval previews on the rating buttons stay out.
-**Done when:** you can finish a session with only the keyboard (Space to reveal, 1 to 4 to rate), or with one thumb on a 375px wide screen; you see your progress and a summary at the end; the end screen never says you are done when a card from this session comes back soon, and says when it does; line breaks in a card show as you typed them, here and in the card list; text and controls meet WCAG 2.2 AA. spec [0003](../../specs/_root/0003-study-session/index.md)
+**Done when:** you can finish a session with only the keyboard (Space to reveal, 1 to 4 to rate), or with one thumb on a 375px wide screen; you see your progress and a summary at the end; the end screen never says you are done when a card from this session comes back soon, and says when it does; line breaks in a card show as you typed them, here and in the card list; text and controls meet WCAG 2.2 AA. spec [0003](../../specs/_root/0003-study-session/index.md) · code in `apps/web/src/screens/Study*.tsx`, `apps/web/src/screens/studySession.ts`, `apps/web/src/components/`, `apps/web/src/styles/`
 - [x] Design it (spec): `/architect study session`
-- [ ] Build it: `/develop study session`
-  - [ ] An honest session: progress, summary, returning cards and Finish (AC-5 to AC-11, AC-14, AC-15)
-  - [ ] Keys and safe presses (AC-1, AC-2, AC-4, AC-11)
-  - [ ] The Paper style: colours, card text, buttons and font (AC-1, AC-3, AC-12, AC-13, AC-14)
-  - [ ] Checked in a real browser, with production's security headers (AC-3, AC-13, AC-14)
-- [ ] Verify it: `/check verify study session`
-- [ ] Test it: `/test study session`
+- [x] Build it: `/develop study session`
+  - [x] An honest session: progress, summary, returning cards and Finish (AC-5 to AC-11, AC-14, AC-15)
+  - [x] Keys and safe presses (AC-1, AC-2, AC-4, AC-11)
+  - [x] The Paper style: colours, card text, buttons and font (AC-1, AC-3, AC-12, AC-13, AC-14)
+  - [x] Checked in a real browser, with production's security headers (AC-3, AC-13, AC-14)
+- [x] Verify it: `/check verify study session`
+- [x] Test it: `/test study session`
 
 ### 11. Browser test of the study loop · planned
 One automated test that drives a real browser against the real API and Postgres. Today the web tests fake the network, and the full loop test in feature 6 never opens the web app. Builds on feature 10.

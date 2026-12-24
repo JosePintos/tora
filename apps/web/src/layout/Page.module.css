@@ -2,3 +2,14 @@
 .title {
   overflow-wrap: anywhere;
 }
+
+.compact {
+  display: flex;
+  flex-direction: column;
+}
+
+.compact > .title {
+  margin: var(--space-s) 0 0;
+  font-size: 1rem;
+  color: var(--color-muted);
+}

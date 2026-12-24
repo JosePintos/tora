@@ -1,0 +1,24 @@
+import { screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { mockApi, studyStats } from '../test/api'
+import { renderApp } from '../test/app'
+
+const load = vi.hoisted(() => vi.fn(() => {
+  throw new Error('offline')
+}))
+vi.mock('@fontsource/noto-serif-jp/400.css', load)
+
+// covers: spec 0003 AC-13. Vitest also fails on an unhandled rejection.
+it('shows cards when the font cannot load', async () => {
+  const card = { card: { id: 'a', front: '猫', back: 'cat' }, schedule: { state: 'NEW' } }
+  mockApi((op) =>
+    op.name === 'StudyStats'
+      ? studyStats()
+      : { data: { dueCards: { edges: [], pageInfo: { hasNextPage: false } }, newCards: { edges: [{ node: card }] } } },
+  )
+
+  renderApp('/study')
+
+  expect(await screen.findByRole('heading', { name: '猫' })).toBeInTheDocument()
+  await vi.waitFor(() => expect(load).toHaveBeenCalled())
+})

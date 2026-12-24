@@ -3,8 +3,10 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { endSession } from '../api/session'
 
-// jsdom has no scrolling, and React Router scrolls on each page change.
+// jsdom has no scrolling. React Router scrolls on each page change, and the
+// study page on each card.
 window.scrollTo = () => {}
+Element.prototype.scrollIntoView = () => {}
 
 // Without Vitest globals, Testing Library can't register its own cleanup.
 afterEach(() => {

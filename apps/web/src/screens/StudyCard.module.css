@@ -1,0 +1,73 @@
+/* Fills the page, so the buttons are at the bottom and a click anywhere in it
+   turns the keys on. */
+.card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.content {
+  flex: 1;
+  padding-bottom: var(--space-m);
+}
+
+.state {
+  margin: var(--space-m) 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.front {
+  margin: var(--space-s) 0 var(--space-m);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.answer {
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--color-border);
+  font-size: 1.125rem;
+}
+
+/* Covers the page's own padding too, so no text or focus outline shows around the bar. */
+.actions {
+  display: grid;
+  gap: var(--space-s);
+  margin: 0 calc(-1 * var(--space-m)) calc(-1 * var(--space-m));
+  padding: var(--space-s) var(--space-m) var(--space-m);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-page);
+}
+
+.actions p {
+  margin: 0;
+}
+
+.question {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+.ratings button {
+  padding-inline: 0.25rem;
+}
+
+/* Not in a low window, for example at high zoom, where it would cover the card. */
+@media (min-height: 30rem) {
+  .actions {
+    position: sticky;
+    bottom: 0;
+  }
+
+  /* Scrolling to a focused element keeps it clear of the bar. */
+  :root:has(.actions) {
+    scroll-padding-bottom: 9rem;
+  }
+}

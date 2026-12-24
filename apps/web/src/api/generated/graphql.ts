@@ -112,7 +112,7 @@ export type AnswerCardMutationVariables = Exact<{
 }>;
 
 
-export type AnswerCardMutation = { answerCard: { cardId: string } };
+export type AnswerCardMutation = { answerCard: { cardId: string, state: CardState, due: string, lastReview: string | null } };
 
 export type RegisterMutationVariables = Exact<{
   input: RegisterInput;
@@ -257,6 +257,9 @@ export const AnswerCardDocument = new TypedDocumentString(`
     mutation AnswerCard($input: AnswerCardInput!) {
   answerCard(input: $input) {
     cardId
+    state
+    due
+    lastReview
   }
 }
     `) as unknown as TypedDocumentString<AnswerCardMutation, AnswerCardMutationVariables>;

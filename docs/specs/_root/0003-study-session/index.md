@@ -1,7 +1,7 @@
 # 0003. A study session with keys, progress and an honest ending
 
 **Date**: 2026-12-24
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -251,22 +251,22 @@ Existing tests rate a card right after showing its answer, so they will meet the
 The order follows Tracer Bullet: one honest session first, through every part, then the comfort and the style.
 
 **Slice 1: an honest session**
-1. [ ] Ask for `state`, `due` and `lastReview` in `answerCard`, run `pnpm codegen`, and return `sentAt` with the queue, satisfies **AC-8**
-2. [ ] Write `studySession.ts` with its unit tests: tally, waiting cards, dropping stale ones, and minutes, satisfies **AC-7**, **AC-8**, **AC-9**, **AC-11**
-3. [ ] Split the screen, add the summary and its messages, Continue, and its focus and announcement, satisfies **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-14**
-4. [ ] Add the progress line, Finish and Keep studying. Hide the header counts on `/study`, satisfies **AC-5**, **AC-6**, **AC-15**
+1. [x] Ask for `state`, `due` and `lastReview` in `answerCard`, run `pnpm codegen`, and return `sentAt` with the queue, satisfies **AC-8**
+2. [x] Write `studySession.ts` with its unit tests: tally, waiting cards, dropping stale ones, and minutes, satisfies **AC-7**, **AC-8**, **AC-9**, **AC-11**
+3. [x] Split the screen, add the summary and its messages, Continue, and its focus and announcement, satisfies **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-14**
+4. [x] Add the progress line, Finish and Keep studying. Hide the header counts on `/study`, satisfies **AC-5**, **AC-6**, **AC-15**
 
 **Slice 2: keys and safe presses**
 
-5. [ ] Add the keys, the 300 ms guard and `aria-disabled` while saving, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-11**
+5. [x] Add the keys, the 300 ms guard and `aria-disabled` while saving, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-11**
 
 **Slice 3: the Paper style**
 
-6. [ ] Add the tokens and apply them on every page, satisfies **AC-13**, **AC-14**
-7. [ ] Add `CardText`, and use it on the study page and in the deck list, satisfies **AC-12**
-8. [ ] Add `Button` with key hints, and the pinned layout, satisfies **AC-1**, **AC-3**, **AC-14**
-9. [ ] Add the font, its delayed loading and the Vite setting, satisfies **AC-13**
-10. [ ] Check it in a real browser: 375px wide, both modes, 200% zoom, only the keyboard, and the built app with production's headers, satisfies **AC-3**, **AC-13**, **AC-14**
+6. [x] Add the tokens and apply them on every page, satisfies **AC-13**, **AC-14**
+7. [x] Add `CardText`, and use it on the study page and in the deck list, satisfies **AC-12**
+8. [x] Add `Button` with key hints, and the pinned layout, satisfies **AC-1**, **AC-3**, **AC-14**
+9. [x] Add the font, its delayed loading and the Vite setting, satisfies **AC-13**
+10. [x] Check it in a real browser: 375px wide, both modes, 200% zoom, only the keyboard, and the built app with production's headers, satisfies **AC-3**, **AC-13**, **AC-14**
 
 ## Consequences
 

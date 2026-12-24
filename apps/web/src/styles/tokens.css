@@ -1,8 +1,36 @@
-/* Shared values. The colours come from the system colours, so light and dark both work. */
+/*
+ * Shared values of the Paper style: warm colours and one red accent.
+ * Contrast against the page meets WCAG 2.2 AA, except --color-border, which is
+ * only for decoration. Never show an error by colour alone: the accent is red.
+ */
 :root {
   --space-s: 0.5rem;
   --space-m: 1rem;
   --page-width: 48rem;
-  --color-border: color-mix(in srgb, CanvasText 30%, Canvas);
-  --color-focus: color-mix(in srgb, CanvasText 85%, Canvas);
+  --radius: 0.375rem;
+  /* 44px, the smallest comfortable size for a thumb. */
+  --target-size: 2.75rem;
+
+  --font-japanese: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+
+  --color-page: #faf6ee;
+  --color-text: #2b2622;
+  --color-muted: #6b6055;
+  --color-border: #d9cfbd;
+  --color-control: #857866;
+  --color-accent: #a0351a;
+  --color-on-accent: #ffffff;
+  --color-focus: var(--color-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: #1d1916;
+    --color-text: #f1eadf;
+    --color-muted: #b8ab9a;
+    --color-border: #453d35;
+    --color-control: #8f8273;
+    --color-accent: #f08a68;
+    --color-on-accent: #1d1916;
+  }
 }

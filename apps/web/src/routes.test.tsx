@@ -311,11 +311,39 @@ describe('returning to a page', () => {
     await screen.findByText('Due now: 3')
     expect(count(sent, 'StudyStats')).toBe(1)
 
-    await user.click(screen.getByRole('link', { name: 'Study now' }))
+    await user.click(await screen.findByRole('link', { name: 'Kana' }))
     await waitFor(() => expect(count(sent, 'StudyStats')).toBe(2))
 
     expect(screen.getByText('Due now: 3')).toBeInTheDocument()
     slow.resolve(studyStats(5))
     expect(await screen.findByText('Due now: 5')).toBeInTheDocument()
+  })
+
+  it('asks for the counts once when you enter Study and once when you leave it', async () => {
+    const user = userEvent.setup()
+    const sent = api()
+    renderApp('/decks')
+    await screen.findByText('Due now: 3')
+
+    await user.click(screen.getByRole('link', { name: 'Study now' }))
+    await screen.findByText('0 answered, 20 left')
+    expect(count(sent, 'StudyStats')).toBe(2)
+
+    await user.click(screen.getByRole('link', { name: 'Decks' }))
+    await screen.findByText('Due now: 3')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(count(sent, 'StudyStats')).toBe(3)
+  })
+
+  // covers: spec 0003 AC-15
+  it('shows the counts in the header of every page except Study', async () => {
+    const user = userEvent.setup()
+    api()
+    renderApp('/study')
+    await screen.findByText('0 answered, 20 left')
+    expect(screen.queryByRole('list', { name: 'Study stats' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Decks' }))
+    expect(await screen.findByRole('list', { name: 'Study stats' })).toBeInTheDocument()
   })
 })

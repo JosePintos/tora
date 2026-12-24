@@ -1,0 +1,10 @@
+.text {
+  white-space: pre-wrap;
+  /* Not break-word: only this lets a table column shrink below its longest word. */
+  overflow-wrap: anywhere;
+}
+
+.front {
+  font-family: var(--font-japanese);
+  font-weight: 400;
+}

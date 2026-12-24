@@ -23,7 +23,7 @@ type Documents = {
     "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": typeof types.CreateDeckDocument,
     "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n    }\n  }\n": typeof types.StudyStatsDocument,
     "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back }\n    schedule { state }\n  }\n": typeof types.StudyQueueDocument,
-    "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId }\n  }\n": typeof types.AnswerCardDocument,
+    "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId state due lastReview }\n  }\n": typeof types.AnswerCardDocument,
     "\n  mutation Register($input: RegisterInput!) {\n    register(input: $input) { id }\n  }\n": typeof types.RegisterDocument,
     "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) { token }\n  }\n": typeof types.LoginDocument,
 };
@@ -36,7 +36,7 @@ const documents: Documents = {
     "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": types.CreateDeckDocument,
     "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n    }\n  }\n": types.StudyStatsDocument,
     "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back }\n    schedule { state }\n  }\n": types.StudyQueueDocument,
-    "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId }\n  }\n": types.AnswerCardDocument,
+    "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId state due lastReview }\n  }\n": types.AnswerCardDocument,
     "\n  mutation Register($input: RegisterInput!) {\n    register(input: $input) { id }\n  }\n": types.RegisterDocument,
     "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) { token }\n  }\n": types.LoginDocument,
 };
@@ -76,7 +76,7 @@ export function gql(source: "\n  query StudyQueue($first: Int!) {\n    dueCards(
 /**
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function gql(source: "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId }\n  }\n"): typeof import('./graphql').AnswerCardDocument;
+export function gql(source: "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId state due lastReview }\n  }\n"): typeof import('./graphql').AnswerCardDocument;
 /**
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

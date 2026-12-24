@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { gql } from './generated'
-import type { Rating, StudyQueueQuery } from './generated/graphql'
+import type { AnswerCardMutation, Rating, StudyQueueQuery } from './generated/graphql'
 import { graphql } from './graphql'
 import { refresh } from './queryClient'
 
@@ -30,14 +30,19 @@ const STUDY_QUEUE = gql(`
 
 const ANSWER_CARD = gql(`
   mutation AnswerCard($input: AnswerCardInput!) {
-    answerCard(input: $input) { cardId }
+    answerCard(input: $input) { cardId state due lastReview }
   }
 `)
 
 // A card to study, with your schedule for it.
 export type ScheduledCard = StudyQueueQuery['dueCards']['edges'][number]['node']
 export type CardState = ScheduledCard['schedule']['state']
+export type AnsweredSchedule = AnswerCardMutation['answerCard']
 export type { Rating }
+
+// One loaded queue. `sentAt` is when the request left, on this device's clock:
+// a card that was ready by then and isn't in `cards` won't come back.
+export type StudyQueue = { cards: ScheduledCard[]; sentAt: number }
 
 // The server's default page size (it allows up to 50). Any size works, because
 // the queue is fetched again from the first page whenever it runs out.
@@ -69,7 +74,10 @@ export function useStudyQueue(round: number) {
     queryKey: ['studyQueue', round],
     // Passing the signal cancels the request when you leave the page. Without
     // it, coming back quickly would show that older reply.
-    queryFn: async ({ signal }) => toQueue(await graphql(STUDY_QUEUE, { first: PAGE_SIZE }, signal)),
+    queryFn: async ({ signal }): Promise<StudyQueue> => {
+      const sentAt = Date.now()
+      return { cards: toCards(await graphql(STUDY_QUEUE, { first: PAGE_SIZE }, signal)), sentAt }
+    },
     gcTime: 0,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -79,14 +87,17 @@ export function useStudyQueue(round: number) {
 // A page is a window, not the whole list. While more due cards wait beyond this
 // page, study only due cards: appending new ones here would put them ahead of
 // the due cards on the next page.
-function toQueue({ dueCards, newCards }: StudyQueueQuery): ScheduledCard[] {
+function toCards({ dueCards, newCards }: StudyQueueQuery): ScheduledCard[] {
   const edges = dueCards.pageInfo.hasNextPage ? dueCards.edges : [...dueCards.edges, ...newCards.edges]
   return edges.map((edge) => edge.node)
 }
 
 export function useAnswerCard() {
   return useMutation({
-    mutationFn: (input: { cardId: string; rating: Rating }) => graphql(ANSWER_CARD, { input }),
+    mutationFn: async (input: { cardId: string; rating: Rating }) => {
+      const { answerCard: schedule } = await graphql(ANSWER_CARD, { input })
+      return { schedule, repliedAt: Date.now() }
+    },
     // After a failure too: the answer may have been saved and its reply lost.
     onSettled: (_data, _error, _input, _result, { client }) => void refresh(client, studyStatsKey),
   })

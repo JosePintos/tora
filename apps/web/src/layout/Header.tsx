@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { Link, NavLink, useMatch, useNavigate } from 'react-router'
 import { endSession } from '../api/session'
 import { StudyStatsBar } from '../StudyStatsBar'
 import styles from './Header.module.css'
@@ -7,6 +7,8 @@ import { MAIN_ID } from './mainId'
 
 export function Header() {
   const navigate = useNavigate()
+  // The study page has its own progress line.
+  const studying = useMatch('/study') !== null
 
   function signOut() {
     endSession('signed-out')
@@ -37,9 +39,11 @@ export function Header() {
       <button type="button" onClick={signOut}>
         Sign out
       </button>
-      <div className={styles.stats}>
-        <StudyStatsBar />
-      </div>
+      {!studying && (
+        <div className={styles.stats}>
+          <StudyStatsBar />
+        </div>
+      )}
     </header>
   )
 }
