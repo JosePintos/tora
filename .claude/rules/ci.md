@@ -7,7 +7,7 @@ paths:
 
 # CI and dependencies
 
-`.github/workflows/api.yml` runs on pushes to `main` and on pull requests touching `apps/api/**`:
+`.github/workflows/api.yml` runs on pushes to `main` and on pull requests touching `apps/api/**` or `.github/scripts/**` (the deploy scripts, tested in `apps/api/test/deploy`):
 
 - **Lint:** golangci-lint v2 with `apps/api/.golangci.yml` (includes `go vet`, `errorlint`, `gosec`).
 - **Test:** build, unit tests with `-race`, then integration tests with `-p 1` against a `postgres:17` service on port 5433.

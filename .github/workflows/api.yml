@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "apps/api/**"
+      - ".github/scripts/**" # tested in apps/api/test/deploy
       - ".github/workflows/api.yml"
   pull_request:
     paths:
       - "apps/api/**"
+      - ".github/scripts/**" # tested in apps/api/test/deploy
       - ".github/workflows/api.yml"
   # Lets deploy.yml run these checks before it ships.
   workflow_call:

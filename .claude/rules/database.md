@@ -12,6 +12,7 @@ paths:
 
 - Name files `00000N_name.up.sql` and `00000N_name.down.sql`; every migration has both. Down migrations use `DROP TABLE IF EXISTS` where appropriate.
 - Never modify a migration that has been applied to a shared or persistent database; add a new one.
+- Every migration must also work with the previous API version. A deploy migrates before it switches users, and undoing a deploy never undoes the database. Remove or rename a column in a later release than the code that stops using it (expand and contract).
 - Add foreign keys, constraints and indexes, including between tables of different bounded contexts.
 - Store enums as `TEXT` with a `CHECK` constraint and map them explicitly in `mapper.go`, never as the Go constant's number.
 - Migrations are sqlc's schema source; queries live in `sql/queries/`. Run `sqlc generate` after changing either.
