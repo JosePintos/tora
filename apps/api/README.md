@@ -47,6 +47,14 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
    air
    ```
 
+5. Optional: add a test user with cards ready to study. Its login is at the top of `cmd/seed/main.go`. Run it again for another deck.
+
+   ```bash
+   go run ./cmd/seed
+   ```
+
+   It refuses to run unless `APP_ENV=development` and the database is on this machine.
+
 GraphQL is served at `POST http://localhost:8080/query`. To call authenticated operations, send `Authorization: Bearer <token>` with the token returned by the `login` mutation.
 
 ## Settings
