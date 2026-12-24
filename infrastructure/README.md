@@ -94,10 +94,10 @@ Registration is closed, and there are no accounts yet. Deploy once from GitHub b
 
 Once, after the first setup. You need the GitHub CLI, signed in as the owner of the repository.
 
-1. **Create the role that GitHub signs in with.** The plan should only add things: an identity provider, a role and its policy.
+1. **Check that the role GitHub signs in with exists.** The first setup created it, so this must say "No changes". If it lists changes instead, read them, then run the same command with `apply`.
 
    ```bash
-   terraform -chdir=infrastructure/production apply
+   terraform -chdir=infrastructure/production plan
    ```
 
 2. **Create the `production` environment, open to `main` only.** The role trusts this environment, so this limit is what keeps other branches from deploying.
@@ -131,6 +131,8 @@ It runs the API and web checks, applies the migrations, switches users to the ne
 | Before "Switch users to the new version" | The old version | Fix it and deploy again. A failed migration can leave the database marked as dirty: check with the operator's `status` |
 | "Check the site" | The old version, put back by itself | Read the reply in the log, then `/aws/lambda/tora-production-api` in CloudWatch |
 | "Upload the web app" | The new API with the old web app, which must keep working | Deploy again |
+
+The old version keeps working only if each migration also suits it: the migrations run before the switch, and nothing here undoes them. So remove or rename a column in a later release than the code that stops using it.
 
 Changes to the functions' settings in Terraform reach users only after `terraform apply` **and** a deploy.
 

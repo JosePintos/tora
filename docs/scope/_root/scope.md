@@ -84,7 +84,7 @@ Put the app online for you alone, as cheaply and simply as is sensible, using Do
   - [x] Login attempts limited by username and IP address (AC-4, AC-5, AC-6)
   - [x] Ship and undo with a button, then your account and the full loop from another device (AC-1, AC-7, AC-8, AC-9)
   - [x] Alerts, a tried restore, and the setup guide (AC-10, AC-11, AC-12)
-- [ ] Verify it: `/check verify deploy to AWS`
+- [x] Verify it: `/check verify deploy to AWS`
 - [ ] Test it: `/test deploy to AWS`
 - [x] Review it (fresh model): `/check review deploy to AWS`
 - [ ] Document it: `/document deploy to AWS`
