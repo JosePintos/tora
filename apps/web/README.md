@@ -1,75 +1,38 @@
-# React + TypeScript + Vite
+# Tora web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The browser client for Tora: sign in, decks, cards, the study screen and today's stats. It is built with React 19, TypeScript and Vite, and talks only to the GraphQL API at `/query`. It is unstyled on purpose for now.
 
-Currently, two official plugins are available:
+## Getting started
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+You need Node 24, pnpm and the API running on port 8080 (see the [API README](../api/README.md)). From the repo root:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+pnpm install
+pnpm dev:web
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open the address Vite prints, usually <http://localhost:5173>. The dev server forwards `/query` to `http://localhost:8080`. Set `TORA_API_URL` to use an API somewhere else.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Commands
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Run these from `apps/web`:
 
-```
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Starts the dev server |
+| `pnpm test` | Runs the tests once |
+| `pnpm lint` | Runs ESLint |
+| `pnpm build` | Checks the types, then builds into `dist/` |
+| `pnpm preview` | Serves the built files locally, and forwards `/query` like the dev server |
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `src/App.tsx` | The session, and which screen is showing |
+| `src/StudyStatsBar.tsx` | Today's study counts, in the header |
+| `src/api/` | The GraphQL request function, the session token and the API types |
+| `src/screens/` | One component per screen, with its queries |
+| `src/test/` | Test setup and the fake API |
+
+Conventions, testing advice and gotchas are in [AGENTS.md](AGENTS.md). In production, the web app and `/query` must share one address. The [infrastructure guide](../../infrastructure/README.md) covers that setup.

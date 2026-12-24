@@ -13,8 +13,6 @@ pnpm monorepo:
 - `apps/api`: Go backend. One deployable modular monolith exposing GraphQL at `POST /query`. Most work happens here; setup is in `apps/api/README.md`.
 - `apps/web`: React 19 + TypeScript + Vite web client: sign in, decks, cards and study screens, unstyled on purpose.
 
-`apps/api/LICENSE` is golang-migrate's license, copied in by mistake. It is not the project's license.
-
 Before an architectural or domain decision, read `docs/domain.md` and the ADRs in `docs/adrs/`. Don't silently contradict an accepted ADR: explain why it should change and propose an update.
 
 ## Stack
