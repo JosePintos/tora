@@ -6,7 +6,7 @@ type Deck {
     "The deck's cards, oldest first. Batched across decks by a DataLoader."
     cards: [Card!]!
     "How many cards the deck has, without loading them. Batched across decks by a DataLoader."
-    cardCount: Int!
+    cardCount: Int
 }
 
 input CreateDeckInput {
