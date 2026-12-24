@@ -97,6 +97,29 @@ resource "aws_cloudfront_function" "viewer_ip" {
   JS
 }
 
+# The web app's pages exist only in the browser, so the bucket has no file at
+# /decks or /decks/123. This serves the app there, and the app picks the page.
+#
+# Real files have a dot in their name and pass through, so a missing one still
+# fails instead of returning HTML. Everything under /decks/ is a page, which
+# covers a deck link copied with a full stop: no built file may live there.
+resource "aws_cloudfront_function" "page_address" {
+  name    = "${local.name}-page-address"
+  comment = "Serves index.html for the web app's page addresses"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = <<-JS
+    function handler(event) {
+      var request = event.request;
+      var lastPart = request.uri.slice(request.uri.lastIndexOf('/') + 1);
+      if (request.uri.startsWith('/decks/') || !lastPart.includes('.')) {
+        request.uri = '/index.html';
+      }
+      return request;
+    }
+  JS
+}
+
 resource "aws_cloudfront_response_headers_policy" "main" {
   name = local.name
 
@@ -126,6 +149,7 @@ resource "aws_cloudfront_response_headers_policy" "main" {
 }
 
 # No custom error pages: they apply to every path and would hide /query errors.
+# The page_address function handles page addresses instead.
 resource "aws_cloudfront_distribution" "main" {
   enabled             = true
   comment             = local.name
@@ -166,6 +190,11 @@ resource "aws_cloudfront_distribution" "main" {
     response_headers_policy_id = aws_cloudfront_response_headers_policy.main.id
     viewer_protocol_policy     = "redirect-to-https"
     compress                   = true
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.page_address.arn
+    }
   }
 
   ordered_cache_behavior {

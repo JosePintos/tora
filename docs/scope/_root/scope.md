@@ -101,27 +101,27 @@ Put the app online for you alone, as cheaply and simply as is sensible, using Do
 
 ### 8. Pages with links · in-progress
 Give every screen its own address, inside one page layout with navigation, so reload, the back button and bookmarks work. Shares one spec with feature 9. Already decided: styles use CSS Modules with design tokens (shared CSS variables), and this feature adds only the few tokens the layout needs. In production, CloudFront must serve `index.html` for page addresses without custom error pages, which would hide `/query` errors.
-**Done when:** reloading a deck's address keeps you on that deck, also in production; an unknown deck or address shows a "not found" page; the back button moves between screens; after an expired session you sign in and return to the page you were on; each page has its own title and one `h1`, and changing page moves focus to it. spec [0002](../../specs/_root/0002-web-pages-and-data-layer/index.md)
+**Done when:** reloading a deck's address keeps you on that deck, also in production; an unknown deck or address shows a "not found" page; the back button moves between screens; after an expired session you sign in and return to the page you were on; each page has its own title and one `h1`, and changing page moves focus to it. spec [0002](../../specs/_root/0002-web-pages-and-data-layer/index.md) · code in `apps/web/src/routes.tsx`, `apps/web/src/layout/`, `apps/web/src/screens/`, `apps/web/src/api/session.ts`, `infrastructure/production/web.tf`, `.github/scripts/check-site.sh`
 - [x] Design it (spec): `/architect pages with links and shared data layer`
 - [ ] Build it: `/develop pages with links` (features 8 and 9 are built together, in the order of the spec's build plan)
-  - [ ] The deck list at its address, with the shared layout and sign in (AC-1, AC-3, AC-4, AC-5, AC-6, AC-11)
-  - [ ] Page addresses served by CloudFront and tested by the deploy check (AC-2)
-  - [ ] The deck and study pages at their addresses (AC-1, AC-3, AC-6)
+  - [x] The deck list at its address, with the shared layout and sign in (AC-1, AC-3, AC-4, AC-5, AC-6, AC-11)
+  - [x] Page addresses served by CloudFront and tested by the deploy check (AC-2)
+  - [x] The deck and study pages at their addresses (AC-1, AC-3, AC-6)
   - [ ] Released, and checked on the live site (AC-2)
 - [ ] Verify it: `/check verify pages with links`
-- [ ] Test it: `/test pages with links`
+- [x] Test it: `/test pages with links`
 
 ### 9. Shared data layer · in-progress
 Replace the fetching code each screen repeats with one shared cache, and generate the API types from the schema so they cannot drift. Shares one spec with feature 8. Already decided: TanStack Query on top of the existing `graphql()` function; `answerCard` is never retried by itself, because a repeat can record a second review; the study queue is not served from cache.
-**Done when:** every screen and the study counts load through the shared layer; a screen you return to shows its data at once, then updates; counts update after an answer or a card change; signing out clears all cached data; CI fails when the schema changes and the web types were not generated again. spec [0002](../../specs/_root/0002-web-pages-and-data-layer/index.md)
+**Done when:** every screen and the study counts load through the shared layer; a screen you return to shows its data at once, then updates; counts update after an answer or a card change; signing out clears all cached data; CI fails when the schema changes and the web types were not generated again. spec [0002](../../specs/_root/0002-web-pages-and-data-layer/index.md) · code in `apps/web/src/api/`, `apps/web/codegen.ts`, `.github/workflows/web.yml`
 - [x] Design it (spec): `/architect pages with links and shared data layer`
-- [ ] Build it: `/develop shared data layer`
-  - [ ] Generated types with their CI check, and the deck list through the cache (AC-7, AC-9, AC-10, AC-11, AC-13)
-  - [ ] The deck page's cards, with open edits kept (AC-7, AC-8, AC-10, AC-12)
-  - [ ] The counts and the study queue (AC-7, AC-8, AC-9, AC-10)
-  - [ ] The old fetching code and the hand written types removed (AC-7, AC-13)
+- [x] Build it: `/develop shared data layer`
+  - [x] Generated types with their CI check, and the deck list through the cache (AC-7, AC-9, AC-10, AC-11, AC-13)
+  - [x] The deck page's cards, with open edits kept (AC-7, AC-8, AC-10, AC-12)
+  - [x] The counts and the study queue (AC-7, AC-8, AC-9, AC-10)
+  - [x] The old fetching code and the hand written types removed (AC-7, AC-13)
 - [ ] Verify it: `/check verify shared data layer`
-- [ ] Test it: `/test shared data layer`
+- [x] Test it: `/test shared data layer`
 
 ## Web slice 2: A session worth repeating
 

@@ -1,0 +1,108 @@
+/* eslint-disable react-refresh/only-export-components --
+ * The route table and its root belong together. The price: in development,
+ * editing this file reloads the whole page. */
+import { QueryClientProvider } from '@tanstack/react-query'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Navigate, Outlet, ScrollRestoration, useLocation, type RouteObject } from 'react-router'
+import { createQueryClient } from './api/queryClient'
+import { useSession } from './api/session'
+import { useRefreshStudyStats } from './api/study'
+import { Header } from './layout/Header'
+import { Page } from './layout/Page'
+import { AuthScreen } from './screens/AuthScreen'
+import { DeckScreen } from './screens/DeckScreen'
+import { DecksScreen } from './screens/DecksScreen'
+import { NotFoundScreen } from './screens/NotFoundScreen'
+import { StudyScreen } from './screens/StudyScreen'
+
+// No loaders or actions: TanStack Query fetches the data, and two systems would
+// mean two sets of rules. Addresses must not start with /query, which goes to
+// the API, and must not have a dot in their last part, which CloudFront reads as
+// a file.
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <Root />,
+    errorElement: <ErrorScreen />,
+    children: [
+      { index: true, element: <Navigate to="/decks" replace /> },
+      { path: 'decks', element: <DecksScreen /> },
+      { path: 'decks/:deckId', element: <DeckScreen /> },
+      { path: 'study', element: <StudyScreen /> },
+      { path: '*', element: <NotFoundScreen /> },
+    ],
+  },
+]
+
+// Without a session, the sign in form replaces the page and the address stays,
+// so signing in shows that page.
+function Root() {
+  const { token, endReason } = useSession()
+  const { pathname } = useLocation()
+
+  // A link leaves focus on itself, or nowhere once it's gone. Moving it to the
+  // heading tells screen readers which page this is.
+  useOnPageChange(token ? pathname : 'sign-in', () => {
+    document.querySelector('h1')?.focus({ preventScroll: true })
+  })
+
+  return (
+    <>
+      {token ? (
+        // The key gives each session its own cache.
+        <SignedIn key={token} />
+      ) : (
+        <AuthScreen
+          notice={endReason === 'expired' ? 'Your session has expired. Please sign in again.' : undefined}
+        />
+      )}
+      <ScrollRestoration />
+    </>
+  )
+}
+
+function SignedIn() {
+  const [queryClient] = useState(createQueryClient)
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RefreshCountsOnPageChange />
+      <Header />
+      <Outlet />
+    </QueryClientProvider>
+  )
+}
+
+// Cards become due as time passes, so each page opens with fresh counts.
+function RefreshCountsOnPageChange() {
+  const { pathname } = useLocation()
+  const refreshStats = useRefreshStudyStats()
+  useOnPageChange(pathname, refreshStats)
+  return null
+}
+
+// useOnPageChange skips the first page and `/`, which only redirects. It compares
+// with the previous page instead of using a "first render" flag, because
+// StrictMode runs effects twice in development.
+function useOnPageChange(page: string, onChange: () => void) {
+  const previous = useRef<string | null>(null)
+  const changed = useEffectEvent(onChange)
+
+  useEffect(() => {
+    if (page === '/') return
+    const last = previous.current
+    previous.current = page
+    if (last !== null && last !== page) changed()
+  }, [page])
+}
+
+// Shown when rendering fails, which would otherwise leave a blank page.
+function ErrorScreen() {
+  return (
+    <Page title="Something went wrong">
+      <p>Tora ran into a problem and can't show this page.</p>
+      <button type="button" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </Page>
+  )
+}

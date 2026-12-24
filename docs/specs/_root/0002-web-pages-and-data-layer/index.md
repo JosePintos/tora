@@ -1,7 +1,7 @@
 # 0002. Web pages with links and a shared data layer
 
 **Date**: 2026-12-24
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -247,28 +247,28 @@ No GraphQL change. The web client keeps using these on `POST /query`:
 The order follows Tracer Bullet: the deck list goes through every layer first, production included, then the other pages follow.
 
 **Slice 1: the deck list through every layer**
-1. Add the packages, `codegen.ts`, the `pnpm codegen` script and the ESLint ignore. Make `graphql()` accept generated documents, and still accept plain strings until task 11, satisfies **AC-13**
-2. Add the CI drift step and the schema path to `web.yml`, satisfies **AC-13**
-3. Add `session.ts` with expiry inside `graphql()` and the `storage` listener, and remove `token.ts`, satisfies **AC-5**, **AC-11**
-4. Add `queryClient.ts`, and `api/decks.ts` with its cache rules, satisfies **AC-7**, **AC-9**, **AC-10**
-5. Add the route table, root, `Header`, `Page`, tokens and `NotFoundScreen`, then move the deck list and sign in to them. Add test helpers that render the app at an address and set the session, and stub `window.scrollTo`, which jsdom lacks, satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**
-6. Add the CloudFront Function, the `/decks` request in `check-site.sh`, its test, and the order of work in `infrastructure/README.md`, satisfies **AC-2**
+1. [x] Add the packages, `codegen.ts`, the `pnpm codegen` script and the ESLint ignore. Make `graphql()` accept generated documents, and still accept plain strings until task 11, satisfies **AC-13**
+2. [x] Add the CI drift step and the schema path to `web.yml`, satisfies **AC-13**
+3. [x] Add `session.ts` with expiry inside `graphql()` and the `storage` listener, and remove `token.ts`, satisfies **AC-5**, **AC-11**
+4. [x] Add `queryClient.ts`, and `api/decks.ts` with its cache rules, satisfies **AC-7**, **AC-9**, **AC-10**
+5. [x] Add the route table, root, `Header`, `Page`, tokens and `NotFoundScreen`, then move the deck list and sign in to them. Add test helpers that render the app at an address and set the session, and stub `window.scrollTo`, which jsdom lacks, satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**
+6. [x] Add the CloudFront Function, the `/decks` request in `check-site.sh`, its test, and the order of work in `infrastructure/README.md`, satisfies **AC-2**
 
 **Slice 2: the deck page**
 
-7. Move the deck page to its address, with `api/cards.ts`, its cache rules and the not found cases, satisfies **AC-1**, **AC-3**, **AC-7**, **AC-8**, **AC-10**
-8. Keep open edits when a refresh drops their card, satisfies **AC-12**
+7. [x] Move the deck page to its address, with `api/cards.ts`, its cache rules and the not found cases, satisfies **AC-1**, **AC-3**, **AC-7**, **AC-8**, **AC-10**
+8. [x] Keep open edits when a refresh drops their card, satisfies **AC-12**
 
 **Slice 3: study and counts**
 
-9. Move the counts to `api/study.ts`, refreshed by the table above, satisfies **AC-7**, **AC-8**, **AC-10**
-10. Move the study page to its address, with the queue rules, satisfies **AC-1**, **AC-6**, **AC-9**
+9. [x] Move the counts to `api/study.ts`, refreshed by the table above, satisfies **AC-7**, **AC-8**, **AC-10**
+10. [x] Move the study page to its address, with the queue rules, satisfies **AC-1**, **AC-6**, **AC-9**
 
 **Slice 4: finish**
 
-11. Remove `types.ts`, plain string queries, the `View` state and the `onUnauthenticated` and `onCountsChanged` props, satisfies **AC-7**, **AC-13**
-12. Update the "no router, so it needs no fallback page" line in spec 0001, satisfies **AC-2**
-13. Apply the infrastructure, deploy, and check the live site, satisfies **AC-2**
+11. [x] Remove `types.ts`, plain string queries, the `View` state and the `onUnauthenticated` and `onCountsChanged` props, satisfies **AC-7**, **AC-13**
+12. [x] Update the "no router, so it needs no fallback page" line in spec 0001, satisfies **AC-2**
+13. [ ] Apply the infrastructure, deploy, and check the live site, satisfies **AC-2**
 
 You run task 13, because it changes AWS. Work isn't released until all four slices are merged, so users never see half of the pages moved.
 

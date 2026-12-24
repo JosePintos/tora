@@ -1,100 +1,52 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
-import { errorMessage, graphql, isUnauthenticated } from '../api/graphql'
-import type { Deck } from '../api/types'
+import { useId, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { useCreateDeck, useDecks } from '../api/decks'
+import { errorMessage } from '../api/graphql'
+import { Page } from '../layout/Page'
 
-const DECKS = `
-  query Decks {
-    decks { id name cardCount }
-  }
-`
-
-const CREATE_DECK = `
-  mutation CreateDeck($input: CreateDeckInput!) {
-    createDeck(input: $input) { id name cardCount }
-  }
-`
-
-type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; decks: Deck[] }
-
-type Props = {
-  onOpenDeck: (deck: Deck) => void
-  onStudy: () => void
-  onUnauthenticated: () => void
-}
-
-export function DecksScreen({ onOpenDeck, onStudy, onUnauthenticated }: Props) {
-  const [load, setLoad] = useState<Load>({ status: 'loading' })
-  const [reloads, setReloads] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    graphql<{ decks: Deck[] }>(DECKS).then(
-      (data) => {
-        if (!cancelled) setLoad({ status: 'ready', decks: data.decks })
-      },
-      (err) => {
-        if (cancelled) return
-        if (isUnauthenticated(err)) onUnauthenticated()
-        else setLoad({ status: 'error', message: errorMessage(err) })
-      },
-    )
-    // Ignore a response that arrives after the screen is gone.
-    return () => {
-      cancelled = true
-    }
-  }, [reloads, onUnauthenticated])
-
-  function retry() {
-    setLoad({ status: 'loading' })
-    setReloads((n) => n + 1)
-  }
-
-  function addDeck(deck: Deck) {
-    setLoad((current) => (current.status === 'ready' ? { ...current, decks: [...current.decks, deck] } : current))
-  }
+export function DecksScreen() {
+  const { data: decks, error, refetch } = useDecks()
 
   return (
-    <main>
+    <Page title="Your decks">
       <p>
         {/* One queue across all decks: a per deck filter is post MVP. */}
-        <button type="button" onClick={onStudy}>
-          Study now
-        </button>
+        <Link to="/study">Study now</Link>
       </p>
-      <h2>Your decks</h2>
 
-      {load.status === 'loading' && <p aria-busy="true">Loading decks…</p>}
+      {!decks && !error && <p aria-busy="true">Loading decks…</p>}
 
-      {load.status === 'error' && (
+      {error && (
         <div role="alert">
-          <p>Couldn't load your decks: {load.message}</p>
-          <button type="button" onClick={retry}>
+          <p>
+            {decks ? "Couldn't refresh your decks" : "Couldn't load your decks"}: {errorMessage(error)}
+          </p>
+          <button type="button" onClick={() => void refetch()}>
             Try again
           </button>
         </div>
       )}
 
-      {load.status === 'ready' && load.decks.length === 0 && <p>You have no decks yet. Create your first one below.</p>}
+      {decks?.length === 0 && <p>You have no decks yet. Create your first one below.</p>}
 
-      {load.status === 'ready' && load.decks.length > 0 && (
+      {decks && decks.length > 0 && (
         <ul>
-          {load.decks.map((deck) => (
+          {decks.map((deck) => (
             <li key={deck.id}>
-              <button type="button" onClick={() => onOpenDeck(deck)}>
-                {deck.name}
-              </button>{' '}
-              ({deck.cardCount} {deck.cardCount === 1 ? 'card' : 'cards'})
+              <Link to={`/decks/${deck.id}`}>{deck.name}</Link> ({deck.cardCount}{' '}
+              {deck.cardCount === 1 ? 'card' : 'cards'})
             </li>
           ))}
         </ul>
       )}
 
-      {load.status === 'ready' && <NewDeckForm onCreated={addDeck} onUnauthenticated={onUnauthenticated} />}
-    </main>
+      {decks && <NewDeckForm />}
+    </Page>
   )
 }
 
-function NewDeckForm({ onCreated, onUnauthenticated }: { onCreated: (deck: Deck) => void; onUnauthenticated: () => void }) {
+function NewDeckForm() {
+  const createDeck = useCreateDeck()
   const [name, setName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -105,11 +57,9 @@ function NewDeckForm({ onCreated, onUnauthenticated }: { onCreated: (deck: Deck)
     setSubmitting(true)
     setError(null)
     try {
-      const data = await graphql<{ createDeck: Deck }>(CREATE_DECK, { input: { name } })
-      onCreated(data.createDeck)
+      await createDeck.mutateAsync(name)
       setName('')
     } catch (err) {
-      if (isUnauthenticated(err)) return onUnauthenticated()
       setError(errorMessage(err))
     } finally {
       setSubmitting(false)
@@ -118,7 +68,7 @@ function NewDeckForm({ onCreated, onUnauthenticated }: { onCreated: (deck: Deck)
 
   return (
     <form onSubmit={handleSubmit} aria-busy={submitting}>
-      <h3>New deck</h3>
+      <h2>New deck</h2>
       <label htmlFor={nameId}>Name</label>{' '}
       <input id={nameId} required value={name} onChange={(e) => setName(e.target.value)} />{' '}
       <button type="submit" disabled={submitting}>

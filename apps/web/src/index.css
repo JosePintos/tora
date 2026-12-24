@@ -2,6 +2,8 @@
  * Deliberately minimal: the UI is unstyled until a design direction is chosen.
  * These rules only keep plain HTML readable.
  */
+@import './styles/tokens.css';
+
 :root {
   color-scheme: light dark;
   font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif;
@@ -9,9 +11,14 @@
 }
 
 body {
-  max-width: 48rem;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: 1rem;
+  padding: var(--space-m);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 textarea {

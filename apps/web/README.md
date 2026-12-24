@@ -22,6 +22,7 @@ Run these from `apps/web`:
 | `pnpm dev` | Starts the dev server |
 | `pnpm test` | Runs the tests once |
 | `pnpm lint` | Runs ESLint |
+| `pnpm codegen` | Generates the API types again. Run it after changing the schema or a query, and commit the result |
 | `pnpm build` | Checks the types, then builds into `dist/` |
 | `pnpm preview` | Serves the built files locally, and forwards `/query` like the dev server |
 
@@ -29,10 +30,11 @@ Run these from `apps/web`:
 
 | Path | Contents |
 |---|---|
-| `src/App.tsx` | The session, and which screen is showing |
+| `src/routes.tsx` | The address of each page, and what they all share |
+| `src/layout/` | The header and the frame of each page |
 | `src/StudyStatsBar.tsx` | Today's study counts, in the header |
-| `src/api/` | The GraphQL request function, the session token and the API types |
-| `src/screens/` | One component per screen, with its queries |
+| `src/api/` | The GraphQL request function, the session, the shared cache and the generated types |
+| `src/screens/` | One component per page |
 | `src/test/` | Test setup and the fake API |
 
 Conventions, testing advice and gotchas are in [AGENTS.md](AGENTS.md). In production, the web app and `/query` must share one address. The [infrastructure guide](../../infrastructure/README.md) covers that setup.

@@ -1,0 +1,4 @@
+/* A long deck name wraps instead of widening the page. */
+.title {
+  overflow-wrap: anywhere;
+}

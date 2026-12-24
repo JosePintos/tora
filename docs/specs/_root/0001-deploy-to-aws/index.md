@@ -144,7 +144,7 @@ API Gateway exposes only `POST /query`, so `/health` stays internal. Throttling 
 - A private S3 bucket that only this CloudFront distribution can read.
 - Files under `assets/` are cached for a year, because their names contain a hash. `index.html` is never cached.
 - `/query` has caching off and uses the managed `AllViewerExceptHostHeader` policy, so your bearer token reaches the API.
-- Don't add custom error pages. They apply to the whole distribution and would hide `/query` errors. The app has no router, so it needs no fallback page.
+- Don't add custom error pages. They apply to the whole distribution and would hide `/query` errors. A CloudFront Function on the default behaviour serves `index.html` for page addresses instead ([spec 0002](../0002-web-pages-and-data-layer/index.md)).
 - Security headers include HSTS and a Content Security Policy of `default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. This matters because the token lives in `localStorage`, where an injected script could read it.
 
 ### Terraform

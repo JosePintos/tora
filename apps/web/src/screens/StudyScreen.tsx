@@ -1,40 +1,18 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { GraphQLError, errorMessage, graphql, isUnauthenticated } from '../api/graphql'
-import type { CardState, Rating, ScheduledCard } from '../api/types'
-
-// Both lists in one request. Due reviews come first, then cards never studied.
-// The two lists never overlap: a card is "new" only while it has no schedule.
-const QUEUE = `
-  query StudyQueue($first: Int!) {
-    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }
-    newCards(first: $first) { edges { node { ...Study } } }
-  }
-  fragment Study on ScheduledCard {
-    card { id front back }
-    schedule { state }
-  }
-`
-
-const ANSWER = `
-  mutation AnswerCard($input: AnswerCardInput!) {
-    answerCard(input: $input) { cardId }
-  }
-`
-
-// The server's default page size (it allows up to 50). Any size works, because
-// the queue is fetched again from the first page whenever it runs out.
-const PAGE_SIZE = 20
+import { Link } from 'react-router'
+import { errorMessage, hasCode } from '../api/graphql'
+import {
+  useAnswerCard,
+  useRefreshStudyStats,
+  useStudyQueue,
+  type CardState,
+  type Rating,
+  type ScheduledCard,
+} from '../api/study'
+import { Page } from '../layout/Page'
 
 const CONFLICT_NOTICE = 'That card changed on the server before your answer was saved, so your cards were reloaded.'
 const DELETED_NOTICE = 'That card was deleted, so your cards were reloaded.'
-
-type Page = { edges: { node: ScheduledCard }[]; pageInfo?: { hasNextPage: boolean } }
-
-type Load =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'done' }
-  | { status: 'studying'; queue: ScheduledCard[] }
 
 const RATINGS: { rating: Rating; label: string }[] = [
   { rating: 'AGAIN', label: 'Again' },
@@ -50,64 +28,30 @@ const STATE_LABEL: Record<CardState, string> = {
   RELEARNING: 'Relearning',
 }
 
-type Props = {
-  onBack: () => void
-  // Called when the counts in the header may no longer match the queue.
-  onCountsChanged: () => void
-  onUnauthenticated: () => void
-}
-
-export function StudyScreen({ onBack, onCountsChanged, onUnauthenticated }: Props) {
-  const [load, setLoad] = useState<Load>({ status: 'loading' })
-  // Bumping this fetches the queue again from the start.
-  const [fetches, setFetches] = useState(0)
+export function StudyScreen() {
+  // Each round is one fetched queue. Raising it fetches the first page again.
+  const [round, setRound] = useState(0)
+  const [position, setPosition] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
+  const { data: queue, error } = useStudyQueue(round)
+  const refreshStats = useRefreshStudyStats()
 
-  // Always fetch the first page, never `after: endCursor`. The lists change as
-  // you study: answered cards leave them, and a card you answered "Again"
-  // becomes due again a minute later, ahead of any cursor you held.
-  useEffect(() => {
-    let cancelled = false
-    graphql<{ dueCards: Page; newCards: Page }>(QUEUE, { first: PAGE_SIZE }).then(
-      (data) => {
-        if (cancelled) return
-        // A page is a window, not the whole list. While more due cards wait
-        // beyond this page, study only due cards: appending new ones here would
-        // put them ahead of the due cards on the next page.
-        const moreDue = data.dueCards.pageInfo?.hasNextPage ?? false
-        const edges = moreDue ? data.dueCards.edges : [...data.dueCards.edges, ...data.newCards.edges]
-        const queue = edges.map((edge) => edge.node)
-        setLoad(queue.length > 0 ? { status: 'studying', queue } : { status: 'done' })
-      },
-      (err) => {
-        if (cancelled) return
-        if (isUnauthenticated(err)) onUnauthenticated()
-        else setLoad({ status: 'error', message: errorMessage(err) })
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [fetches, onUnauthenticated])
+  function startRound() {
+    setRound((n) => n + 1)
+    setPosition(0)
+  }
 
   // A new queue can hold cards that became due since the last one, so the
-  // counts are fetched again with it.
-  function refetch() {
-    setLoad({ status: 'loading' })
-    setFetches((n) => n + 1)
-    onCountsChanged()
+  // counts are fetched again with it. After an answer they already are.
+  function reload() {
+    startRound()
+    refreshStats()
   }
 
   function next() {
     setNotice(null)
-    if (load.status !== 'studying') return
-    const rest = load.queue.slice(1)
-    if (rest.length > 0) {
-      setLoad({ status: 'studying', queue: rest })
-      onCountsChanged()
-    } else {
-      refetch()
-    }
+    if (queue && position + 1 < queue.length) setPosition(position + 1)
+    else startRound()
   }
 
   // The card on screen is out of date, so rating it again can't work. Reload the
@@ -126,52 +70,45 @@ export function StudyScreen({ onBack, onCountsChanged, onUnauthenticated }: Prop
   // after a save whose response was lost.
   function outdated(reason: string) {
     setNotice(reason)
-    refetch()
+    startRound()
   }
 
+  const item = queue?.[position]
+
   return (
-    <main>
+    <Page title="Study">
       <p>
-        <button type="button" onClick={onBack}>
-          ← All decks
-        </button>
+        <Link to="/decks">← All decks</Link>
       </p>
-      <h2>Study</h2>
 
       {notice && <p role="status">{notice}</p>}
 
-      {load.status === 'loading' && <p aria-busy="true">Loading cards…</p>}
+      {!queue && !error && <p aria-busy="true">Loading cards…</p>}
 
-      {load.status === 'error' && (
+      {error && (
         <div role="alert">
-          <p>Couldn't load your cards: {load.message}</p>
-          <button type="button" onClick={refetch}>
+          <p>Couldn't load your cards: {errorMessage(error)}</p>
+          <button type="button" onClick={reload}>
             Try again
           </button>
         </div>
       )}
 
-      {load.status === 'done' && (
+      {queue?.length === 0 && (
         <div>
           <p>You're done for now. Nothing is due and there are no new cards left for today.</p>
-          <button type="button" onClick={refetch}>
+          <button type="button" onClick={reload}>
             Check again
           </button>
         </div>
       )}
 
-      {load.status === 'studying' && (
+      {item && (
         // The key gives each card a fresh component, so "revealed" and errors
         // never carry over from the previous card.
-        <StudyCard
-          key={load.queue[0].card.id}
-          item={load.queue[0]}
-          onAnswered={next}
-          onOutdated={outdated}
-          onUnauthenticated={onUnauthenticated}
-        />
+        <StudyCard key={item.card.id} item={item} onAnswered={next} onOutdated={outdated} />
       )}
-    </main>
+    </Page>
   )
 }
 
@@ -179,10 +116,10 @@ type CardProps = {
   item: ScheduledCard
   onAnswered: () => void
   onOutdated: (notice: string) => void
-  onUnauthenticated: () => void
 }
 
-function StudyCard({ item, onAnswered, onOutdated, onUnauthenticated }: CardProps) {
+function StudyCard({ item, onAnswered, onOutdated }: CardProps) {
+  const answerCard = useAnswerCard()
   const [revealed, setRevealed] = useState(false)
   const [answering, setAnswering] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -200,12 +137,11 @@ function StudyCard({ item, onAnswered, onOutdated, onUnauthenticated }: CardProp
     setAnswering(true)
     setError(null)
     try {
-      await graphql(ANSWER, { input: { cardId: item.card.id, rating } })
+      await answerCard.mutateAsync({ cardId: item.card.id, rating })
       onAnswered()
     } catch (err) {
-      if (isUnauthenticated(err)) return onUnauthenticated()
-      if (err instanceof GraphQLError && err.code === 'CONFLICT') return onOutdated(CONFLICT_NOTICE)
-      if (err instanceof GraphQLError && err.code === 'NOT_FOUND') return onOutdated(DELETED_NOTICE)
+      if (hasCode(err, 'CONFLICT')) return onOutdated(CONFLICT_NOTICE)
+      if (hasCode(err, 'NOT_FOUND')) return onOutdated(DELETED_NOTICE)
       // Anything else (network, server error): keep the card so you can retry.
       setError(errorMessage(err))
       setAnswering(false)
@@ -217,9 +153,9 @@ function StudyCard({ item, onAnswered, onOutdated, onUnauthenticated }: CardProp
       <p>
         <small>{STATE_LABEL[item.schedule.state]}</small>
       </p>
-      <h3 id="study-front" lang="ja">
+      <h2 id="study-front" lang="ja">
         {item.card.front}
-      </h3>
+      </h2>
 
       {!revealed && (
         <button type="button" ref={showRef} onClick={() => setRevealed(true)}>

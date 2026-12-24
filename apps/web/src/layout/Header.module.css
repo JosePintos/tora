@@ -1,0 +1,35 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-s) var(--space-m);
+  padding-bottom: var(--space-s);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s) var(--space-m);
+}
+
+.nav a[aria-current='page'] {
+  font-weight: bold;
+}
+
+/* A line of its own, below the links. */
+.stats {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+/* Off screen until it has focus. */
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+
+.skip:focus {
+  position: static;
+  flex-basis: 100%;
+}

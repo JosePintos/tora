@@ -1,45 +1,98 @@
-import { render, screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { apiError, deferred, mockApi, type Reply } from '../test/api'
-import { DecksScreen } from './DecksScreen'
+import { describe, expect, it } from 'vitest'
+import { apiError, count, deferred, mockApi, studyStats, type Operation, type Reply } from '../test/api'
+import { renderApp } from '../test/app'
 
-function renderDecks() {
-  const props = { onOpenDeck: vi.fn(), onStudy: vi.fn(), onUnauthenticated: vi.fn() }
-  render(<DecksScreen {...props} />)
-  return props
+const kana = { id: 'd1', name: 'Kana', cardCount: 3 }
+const verbs = { id: 'd2', name: 'Verbs', cardCount: 0 }
+const list = (...decks: unknown[]): Reply => ({ data: { decks } })
+
+// api answers `Decks` with each reply in turn, and repeats the last one.
+function api(decks: (Reply | Promise<Reply> | Error)[], other: (op: Operation) => Reply | Promise<Reply> = () => ({})) {
+  let asked = 0
+  return mockApi((op) => {
+    if (op.name === 'StudyStats') return studyStats()
+    if (op.name !== 'Decks') return other(op)
+    const reply = decks[Math.min(asked++, decks.length - 1)]
+    if (reply instanceof Error) throw reply
+    return reply
+  })
 }
 
-// Only the Study now entry point changed in this branch, so only it is tested here.
+const comeBackToTheTab = () => window.dispatchEvent(new Event('visibilitychange'))
+
 describe('DecksScreen: Study now', () => {
-  it('starts a study session when you press Study now', async () => {
-    const user = userEvent.setup()
-    mockApi(() => ({ data: { decks: [{ id: 'd1', name: 'Kana', cardCount: 3 }] } }))
-    const { onStudy, onOpenDeck } = renderDecks()
-    await screen.findByRole('button', { name: 'Kana' })
-
-    await user.click(screen.getByRole('button', { name: 'Study now' }))
-
-    expect(onStudy).toHaveBeenCalledTimes(1)
-    expect(onOpenDeck).not.toHaveBeenCalled()
-  })
-
   it('offers Study now while the decks are still loading', () => {
-    const pending = deferred<Reply>()
-    mockApi(() => pending.promise)
+    api([deferred<Reply>().promise])
 
-    renderDecks()
+    renderApp('/decks')
 
     expect(screen.getByText('Loading decks…')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Study now' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Study now' })).toHaveAttribute('href', '/study')
   })
 
   it('offers Study now even when the decks failed to load', async () => {
-    mockApi(() => apiError('INTERNAL_SERVER_ERROR', 'Something broke.'))
+    api([apiError('INTERNAL_SERVER_ERROR', 'Something broke.')])
 
-    renderDecks()
+    renderApp('/decks')
 
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Study now' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your decks: Something broke.")
+    expect(screen.getByRole('link', { name: 'Study now' })).toBeInTheDocument()
+  })
+})
+
+describe('DecksScreen: creating a deck', () => {
+  it('shows the new deck at once, before the refresh ends, and clears the form', async () => {
+    const user = userEvent.setup()
+    const sent = api([list(kana), deferred<Reply>().promise], () => ({ data: { createDeck: verbs } }))
+    renderApp('/decks')
+    await screen.findByRole('link', { name: 'Kana' })
+
+    await user.type(screen.getByLabelText('Name'), 'Verbs')
+    await user.click(screen.getByRole('button', { name: 'Create deck' }))
+
+    expect(await screen.findByRole('link', { name: 'Verbs' })).toHaveAttribute('href', '/decks/d2')
+    expect(screen.getByLabelText('Name')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Create deck' })).toBeEnabled()
+    await waitFor(() => expect(count(sent, 'Decks')).toBe(2))
+  })
+})
+
+// covers: AC-7, AC-10
+describe('DecksScreen: refreshing', () => {
+  it('updates the list when you come back to the tab', async () => {
+    api([list(kana), list(kana, verbs)])
+    renderApp('/decks')
+    await screen.findByRole('link', { name: 'Kana' })
+
+    comeBackToTheTab()
+
+    expect(await screen.findByRole('link', { name: 'Verbs' })).toBeInTheDocument()
+  })
+
+  it('keeps the list when a refresh fails, and recovers with Try again', async () => {
+    const user = userEvent.setup()
+    const sent = api([list(kana), apiError('RATE_LIMITED', 'Slow down.'), list(kana, verbs)])
+    renderApp('/decks')
+    await screen.findByRole('link', { name: 'Kana' })
+
+    comeBackToTheTab()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh your decks: Slow down.")
+    expect(screen.getByRole('link', { name: 'Kana' })).toBeInTheDocument()
+    expect(count(sent, 'Decks')).toBe(2) // RATE_LIMITED is not retried
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('link', { name: 'Verbs' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('retries once by itself when the server is unreachable', async () => {
+    const sent = api([new Error('offline')])
+    renderApp('/decks')
+
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent('Could not reach the server')
+    expect(count(sent, 'Decks')).toBe(2)
   })
 })

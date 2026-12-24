@@ -1,0 +1,92 @@
+/* eslint-disable */
+import * as types from './graphql';
+
+
+
+/**
+ * Map of all GraphQL operations in the project.
+ *
+ * This map has several performance disadvantages:
+ * 1. It is not tree-shakeable, so it will include all operations in the project.
+ * 2. It is not minifiable, so the string of a GraphQL query will be multiple times inside the bundle.
+ * 3. It does not support dead code elimination, so it will add unused operations.
+ *
+ * Therefore it is highly recommended to use the babel or swc plugin for production.
+ * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
+ */
+type Documents = {
+    "\n  query Cards($deckId: ID!) {\n    cards(deckId: $deckId) { id front back }\n  }\n": typeof types.CardsDocument,
+    "\n  mutation CreateCard($input: CreateCardInput!) {\n    createCard(input: $input) { id front back }\n  }\n": typeof types.CreateCardDocument,
+    "\n  mutation UpdateCard($input: UpdateCardInput!) {\n    updateCard(input: $input) { id front back }\n  }\n": typeof types.UpdateCardDocument,
+    "\n  mutation DeleteCard($cardId: ID!) {\n    deleteCard(cardId: $cardId)\n  }\n": typeof types.DeleteCardDocument,
+    "\n  query Decks {\n    decks { id name cardCount }\n  }\n": typeof types.DecksDocument,
+    "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": typeof types.CreateDeckDocument,
+    "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n    }\n  }\n": typeof types.StudyStatsDocument,
+    "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back }\n    schedule { state }\n  }\n": typeof types.StudyQueueDocument,
+    "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId }\n  }\n": typeof types.AnswerCardDocument,
+    "\n  mutation Register($input: RegisterInput!) {\n    register(input: $input) { id }\n  }\n": typeof types.RegisterDocument,
+    "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) { token }\n  }\n": typeof types.LoginDocument,
+};
+const documents: Documents = {
+    "\n  query Cards($deckId: ID!) {\n    cards(deckId: $deckId) { id front back }\n  }\n": types.CardsDocument,
+    "\n  mutation CreateCard($input: CreateCardInput!) {\n    createCard(input: $input) { id front back }\n  }\n": types.CreateCardDocument,
+    "\n  mutation UpdateCard($input: UpdateCardInput!) {\n    updateCard(input: $input) { id front back }\n  }\n": types.UpdateCardDocument,
+    "\n  mutation DeleteCard($cardId: ID!) {\n    deleteCard(cardId: $cardId)\n  }\n": types.DeleteCardDocument,
+    "\n  query Decks {\n    decks { id name cardCount }\n  }\n": types.DecksDocument,
+    "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": types.CreateDeckDocument,
+    "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n    }\n  }\n": types.StudyStatsDocument,
+    "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back }\n    schedule { state }\n  }\n": types.StudyQueueDocument,
+    "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId }\n  }\n": types.AnswerCardDocument,
+    "\n  mutation Register($input: RegisterInput!) {\n    register(input: $input) { id }\n  }\n": types.RegisterDocument,
+    "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) { token }\n  }\n": types.LoginDocument,
+};
+
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query Cards($deckId: ID!) {\n    cards(deckId: $deckId) { id front back }\n  }\n"): typeof import('./graphql').CardsDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation CreateCard($input: CreateCardInput!) {\n    createCard(input: $input) { id front back }\n  }\n"): typeof import('./graphql').CreateCardDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation UpdateCard($input: UpdateCardInput!) {\n    updateCard(input: $input) { id front back }\n  }\n"): typeof import('./graphql').UpdateCardDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation DeleteCard($cardId: ID!) {\n    deleteCard(cardId: $cardId)\n  }\n"): typeof import('./graphql').DeleteCardDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query Decks {\n    decks { id name cardCount }\n  }\n"): typeof import('./graphql').DecksDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n"): typeof import('./graphql').CreateDeckDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n    }\n  }\n"): typeof import('./graphql').StudyStatsDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back }\n    schedule { state }\n  }\n"): typeof import('./graphql').StudyQueueDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId }\n  }\n"): typeof import('./graphql').AnswerCardDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation Register($input: RegisterInput!) {\n    register(input: $input) { id }\n  }\n"): typeof import('./graphql').RegisterDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) { token }\n  }\n"): typeof import('./graphql').LoginDocument;
+
+
+export function gql(source: string) {
+  return (documents as any)[source] ?? {};
+}
