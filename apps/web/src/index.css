@@ -1,19 +1,33 @@
-/*
- * Deliberately minimal: the UI is unstyled until a design direction is chosen.
- * These rules only keep plain HTML readable.
- */
+/* The Paper colours and plain HTML. Components style themselves with CSS Modules. */
 @import './styles/tokens.css';
 
 :root {
   color-scheme: light dark;
   font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif;
   line-height: 1.5;
+  background: var(--color-page);
+  color: var(--color-text);
 }
 
 body {
   max-width: var(--page-width);
   margin: 0 auto;
   padding: var(--space-m);
+}
+
+/* At least as tall as the visible window, so a page can fill it. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 2 * var(--space-m));
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: var(--color-accent);
 }
 
 :focus-visible {

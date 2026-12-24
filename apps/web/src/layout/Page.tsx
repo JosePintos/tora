@@ -6,19 +6,22 @@ type Props = {
   // The h1, and the start of the browser title.
   title: string
   headingRef?: Ref<HTMLHeadingElement>
+  // For a page that needs the space: a small h1, and a main whose children can
+  // grow to fill the height that is left.
+  compact?: boolean
   children: ReactNode
 }
 
 // Page is the frame of every page. Render it while loading too: when you change
 // page, focus moves to its h1.
-export function Page({ title, headingRef, children }: Props) {
+export function Page({ title, headingRef, compact = false, children }: Props) {
   // Not React's <title>: index.html already has one, and browsers read the first.
   useEffect(() => {
     document.title = `${title} · Tora`
   }, [title])
 
   return (
-    <main id={MAIN_ID} tabIndex={-1}>
+    <main id={MAIN_ID} className={compact ? styles.compact : undefined} tabIndex={-1}>
       <h1 className={styles.title} ref={headingRef} tabIndex={-1}>
         {title}
       </h1>

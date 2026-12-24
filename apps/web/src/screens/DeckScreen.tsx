@@ -12,6 +12,8 @@ import {
 } from '../api/cards'
 import { useDecks } from '../api/decks'
 import { GraphQLError, errorMessage, hasCode } from '../api/graphql'
+import { CardText } from '../components/CardText'
+import { focusIsFree } from '../focusIsFree'
 import { Page } from '../layout/Page'
 import { NOT_FOUND_TITLE, NotFoundMessage } from './NotFoundScreen'
 
@@ -180,14 +182,6 @@ function CardTable({ deckId, cards, onRowGone }: TableProps) {
   )
 }
 
-// focusIsFree tells whether moving focus is safe after a request: it is still
-// inside `within`, or nowhere. If you moved on to another field while waiting,
-// taking focus away would lose what you type next.
-function focusIsFree(within: Element | null): boolean {
-  const active = document.activeElement
-  return !active || active === document.body || (within?.contains(active) ?? false)
-}
-
 // describe names a card in button labels and the delete question. It has both
 // sides, because two cards can share a front, and cuts long ones.
 function describe({ front, back }: Card): string {
@@ -294,8 +288,12 @@ function CardRow({ deckId, card, listed, onEditing, onGone }: RowProps) {
 
   return (
     <tr ref={rowRef} aria-busy={deleting}>
-      <td lang="ja">{card.front}</td>
-      <td>{card.back}</td>
+      <td>
+        <CardText side="front" text={card.front} />
+      </td>
+      <td>
+        <CardText side="back" text={card.back} />
+      </td>
       <td>
         <button
           type="button"

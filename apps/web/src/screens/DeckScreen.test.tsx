@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Card } from '../api/cards'
@@ -51,6 +51,17 @@ const mutations = (sent: Operation[]) => sent.filter((op) => !['Cards', 'Decks',
 const editFront = () => screen.getAllByLabelText('Front')[0]
 
 describe('DeckScreen', () => {
+  // covers: spec 0003 AC-12
+  it('keeps the line breaks you typed in the card list', async () => {
+    api(() => ({}))
+    stored = [cat, { id: 'c4', front: '食べる\nたべる', back: 'to eat\n  (ichidan)' }]
+    await renderDeck()
+
+    const [front, back] = within(screen.getAllByRole('row').at(-1)!).getAllByRole('cell')
+    expect(front.textContent).toBe('食べる\nたべる')
+    expect(back.textContent).toBe('to eat\n  (ichidan)')
+  })
+
   it('adds a card and clears the form', async () => {
     const user = userEvent.setup()
     const sent = api(() => stores([cat, dog, bird], { createCard: bird }))

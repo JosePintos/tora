@@ -1,0 +1,23 @@
+import type { ComponentProps } from 'react'
+import styles from './Button.module.css'
+
+type Props = Omit<ComponentProps<'button'>, 'type' | 'className'> & {
+  // `primary` is for the one main action on the page.
+  variant?: 'primary' | 'plain'
+  // The key that does the same, as aria-keyshortcuts names it. Shown only where
+  // there is likely a keyboard. The page must handle the key itself.
+  keyHint?: string
+}
+
+export function Button({ variant = 'plain', keyHint, children, ...rest }: Props) {
+  return (
+    <button type="button" className={`${styles.button} ${styles[variant]}`} aria-keyshortcuts={keyHint} {...rest}>
+      {children}
+      {keyHint && (
+        <kbd className={styles.hint} aria-hidden="true">
+          {keyHint}
+        </kbd>
+      )}
+    </button>
+  )
+}

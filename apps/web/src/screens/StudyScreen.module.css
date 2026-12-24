@@ -1,0 +1,29 @@
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  /* Room for Finish, so the card doesn't move when it appears. */
+  min-height: var(--target-size);
+}
+
+.progress p {
+  margin: 0;
+}
+
+/* Takes no space while there is nothing to say. Not `display: none`, which
+   would hide the live region from screen readers. */
+.notice:empty {
+  margin: 0;
+}
+
+/* Only for screen readers. */
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
