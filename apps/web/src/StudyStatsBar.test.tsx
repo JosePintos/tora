@@ -1,6 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { createQueryClient, refresh } from './api/queryClient'
+import { studyStatsKey } from './api/study'
 import { StudyStatsBar } from './StudyStatsBar'
 import { apiError, deferred, mockApi, type Reply } from './test/api'
 
@@ -17,11 +21,23 @@ function stats(dueNow: number): Reply {
   }
 }
 
+// renderBar returns a function that refreshes the counts, as an answer does.
+function renderBar(beside?: ReactNode) {
+  const client = createQueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <StudyStatsBar />
+      {beside}
+    </QueryClientProvider>,
+  )
+  return () => act(() => void refresh(client, studyStatsKey))
+}
+
 describe('StudyStatsBar', () => {
   it('says it is loading until the first counts arrive', async () => {
     const pending = deferred<Reply>()
     mockApi(() => pending.promise)
-    render(<StudyStatsBar version={0} onUnauthenticated={vi.fn()} />)
+    renderBar()
 
     expect(screen.getByText('Loading your counts…')).toBeInTheDocument()
 
@@ -32,7 +48,7 @@ describe('StudyStatsBar', () => {
 
   it('shows zeros, not an empty header, to a user with no cards', async () => {
     mockApi(() => stats(0))
-    render(<StudyStatsBar version={0} onUnauthenticated={vi.fn()} />)
+    renderBar()
 
     const list = await screen.findByRole('list', { name: 'Study stats' })
 
@@ -47,10 +63,10 @@ describe('StudyStatsBar', () => {
   it('replaces the counts with the error when a refresh fails, so you never trust old numbers', async () => {
     const replies = [stats(3), apiError('INTERNAL_SERVER_ERROR', 'internal server error')]
     mockApi(() => replies.shift()!)
-    const { rerender } = render(<StudyStatsBar version={0} onUnauthenticated={vi.fn()} />)
+    const refreshCounts = renderBar()
     await screen.findByText('Due now: 3')
 
-    rerender(<StudyStatsBar version={1} onUnauthenticated={vi.fn()} />)
+    refreshCounts()
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your counts: internal server error")
     expect(screen.queryByText('Due now: 3')).not.toBeInTheDocument()
@@ -59,11 +75,10 @@ describe('StudyStatsBar', () => {
   it('recovers from an error on the next refresh, without pressing the button', async () => {
     const replies = [apiError('INTERNAL_SERVER_ERROR'), stats(2)]
     mockApi(() => replies.shift()!)
-    const onUnauthenticated = vi.fn()
-    const { rerender } = render(<StudyStatsBar version={0} onUnauthenticated={onUnauthenticated} />)
+    const refreshCounts = renderBar()
     await screen.findByRole('alert')
 
-    rerender(<StudyStatsBar version={1} onUnauthenticated={onUnauthenticated} />)
+    refreshCounts()
 
     expect(await screen.findByText('Due now: 2')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -73,7 +88,7 @@ describe('StudyStatsBar', () => {
     const user = userEvent.setup()
     const replies = [apiError('INTERNAL_SERVER_ERROR'), stats(1)]
     mockApi(() => replies.shift()!)
-    render(<StudyStatsBar version={0} onUnauthenticated={vi.fn()} />)
+    renderBar()
     await screen.findByRole('alert')
 
     await user.tab()
@@ -90,7 +105,7 @@ describe('StudyStatsBar', () => {
     const pending = deferred<Reply>()
     const replies: (Reply | Promise<Reply>)[] = [apiError('INTERNAL_SERVER_ERROR', 'it broke'), pending.promise]
     const sent = mockApi(() => replies.shift()!)
-    render(<StudyStatsBar version={0} onUnauthenticated={vi.fn()} />)
+    renderBar()
     await screen.findByRole('alert')
 
     await user.dblClick(screen.getByRole('button', { name: 'Reload counts' }))
@@ -109,12 +124,7 @@ describe('StudyStatsBar', () => {
     const pending = deferred<Reply>()
     const replies: (Reply | Promise<Reply>)[] = [apiError('INTERNAL_SERVER_ERROR'), pending.promise]
     mockApi(() => replies.shift()!)
-    render(
-      <>
-        <StudyStatsBar version={0} onUnauthenticated={vi.fn()} />
-        <input aria-label="Name" />
-      </>,
-    )
+    renderBar(<input aria-label="Name" />)
     await user.click(await screen.findByRole('button', { name: 'Reload counts' }))
     await user.click(screen.getByLabelText('Name'))
 
@@ -124,16 +134,20 @@ describe('StudyStatsBar', () => {
     expect(screen.getByLabelText('Name')).toHaveFocus()
   })
 
-  it('does not report an expired session after you signed out', async () => {
+  // covers: AC-10. After a failed first load, the query itself forgets the error.
+  it('keeps the error and the button during a refresh you did not ask for', async () => {
     const pending = deferred<Reply>()
-    mockApi(() => pending.promise)
-    const onUnauthenticated = vi.fn()
-    const { unmount } = render(<StudyStatsBar version={0} onUnauthenticated={onUnauthenticated} />)
+    const replies: (Reply | Promise<Reply>)[] = [apiError('INTERNAL_SERVER_ERROR', 'it broke'), pending.promise]
+    const sent = mockApi(() => replies.shift()!)
+    const refreshCounts = renderBar()
+    await screen.findByRole('alert')
 
-    unmount()
-    pending.resolve(apiError('UNAUTHENTICATED'))
-    await new Promise((resolve) => setTimeout(resolve))
+    refreshCounts()
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
 
-    expect(onUnauthenticated).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('it broke')
+    expect(screen.getByRole('button', { name: 'Reload counts' })).toBeInTheDocument()
+    pending.resolve(stats(4))
+    expect(await screen.findByText('Due now: 4')).toBeInTheDocument()
   })
 })

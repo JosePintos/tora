@@ -1,0 +1,8 @@
+/* Shared values. The colours come from the system colours, so light and dark both work. */
+:root {
+  --space-s: 0.5rem;
+  --space-m: 1rem;
+  --page-width: 48rem;
+  --color-border: color-mix(in srgb, CanvasText 30%, Canvas);
+  --color-focus: color-mix(in srgb, CanvasText 85%, Canvas);
+}

@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { CardState, ScheduledCard } from '../api/types'
-import { apiError, deferred, mockApi, type Operation, type Reply } from '../test/api'
-import { StudyScreen } from './StudyScreen'
+import type { CardState, ScheduledCard } from '../api/study'
+import { apiError, count, deferred, mockApi, studyStats, type Operation, type Reply } from '../test/api'
+import { renderApp } from '../test/app'
 
 function scheduled(id: string, state: CardState = 'NEW'): ScheduledCard {
   return { card: { id, front: `front ${id}`, back: `back ${id}` }, schedule: { state } }
@@ -26,6 +26,8 @@ function api(replies: { queue: (Reply | Error)[]; answer?: (Reply | Error | Prom
   let q = 0
   let a = 0
   return mockApi((op) => {
+    if (op.name === 'StudyStats') return studyStats()
+    if (op.name === 'Decks') return { data: { decks: [] } }
     const list = op.name === 'StudyQueue' ? replies.queue : (replies.answer ?? [answered])
     const index = op.name === 'StudyQueue' ? q++ : a++
     const reply = list[Math.min(index, list.length - 1)]
@@ -34,11 +36,9 @@ function api(replies: { queue: (Reply | Error)[]; answer?: (Reply | Error | Prom
   })
 }
 
-function renderStudy() {
-  const props = { onBack: vi.fn(), onCountsChanged: vi.fn(), onUnauthenticated: vi.fn() }
-  render(<StudyScreen {...props} />)
-  return props
-}
+const renderStudy = () => renderApp('/study')
+
+const EXPIRED = 'Your session has expired. Please sign in again.'
 
 async function rate(user: ReturnType<typeof userEvent.setup>, label: string) {
   await user.click(screen.getByRole('button', { name: 'Show answer' }))
@@ -144,15 +144,18 @@ describe('StudyScreen', () => {
 
       renderStudy()
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server. Is the API running?')
+      // Reading retries once by itself, a second later.
+      expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
+        'Could not reach the server. Is the API running?',
+      )
     })
 
     it('reports an expired session instead of showing an error', async () => {
       api({ queue: [apiError('UNAUTHENTICATED')] })
 
-      const { onUnauthenticated } = renderStudy()
+      renderStudy()
 
-      await vi.waitFor(() => expect(onUnauthenticated).toHaveBeenCalledTimes(1))
+      expect(await screen.findByRole('status')).toHaveTextContent(EXPIRED)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })
@@ -256,12 +259,12 @@ describe('StudyScreen', () => {
     it('reports an expired session when saving an answer', async () => {
       const user = userEvent.setup()
       api({ queue: [queue([scheduled('a')], [])], answer: [apiError('UNAUTHENTICATED')] })
-      const { onUnauthenticated } = renderStudy()
+      renderStudy()
       await screen.findByRole('heading', { name: 'front a' })
 
       await rate(user, 'Good')
 
-      await vi.waitFor(() => expect(onUnauthenticated).toHaveBeenCalledTimes(1))
+      expect(await screen.findByRole('status')).toHaveTextContent(EXPIRED)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })
@@ -359,71 +362,130 @@ describe('StudyScreen', () => {
   it('goes back to all decks', async () => {
     const user = userEvent.setup()
     api({ queue: [queue([], [])] })
-    const { onBack } = renderStudy()
+    const { address } = renderStudy()
 
-    await user.click(screen.getByRole('button', { name: '← All decks' }))
+    await user.click(screen.getByRole('link', { name: '← All decks' }))
 
-    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your decks' })).toBeInTheDocument()
+    expect(address()).toBe('/decks')
   })
 
-  describe('telling the header that the counts changed', () => {
-    it('reports each saved answer', async () => {
+  // covers: AC-8
+  describe('refreshing the counts in the header', () => {
+    // The first counts must be in, so that only refreshes are counted after.
+    async function countsLoaded(sent: Operation[]) {
+      await screen.findByText('Due now: 0')
+      return count(sent, 'StudyStats')
+    }
+
+    it('refreshes after a saved answer', async () => {
       const user = userEvent.setup()
-      api({ queue: [queue([scheduled('a'), scheduled('b')], [])] })
-      const { onCountsChanged } = renderStudy()
+      const sent = api({ queue: [queue([scheduled('a'), scheduled('b')], [])] })
+      renderStudy()
       await screen.findByRole('heading', { name: 'front a' })
+      const before = await countsLoaded(sent)
 
       await rate(user, 'Good')
       await screen.findByRole('heading', { name: 'front b' })
 
-      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => expect(count(sent, 'StudyStats')).toBe(before + 1))
     })
 
-    it('reports a reload of the queue, because more cards may be due by then', async () => {
+    it('refreshes when you check again, because more cards may be due by then', async () => {
       const user = userEvent.setup()
-      api({ queue: [queue([], []), queue([scheduled('a')], [])] })
-      const { onCountsChanged } = renderStudy()
+      const sent = api({ queue: [queue([], []), queue([scheduled('a')], [])] })
+      renderStudy()
+      const before = await countsLoaded(sent)
 
       await user.click(await screen.findByRole('button', { name: 'Check again' }))
       await screen.findByRole('heading', { name: 'front a' })
 
-      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => expect(count(sent, 'StudyStats')).toBe(before + 1))
     })
 
-    it('reports nothing when the answer was not saved', async () => {
+    it.each(['CONFLICT', 'NOT_FOUND', 'INTERNAL_SERVER_ERROR'])('refreshes after an answer fails with %s', async (code) => {
       const user = userEvent.setup()
-      api({ queue: [queue([scheduled('a')], [])], answer: [apiError('INTERNAL_SERVER_ERROR')] })
-      const { onCountsChanged } = renderStudy()
+      const sent = api({ queue: [queue([scheduled('a')], [])], answer: [apiError(code)] })
+      renderStudy()
       await screen.findByRole('heading', { name: 'front a' })
+      const before = await countsLoaded(sent)
 
       await rate(user, 'Good')
-      await screen.findByRole('alert')
 
-      expect(onCountsChanged).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(count(sent, 'StudyStats')).toBe(before + 1))
     })
 
-    it.each(['CONFLICT', 'NOT_FOUND'])('reports a card that changed elsewhere (%s)', async (code) => {
+    it('refreshes once, not twice, after the last answer of the queue', async () => {
       const user = userEvent.setup()
-      api({ queue: [queue([scheduled('a')], []), queue([scheduled('b')], [])], answer: [apiError(code)] })
-      const { onCountsChanged } = renderStudy()
+      const sent = api({ queue: [queue([scheduled('a')], []), queue([], [])] })
+      renderStudy()
       await screen.findByRole('heading', { name: 'front a' })
-
-      await rate(user, 'Good')
-      await screen.findByRole('heading', { name: 'front b' })
-
-      expect(onCountsChanged).toHaveBeenCalledTimes(1)
-    })
-
-    it('reports the last answer of the queue once, not twice', async () => {
-      const user = userEvent.setup()
-      api({ queue: [queue([scheduled('a')], []), queue([], [])] })
-      const { onCountsChanged } = renderStudy()
-      await screen.findByRole('heading', { name: 'front a' })
+      const before = await countsLoaded(sent)
 
       await rate(user, 'Good')
       await screen.findByText(/You're done for now/)
+      await new Promise((resolve) => setTimeout(resolve, 20))
 
-      expect(onCountsChanged).toHaveBeenCalledTimes(1)
+      expect(count(sent, 'StudyStats')).toBe(before + 1)
+    })
+  })
+
+  // covers: AC-9
+  describe('never repeating a save or reusing a queue', () => {
+    it('sends an answer once while offline, shows the error, and sends nothing when you are back', async () => {
+      const user = userEvent.setup()
+      const sent = api({ queue: [queue([scheduled('a')], [])], answer: [new Error('offline')] })
+      renderStudy()
+      await screen.findByRole('heading', { name: 'front a' })
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      window.dispatchEvent(new Event('offline'))
+
+      await rate(user, 'Good')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your answer")
+      vi.restoreAllMocks()
+      window.dispatchEvent(new Event('online'))
+      // Longer than the delay before a retry.
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      expect(count(sent, 'AnswerCard')).toBe(1)
+    })
+
+    it('keeps the card and the revealed answer when you switch tabs and return', async () => {
+      const user = userEvent.setup()
+      const sent = api({ queue: [queue([scheduled('a')], []), queue([scheduled('b')], [])] })
+      renderStudy()
+      await user.click(await screen.findByRole('button', { name: 'Show answer' }))
+      const stats = count(sent, 'StudyStats')
+
+      window.dispatchEvent(new Event('visibilitychange'))
+
+      // The counts do refresh, which shows that coming back was noticed.
+      await vi.waitFor(() => expect(count(sent, 'StudyStats')).toBe(stats + 1))
+      expect(count(sent, 'StudyQueue')).toBe(1)
+      expect(screen.getByRole('heading', { name: 'front a' })).toBeInTheDocument()
+      expect(screen.getByText('back a')).toBeInTheDocument()
+    })
+
+    it('fetches a new queue when you come back, and never shows the old card', async () => {
+      const user = userEvent.setup()
+      const second = deferred<Reply>()
+      let queues = 0
+      mockApi((op) => {
+        if (op.name === 'StudyStats') return studyStats()
+        if (op.name === 'Decks') return { data: { decks: [] } }
+        return ++queues === 1 ? queue([scheduled('old')], []) : second.promise
+      })
+      renderStudy()
+      await screen.findByRole('heading', { name: 'front old' })
+
+      await user.click(screen.getByRole('link', { name: 'Decks' }))
+      await screen.findByRole('heading', { name: 'Your decks' })
+      await user.click(screen.getByRole('link', { name: 'Study' }))
+
+      expect(await screen.findByText('Loading cards…')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'front old' })).not.toBeInTheDocument()
+      second.resolve(queue([scheduled('fresh')], []))
+      expect(await screen.findByRole('heading', { name: 'front fresh' })).toBeInTheDocument()
     })
   })
 })

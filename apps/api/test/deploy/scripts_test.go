@@ -132,12 +132,12 @@ func TestRunMigrations(t *testing.T) {
 
 // visit is what the site answers during one attempt of the check. An empty
 // value means that the request fails.
-type visit struct{ page, login string }
+type visit struct{ page, decks, login string }
 
-// covers: AC-8. The workflow goes back to the previous version when this check
+// covers: AC-8, and AC-2 of spec 0002. The workflow goes back to the previous version when this check
 // fails, so it must fail for a broken site and pass for a slow one.
 func TestCheckSite(t *testing.T) {
-	healthy := visit{page: page, login: refusedLogin}
+	healthy := visit{page: page, decks: page, login: refusedLogin}
 
 	for _, tt := range []struct {
 		name         string
@@ -145,23 +145,24 @@ func TestCheckSite(t *testing.T) {
 		wantOK       bool
 		wantAttempts int
 	}{
-		{"passes when the page loads and an unknown user is refused", []visit{healthy}, true, 1},
+		{"passes when the pages load and an unknown user is refused", []visit{healthy}, true, 1},
 		{"passes when only the third attempt works", []visit{{}, {page: page}, healthy}, true, 3},
 		{"fails when nothing answers", []visit{{}, {}, {}}, false, 3},
-		{"fails when / returns something else", repeat(visit{page: "<h1>Example Domain</h1>", login: refusedLogin}), false, 3},
-		{"fails when the page doesn't load", repeat(visit{login: refusedLogin}), false, 3},
-		{"fails when the API can't reach the database", repeat(visit{page: page, login: `{"errors":[{"extensions":{"code":"INTERNAL_SERVER_ERROR"}}],"data":null}`}), false, 3},
-		{"fails when the origin secret is wrong", repeat(visit{page: page, login: "forbidden"}), false, 3},
-		{"fails when a made up user can sign in", repeat(visit{page: page, login: `{"data":{"login":{"token":"t"}}}`}), false, 3},
+		{"fails when / returns something else", repeat(visit{page: "<h1>Example Domain</h1>", decks: page, login: refusedLogin}), false, 3},
+		{"fails when the page doesn't load", repeat(visit{decks: page, login: refusedLogin}), false, 3},
+		{"fails when a page address doesn't load", repeat(visit{page: page, login: refusedLogin}), false, 3},
+		{"fails when a page address returns something else", repeat(visit{page: page, decks: "<Code>AccessDenied</Code>", login: refusedLogin}), false, 3},
+		{"fails when the API can't reach the database", repeat(visit{page: page, decks: page, login: `{"errors":[{"extensions":{"code":"INTERNAL_SERVER_ERROR"}}],"data":null}`}), false, 3},
+		{"fails when the origin secret is wrong", repeat(visit{page: page, decks: page, login: "forbidden"}), false, 3},
+		{"fails when a made up user can sign in", repeat(visit{page: page, decks: page, login: `{"data":{"login":{"token":"t"}}}`}), false, 3},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFakes(t)
 			for i, v := range tt.visits {
-				if v.page != "" {
-					f.write(fmt.Sprintf("curl.%d.reply", 2*i+1), v.page)
-				}
-				if v.login != "" {
-					f.write(fmt.Sprintf("curl.%d.reply", 2*i+2), v.login)
+				for j, reply := range []string{v.page, v.decks, v.login} {
+					if reply != "" {
+						f.write(fmt.Sprintf("curl.%d.reply", 3*i+j+1), reply)
+					}
 				}
 			}
 
@@ -171,8 +172,8 @@ func TestCheckSite(t *testing.T) {
 				t.Errorf("succeeded = %v, want %v", ok, tt.wantOK)
 			}
 			calls := f.calls("curl")
-			if len(calls) != 2*tt.wantAttempts {
-				t.Fatalf("made %d requests, want %d", len(calls), 2*tt.wantAttempts)
+			if len(calls) != 3*tt.wantAttempts {
+				t.Fatalf("made %d requests, want %d", len(calls), 3*tt.wantAttempts)
 			}
 
 			// covers: AC-9. The log is public, so GitHub must learn to hide the
@@ -184,9 +185,10 @@ func TestCheckSite(t *testing.T) {
 			// A repeated name would run into the login limit after 10 deploys.
 			logins := map[string]bool{}
 			for i, call := range calls {
-				if i%2 == 0 {
-					if !strings.HasSuffix(call, " https://"+siteHost+"/") {
-						t.Errorf("request %d is not for the page: %s", i+1, call)
+				if i%3 != 2 {
+					want := []string{"/", "/decks"}[i%3]
+					if !strings.HasSuffix(call, " https://"+siteHost+want) {
+						t.Errorf("request %d is not for %s: %s", i+1, want, call)
 					}
 					continue
 				}

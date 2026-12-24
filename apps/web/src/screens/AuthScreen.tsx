@@ -1,27 +1,29 @@
 import { useId, useState, type FormEvent } from 'react'
+import { gql } from '../api/generated'
 import { errorMessage, graphql } from '../api/graphql'
+import { startSession } from '../api/session'
+import { Page } from '../layout/Page'
 
-const REGISTER = `
+const REGISTER = gql(`
   mutation Register($input: RegisterInput!) {
     register(input: $input) { id }
   }
-`
+`)
 
-const LOGIN = `
+const LOGIN = gql(`
   mutation Login($input: LoginInput!) {
     login(input: $input) { token }
   }
-`
+`)
 
 type Mode = 'login' | 'register'
 
 type Props = {
-  onSignedIn: (token: string) => void
   // Shown above the form, e.g. "Your session expired".
   notice?: string
 }
 
-export function AuthScreen({ onSignedIn, notice }: Props) {
+export function AuthScreen({ notice }: Props) {
   const [mode, setMode] = useState<Mode>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -43,8 +45,8 @@ export function AuthScreen({ onSignedIn, notice }: Props) {
         setMode('login')
       }
       // Registering doesn't return a token, so sign in right after.
-      const data = await graphql<{ login: { token: string } }>(LOGIN, { input })
-      onSignedIn(data.login.token)
+      const data = await graphql(LOGIN, { input })
+      startSession(data.login.token)
     } catch (err) {
       setError(errorMessage(err))
       setSubmitting(false)
@@ -59,9 +61,7 @@ export function AuthScreen({ onSignedIn, notice }: Props) {
   const title = mode === 'login' ? 'Sign in' : 'Create an account'
 
   return (
-    <main>
-      <h1>Tora</h1>
-      <h2>{title}</h2>
+    <Page title={title}>
       {notice && <p role="status">{notice}</p>}
       <form onSubmit={handleSubmit} aria-busy={submitting}>
         <p>
@@ -106,6 +106,6 @@ export function AuthScreen({ onSignedIn, notice }: Props) {
           {mode === 'login' ? 'Create an account' : 'Sign in instead'}
         </button>
       </p>
-    </main>
+    </Page>
   )
 }

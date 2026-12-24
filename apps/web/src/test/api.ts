@@ -49,3 +49,19 @@ export function deferred<T>() {
   })
   return { promise, resolve, reject }
 }
+
+// studyStats is the reply to StudyStats, which the header of every page asks for.
+export function studyStats(dueNow = 0, newLeftToday = 0, reviewedToday = 0): Reply {
+  return {
+    data: {
+      studyStats: {
+        dueNow,
+        newLeftToday,
+        reviewedToday,
+        cardsByState: { new: 30, learning: 2, review: 5, relearning: 1 },
+      },
+    },
+  }
+}
+
+export const count = (sent: Operation[], name: string): number => sent.filter((op) => op.name === name).length

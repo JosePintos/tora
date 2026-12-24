@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mockApi } from '../test/api'
+import { apiError, deferred, mockApi, type Reply } from '../test/api'
+import { TypedDocumentString } from './generated/graphql'
 import { graphql } from './graphql'
+import { endSession, getSession, startSession } from './session'
 
-const QUERY = 'query Health { health }'
+const QUERY = new TypedDocumentString<{ health: string }, Record<string, never>>('query Health { health }')
 const UNREACHABLE = 'Could not reach the server. Is the API running?'
 
 describe('graphql: replies that did not come from the API', () => {
@@ -37,5 +39,53 @@ describe('graphql: replies that did not come from the API', () => {
       code: 'GRAPHQL_VALIDATION_FAILED',
       message: 'introspection is disabled',
     })
+  })
+})
+
+// covers: AC-5, AC-11
+describe('graphql: when a reply ends the session', () => {
+  it('ends it when the current token is refused', async () => {
+    startSession('a')
+    mockApi(() => apiError('UNAUTHENTICATED'))
+
+    await expect(graphql(QUERY)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' })
+
+    expect(getSession()).toEqual({ token: null, endReason: 'expired' })
+    expect(localStorage.getItem('tora.token')).toBeNull()
+  })
+
+  it('does not call a wrong password an expired session', async () => {
+    endSession('signed-out')
+    mockApi(() => apiError('UNAUTHENTICATED'))
+
+    await expect(graphql(QUERY)).rejects.toThrow()
+
+    expect(getSession().endReason).toBe('signed-out')
+  })
+
+  it('ignores a late reply that belongs to the previous session', async () => {
+    startSession('a')
+    const late = deferred<Reply>()
+    mockApi(() => late.promise)
+    const request = graphql(QUERY)
+    startSession('b')
+
+    late.resolve(apiError('UNAUTHENTICATED'))
+    await expect(request).rejects.toThrow()
+
+    expect(getSession().token).toBe('b')
+  })
+
+  it('joins the session another tab has just started, instead of ending it for both', async () => {
+    startSession('a')
+    mockApi(() => {
+      localStorage.setItem('tora.token', 'b') // its storage event has not arrived yet
+      return apiError('UNAUTHENTICATED')
+    })
+
+    await expect(graphql(QUERY)).rejects.toThrow()
+
+    expect(getSession()).toEqual({ token: 'b', endReason: null })
+    expect(localStorage.getItem('tora.token')).toBe('b')
   })
 })

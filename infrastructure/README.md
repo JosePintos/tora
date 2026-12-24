@@ -83,6 +83,8 @@ To start from nothing, follow **First setup**, **Connect GitHub**, **Deploy** an
    LOGIN='{"query":"mutation { login(input: { username: \"nobody\", password: \"wrong-password\" }) { token } }"}'
 
    curl -sI "$SITE" | head -1                                                         # 200
+   curl -sI "$SITE/decks" | head -1                                                   # 200: page addresses serve the app
+   curl -sI "$SITE/assets/missing.js" | head -1                                       # 403: a missing file is not a page
    curl -s "$SITE/query" -H 'Content-Type: application/json' -d "$LOGIN"               # UNAUTHENTICATED: the whole path works
    curl -s -o /dev/null -w '%{http_code}\n' "$DIRECT/query" -H 'Content-Type: application/json' -d "$LOGIN"   # 403
    terraform -chdir=infrastructure/production plan                                     # No changes
@@ -133,6 +135,8 @@ It runs the API and web checks, applies the migrations, switches users to the ne
 | "Upload the web app" | The new API with the old web app, which must keep working | Deploy again |
 
 The old version keeps working only if each migration also suits it: the migrations run before the switch, and nothing here undoes them. So remove or rename a column in a later release than the code that stops using it.
+
+**If the site was set up before the web app had page addresses** (`/decks`, `/study`), run `terraform -chdir=infrastructure/production apply` once before the next deploy. It adds the CloudFront function that serves the app at those addresses, and the web app that is live keeps working. Without it "Check the site" fails on `/decks`, the old API version comes back, and the web app isn't uploaded: apply, then deploy again. Going back to an earlier API version runs the same check. To undo the pages themselves, revert the merge and deploy, because going back moves only the API. The function can stay.
 
 Changes to the functions' settings in Terraform reach users only after `terraform apply` **and** a deploy.
 

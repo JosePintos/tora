@@ -1,0 +1,276 @@
+/* eslint-disable */
+import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+/** Internal type. DO NOT USE DIRECTLY. */
+type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+/** Internal type. DO NOT USE DIRECTLY. */
+export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type AnswerCardInput = {
+  cardId: string;
+  rating: Rating;
+};
+
+/** Where a card is in its learning lifecycle. */
+export type CardState =
+  | 'LEARNING'
+  | 'NEW'
+  | 'RELEARNING'
+  | 'REVIEW';
+
+export type CreateCardInput = {
+  back: string;
+  deckId: string;
+  front: string;
+};
+
+export type CreateDeckInput = {
+  name: string;
+};
+
+export type LoginInput = {
+  password: string;
+  username: string;
+};
+
+/** How well the user recalled a card. */
+export type Rating =
+  /** Forgotten. The card goes back to short (re)learning steps. */
+  | 'AGAIN'
+  /** Recalled immediately. */
+  | 'EASY'
+  /** Recalled after some thought. */
+  | 'GOOD'
+  /** Recalled, with serious difficulty. */
+  | 'HARD';
+
+export type RegisterInput = {
+  password: string;
+  username: string;
+};
+
+export type UpdateCardInput = {
+  back: string;
+  cardId: string;
+  front: string;
+};
+
+export type CardsQueryVariables = Exact<{
+  deckId: string;
+}>;
+
+
+export type CardsQuery = { cards: Array<{ id: string, front: string, back: string }> };
+
+export type CreateCardMutationVariables = Exact<{
+  input: CreateCardInput;
+}>;
+
+
+export type CreateCardMutation = { createCard: { id: string, front: string, back: string } };
+
+export type UpdateCardMutationVariables = Exact<{
+  input: UpdateCardInput;
+}>;
+
+
+export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string } };
+
+export type DeleteCardMutationVariables = Exact<{
+  cardId: string;
+}>;
+
+
+export type DeleteCardMutation = { deleteCard: string };
+
+export type DecksQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type DecksQuery = { decks: Array<{ id: string, name: string, cardCount: number }> };
+
+export type CreateDeckMutationVariables = Exact<{
+  input: CreateDeckInput;
+}>;
+
+
+export type CreateDeckMutation = { createDeck: { id: string, name: string, cardCount: number } };
+
+export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type StudyStatsQuery = { studyStats: { dueNow: number, newLeftToday: number, reviewedToday: number, cardsByState: { new: number, learning: number, review: number, relearning: number } } };
+
+export type StudyQueueQueryVariables = Exact<{
+  first: number;
+}>;
+
+
+export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string }, schedule: { state: CardState } } }> } };
+
+export type StudyFragment = { card: { id: string, front: string, back: string }, schedule: { state: CardState } };
+
+export type AnswerCardMutationVariables = Exact<{
+  input: AnswerCardInput;
+}>;
+
+
+export type AnswerCardMutation = { answerCard: { cardId: string } };
+
+export type RegisterMutationVariables = Exact<{
+  input: RegisterInput;
+}>;
+
+
+export type RegisterMutation = { register: { id: string } };
+
+export type LoginMutationVariables = Exact<{
+  input: LoginInput;
+}>;
+
+
+export type LoginMutation = { login: { token: string } };
+
+export class TypedDocumentString<TResult, TVariables>
+  extends String
+  implements DocumentTypeDecoration<TResult, TVariables>
+{
+  __apiType?: NonNullable<DocumentTypeDecoration<TResult, TVariables>['__apiType']>;
+  private value: string;
+  public __meta__?: Record<string, any> | undefined;
+
+  constructor(value: string, __meta__?: Record<string, any> | undefined) {
+    super(value);
+    this.value = value;
+    this.__meta__ = __meta__;
+  }
+
+  override toString(): string & DocumentTypeDecoration<TResult, TVariables> {
+    return this.value;
+  }
+}
+export const StudyFragmentDoc = new TypedDocumentString(`
+    fragment Study on ScheduledCard {
+  card {
+    id
+    front
+    back
+  }
+  schedule {
+    state
+  }
+}
+    `, {"fragmentName":"Study"}) as unknown as TypedDocumentString<StudyFragment, unknown>;
+export const CardsDocument = new TypedDocumentString(`
+    query Cards($deckId: ID!) {
+  cards(deckId: $deckId) {
+    id
+    front
+    back
+  }
+}
+    `) as unknown as TypedDocumentString<CardsQuery, CardsQueryVariables>;
+export const CreateCardDocument = new TypedDocumentString(`
+    mutation CreateCard($input: CreateCardInput!) {
+  createCard(input: $input) {
+    id
+    front
+    back
+  }
+}
+    `) as unknown as TypedDocumentString<CreateCardMutation, CreateCardMutationVariables>;
+export const UpdateCardDocument = new TypedDocumentString(`
+    mutation UpdateCard($input: UpdateCardInput!) {
+  updateCard(input: $input) {
+    id
+    front
+    back
+  }
+}
+    `) as unknown as TypedDocumentString<UpdateCardMutation, UpdateCardMutationVariables>;
+export const DeleteCardDocument = new TypedDocumentString(`
+    mutation DeleteCard($cardId: ID!) {
+  deleteCard(cardId: $cardId)
+}
+    `) as unknown as TypedDocumentString<DeleteCardMutation, DeleteCardMutationVariables>;
+export const DecksDocument = new TypedDocumentString(`
+    query Decks {
+  decks {
+    id
+    name
+    cardCount
+  }
+}
+    `) as unknown as TypedDocumentString<DecksQuery, DecksQueryVariables>;
+export const CreateDeckDocument = new TypedDocumentString(`
+    mutation CreateDeck($input: CreateDeckInput!) {
+  createDeck(input: $input) {
+    id
+    name
+    cardCount
+  }
+}
+    `) as unknown as TypedDocumentString<CreateDeckMutation, CreateDeckMutationVariables>;
+export const StudyStatsDocument = new TypedDocumentString(`
+    query StudyStats {
+  studyStats {
+    dueNow
+    newLeftToday
+    reviewedToday
+    cardsByState {
+      new
+      learning
+      review
+      relearning
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<StudyStatsQuery, StudyStatsQueryVariables>;
+export const StudyQueueDocument = new TypedDocumentString(`
+    query StudyQueue($first: Int!) {
+  dueCards(first: $first) {
+    edges {
+      node {
+        ...Study
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+  newCards(first: $first) {
+    edges {
+      node {
+        ...Study
+      }
+    }
+  }
+}
+    fragment Study on ScheduledCard {
+  card {
+    id
+    front
+    back
+  }
+  schedule {
+    state
+  }
+}`) as unknown as TypedDocumentString<StudyQueueQuery, StudyQueueQueryVariables>;
+export const AnswerCardDocument = new TypedDocumentString(`
+    mutation AnswerCard($input: AnswerCardInput!) {
+  answerCard(input: $input) {
+    cardId
+  }
+}
+    `) as unknown as TypedDocumentString<AnswerCardMutation, AnswerCardMutationVariables>;
+export const RegisterDocument = new TypedDocumentString(`
+    mutation Register($input: RegisterInput!) {
+  register(input: $input) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<RegisterMutation, RegisterMutationVariables>;
+export const LoginDocument = new TypedDocumentString(`
+    mutation Login($input: LoginInput!) {
+  login(input: $input) {
+    token
+  }
+}
+    `) as unknown as TypedDocumentString<LoginMutation, LoginMutationVariables>;

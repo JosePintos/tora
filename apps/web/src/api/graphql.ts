@@ -1,4 +1,5 @@
-import { loadToken } from './token'
+import type { TypedDocumentString } from './generated/graphql'
+import { endSession, getSession } from './session'
 
 // GraphQLError is a failure the API reported, with its extensions.code
 // (BAD_USER_INPUT, NOT_FOUND, RATE_LIMITED...). Its message is written for
@@ -13,8 +14,7 @@ export class GraphQLError extends Error {
   }
 }
 
-export const isUnauthenticated = (err: unknown): boolean =>
-  err instanceof GraphQLError && err.code === 'UNAUTHENTICATED'
+export const hasCode = (err: unknown, code: string): boolean => err instanceof GraphQLError && err.code === code
 
 const UNREACHABLE = 'Could not reach the server. Is the API running?'
 const TOO_MANY_REQUESTS = 'Too many requests. Wait a few seconds and try again.'
@@ -26,9 +26,16 @@ type GraphQLResponse<T> = {
 
 // graphql sends one operation to the API. User input always travels in
 // `variables`, never pasted into the query text, so it can't change the query
-// (the GraphQL version of SQL injection).
-export async function graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
-  const token = loadToken()
+// (the GraphQL version of SQL injection). The document comes from `gql(...)`,
+// which knows the types of its variables and its result.
+export async function graphql<TResult, TVariables>(
+  document: TypedDocumentString<TResult, TVariables>,
+  // Required only when the operation has variables.
+  ...[variables, signal]: TVariables extends Record<string, never>
+    ? [variables?: undefined, signal?: AbortSignal]
+    : [variables: TVariables, signal?: AbortSignal]
+): Promise<TResult> {
+  const { token } = getSession()
   let response: Response
   try {
     response = await fetch('/query', {
@@ -37,15 +44,16 @@ export async function graphql<T>(query: string, variables?: Record<string, unkno
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ query, variables }),
+      body: JSON.stringify({ query: document.toString(), variables }),
+      signal,
     })
   } catch {
     throw new GraphQLError(UNREACHABLE, 'NETWORK_ERROR')
   }
 
-  let body: GraphQLResponse<T> | null = null
+  let body: GraphQLResponse<TResult> | null = null
   try {
-    body = (await response.json()) as GraphQLResponse<T>
+    body = (await response.json()) as GraphQLResponse<TResult>
   } catch {
     // Not JSON, for example an HTML error page. Handled below.
   }
@@ -63,7 +71,12 @@ export async function graphql<T>(query: string, variables?: Record<string, unkno
 
   const first = body.errors?.[0]
   if (first) {
-    throw new GraphQLError(first.message, first.extensions?.code ?? 'UNKNOWN')
+    const code = first.extensions?.code ?? 'UNKNOWN'
+    // Only the session this request belonged to can expire here. `login` uses the
+    // same code for a wrong password but sends no token, and a late reply from an
+    // earlier session carries a token that is no longer current.
+    if (code === 'UNAUTHENTICATED' && token !== null && token === getSession().token) endSession('expired')
+    throw new GraphQLError(first.message, code)
   }
   if (body.data == null) {
     throw new GraphQLError('The server returned no data.', 'UNKNOWN')
