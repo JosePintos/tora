@@ -19,8 +19,10 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
 | `src/api/decks.ts`, `cards.ts`, `study.ts` | Queries, mutations, and what each change refreshes |
 | `src/api/generated/` | Generated types. Never edit them by hand |
-| `src/screens/` | One component per page |
-| `src/styles/tokens.css` | Shared CSS variables |
+| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts` |
+| `src/components/` | Shared pieces: `Button`, and `CardText` for either side of a card |
+| `src/styles/tokens.css` | The Paper style's CSS variables, for light and dark |
+| `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
 | `src/test/api.ts` | The fake API for tests (`mockApi`, `apiError`, `deferred`) |
 | `src/test/app.tsx` | `renderApp(address)`, which opens the whole app at an address |
 
@@ -47,7 +49,11 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Never let the app repeat a save or send it later: keep `networkMode: 'always'` and mutation `retry: false`.
 - Write queries with `gql(...)`. After changing one, or the schema, run `pnpm codegen` and commit the result. CI fails if they differ.
 - Wrap each page in `Page`, also while it loads, so it has one `h1` and a title. Change page with `Link`, not a button.
-- The UI is plain on purpose until a design direction is chosen. Use semantic HTML, CSS Modules and the variables in `tokens.css`.
+- The visual style is Paper, from [spec 0003](../../docs/specs/_root/0003-study-session/index.md). Use semantic HTML, CSS Modules and the variables in `tokens.css`, never a fixed colour. Text and controls must meet WCAG 2.2 AA in light and dark. Pages other than Study keep plain controls until features 13 and 14.
+- Show card text with `CardText`, which keeps line breaks and sets the font and language.
+- Shortcuts of a single key work only while focus is in their own area, never on the whole document. They ignore held keys, and any press with Ctrl, Alt or Meta.
+- Ratings can't be undone. Send every one through `rate()` in `StudyCard`, which ignores presses for 300 ms after the answer shows and while an answer saves.
+- Keep a live region on the page from the start, and change only its text. One that arrives with its text is often not read.
 - Mark Japanese text and inputs with `lang="ja"`. Use `role="alert"` for errors, `role="status"` for notices, and a real `<label>` for each input.
 
 ## Testing
@@ -66,6 +72,8 @@ pnpm build    # typechecks the app and its tests, then bundles
 - The study queue always fetches the first page and never sends a cursor. Answered cards leave the lists, and a card rated "Again" soon becomes due again.
 - While more due cards wait beyond the page, the study screen holds back new cards so due cards stay first.
 - `CONFLICT` on an answer reloads the queue. It does not detect a stale screen, because `answerCard` sends no version.
+- Fonts must stay separate files: the Content Security Policy blocks `data:` addresses. `assetsInlineLimit` in `vite.config.ts` does this.
+- The browser clicks a focused button on each repeat of a held Enter. A key handler must call `preventDefault()` to stop it; returning early is not enough.
 - The password limit counts bytes on the server. Don't add `minLength` or `maxLength`, which count characters.
 - The dev proxy exists only in `vite dev`. A deployment must serve the web app and `/query` from the same origin.
 - `erasableSyntaxOnly` is on, so TypeScript enums and constructor parameter properties don't compile. Use string unions.
@@ -73,5 +81,6 @@ pnpm build    # typechecks the app and its tests, then bundles
 ## Agent skills
 
 - [react-router-data-mode](../../.claude/skills/react-router-data-mode/): `remix-run/agent-skills`, React Router's data mode. The conventions above override its advice on loaders, actions, `Form` and `useFetcher`.
+- Declined: Agent Skills and MCP servers for `@fontsource/noto-serif-jp`
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
