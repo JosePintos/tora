@@ -24,7 +24,7 @@ test.afterEach(async () => {
   expect(problems?.found ?? [], 'problems in the browser').toEqual([])
 })
 
-// covers: AC-1 to AC-8
+// covers: spec 0004 AC-1 to AC-8, and spec 0005 AC-13, AC-15
 test('a learner signs in, studies two cards with the keyboard and sees the summary', async ({ page, request }) => {
   let learner: Learner
 
@@ -45,13 +45,20 @@ test('a learner signs in, studies two cards with the keyboard and sees the summa
     await page.getByLabel('Password').press('Enter')
   })
 
-  await test.step('open Study from the decks', async () => {
+  await test.step('the decks, with the ready number in the header', async () => {
     await expect(page.getByRole('listitem').filter({ hasText: DECK.name })).toHaveText('Browser test (2 cards)')
-    // The counts load apart from the decks.
-    await expect(page.getByRole('list', { name: 'Study stats' })).toBeVisible()
+    // The number loads apart from the decks.
+    await expect(page.getByRole('banner').getByRole('link', { name: /^Study ?, 2 cards ready$/ })).toBeVisible()
     await checkAccessibility(page, 'decks')
+  })
 
-    await page.getByRole('link', { name: 'Study now' }).click()
+  await test.step('open Study from Today', async () => {
+    await page.getByRole('link', { name: 'Today' }).click()
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeFocused()
+    await expect(page.getByText('2 cards are ready.', { exact: true })).toBeVisible()
+    await checkAccessibility(page, 'today')
+
+    await page.getByRole('main').getByRole('link', { name: 'Study' }).click()
   })
 
   await test.step('first card: Good', async () => {
@@ -80,6 +87,24 @@ test('a learner signs in, studies two cards with the keyboard and sees the summa
     await expect(page.getByText(/^Next card in about \d+ minutes\.$/)).toBeVisible()
     await checkAccessibility(page, 'summary')
   })
+})
+
+// covers: spec 0005 AC-15
+test('Today fits a phone, even with a long deck name', async ({ page, request }) => {
+  const name = 'W'.repeat(80)
+  const learner = await createLearner(request, { name, cards: [] })
+  await page.setViewportSize({ width: 375, height: 667 })
+
+  await page.goto('/')
+  await page.getByLabel('Username').fill(learner.username)
+  await page.getByLabel('Password').fill(learner.password)
+  await page.getByLabel('Password').press('Enter')
+
+  const action = page.getByRole('main').getByRole('link', { name: `Add cards to ${name}` })
+  await expect(action).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scrolling').toBe(375)
+  expect((await action.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
+  await checkAccessibility(page, 'today without cards, on a phone')
 })
 
 async function expectFront(page: Page, front: string) {

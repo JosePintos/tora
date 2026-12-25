@@ -31,7 +31,10 @@ Schedule reviews with **FSRS** (Free Spaced Repetition Scheduler), using the `gi
   - **Due now** is how many cards `dueCards` lists, and **new left today** how many `newCards` lists, across all pages. So new left today is never more than the new cards the user has.
   - **Reviewed today** counts every answer since the UTC day began. A card answered three times counts three times.
   - **Cards by state** counts a card without a schedule as `New`, including those the daily limit holds back.
-  - All the counts come from one SQL statement, so they describe the same moment.
+  - **The next card** is the earliest due time still to come among the cards already studied, in any state. A card due now counts in due now instead, so it is never in both.
+  - **The daily limit's reset** is the start of the next UTC day.
+  - Both are returned as seconds from now on the server's clock, rounded up. A client adds them to the moment the reply arrived, so a wrong clock on the device doesn't matter, and it never asks too early.
+  - All the counts and the next card come from one SQL statement, so they describe the same moment.
 
 ### Status
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { gql } from './generated'
-import type { AnswerCardMutation, Rating, StudyQueueQuery } from './generated/graphql'
+import type { AnswerCardMutation, Rating, StudyQueueQuery, StudyStatsQuery } from './generated/graphql'
 import { graphql } from './graphql'
 import { refresh } from './queryClient'
 
@@ -11,6 +11,8 @@ const STUDY_STATS = gql(`
       newLeftToday
       reviewedToday
       cardsByState { new learning review relearning }
+      nextDueInSeconds
+      newCardsResetInSeconds
     }
   }
 `)
@@ -37,8 +39,12 @@ const ANSWER_CARD = gql(`
 // A card to study, with your schedule for it.
 export type ScheduledCard = StudyQueueQuery['dueCards']['edges'][number]['node']
 export type CardState = ScheduledCard['schedule']['state']
+export type StudyStats = StudyStatsQuery['studyStats']
 export type AnsweredSchedule = AnswerCardMutation['answerCard']
 export type { Rating }
+
+// How many cards you can study now.
+export const readyCards = ({ dueNow, newLeftToday }: StudyStats): number => dueNow + newLeftToday
 
 // One loaded queue. `sentAt` is when the request left, on this device's clock:
 // a card that was ready by then and isn't in `cards` won't come back.

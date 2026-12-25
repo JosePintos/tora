@@ -13,7 +13,7 @@ import (
 func TestStats_CountsForTheCallerNowAndSinceTheStartOfTheDay(t *testing.T) {
 	d := newDeps()
 	userID := uuid.New()
-	want := domain.StudyStats{DueNow: 4, ReviewedToday: 9, StartedToday: 3, Cards: domain.CardsByState{New: 30, Review: 6}}
+	counts := domain.StudyStats{NextDue: jan1.Add(time.Minute), DueNow: 4, ReviewedToday: 9, StartedToday: 3, Cards: domain.CardsByState{New: 30, Review: 6}}
 
 	d.repo.GetStatsFn = func(_ context.Context, id uuid.UUID, now, startOfDay time.Time) (domain.StudyStats, error) {
 		if id != userID {
@@ -22,13 +22,16 @@ func TestStats_CountsForTheCallerNowAndSinceTheStartOfTheDay(t *testing.T) {
 		if !now.Equal(jan1) || !startOfDay.Equal(domain.StartOfDay(jan1)) {
 			t.Errorf("expected the clock's time and its day, got %v and %v", now, startOfDay)
 		}
-		return want, nil
+		return counts, nil
 	}
 
 	got, err := d.service().Stats(context.Background(), userID)
 	if err != nil {
 		t.Fatalf("unexpected error %v", err)
 	}
+	// The counts say which moment they describe: the one the repository was given.
+	want := counts
+	want.At = jan1
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}

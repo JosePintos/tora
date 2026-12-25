@@ -413,15 +413,16 @@ describe('StudyScreen', () => {
     })
   })
 
-  it('links to your decks when nothing is left', async () => {
+  // covers: spec 0005 AC-13
+  it('links back to Today when nothing is left', async () => {
     const user = setup()
     api({ queue: [queue([], [])] })
     const { address } = renderStudy()
 
-    await user.click(await screen.findByRole('link', { name: 'Your decks' }))
+    await user.click(await screen.findByRole('link', { name: 'Back to Today' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your decks' })).toBeInTheDocument()
-    expect(address()).toBe('/decks')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    expect(address()).toBe('/')
   })
 
   // covers: AC-8

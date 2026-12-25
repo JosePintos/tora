@@ -22,23 +22,31 @@ function api(decks: (Reply | Promise<Reply> | Error)[], other: (op: Operation) =
 
 const comeBackToTheTab = () => window.dispatchEvent(new Event('visibilitychange'))
 
-describe('DecksScreen: Study now', () => {
-  it('offers Study now while the decks are still loading', () => {
+describe('DecksScreen: loading', () => {
+  it('says that the decks are loading', () => {
     api([deferred<Reply>().promise])
 
     renderApp('/decks')
 
     expect(screen.getByText('Loading decks…')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Study now' })).toHaveAttribute('href', '/study')
   })
 
-  it('offers Study now even when the decks failed to load', async () => {
+  it('says why the decks failed to load', async () => {
     api([apiError('INTERNAL_SERVER_ERROR', 'Something broke.')])
 
     renderApp('/decks')
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your decks: Something broke.")
-    expect(screen.getByRole('link', { name: 'Study now' })).toBeInTheDocument()
+  })
+
+  // covers: spec 0005 AC-13. Today and the header lead to Study.
+  it('has no Study now', async () => {
+    api([list(kana)])
+
+    renderApp('/decks')
+
+    await screen.findByRole('link', { name: 'Kana' })
+    expect(screen.queryByRole('link', { name: 'Study now' })).not.toBeInTheDocument()
   })
 })
 

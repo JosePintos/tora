@@ -77,7 +77,8 @@ func toGraphQLCardState(state domain.State) (model.CardState, error) {
 }
 
 // ToGraphQLStudyStats maps the study counts to their GraphQL model. It fails
-// only on a count beyond int32.
+// only on a count beyond int32. The time until the next card is capped instead:
+// FSRS can plan a card up to 100 years ahead, which is a real value.
 func ToGraphQLStudyStats(stats domain.StudyStats) (*model.StudyStats, error) {
 	result := &model.StudyStats{CardsByState: &model.CardsByState{}}
 	for _, count := range []struct {
@@ -91,12 +92,20 @@ func ToGraphQLStudyStats(stats domain.StudyStats) (*model.StudyStats, error) {
 		{&result.CardsByState.Learning, stats.Cards.Learning},
 		{&result.CardsByState.Review, stats.Cards.Review},
 		{&result.CardsByState.Relearning, stats.Cards.Relearning},
+		{&result.NewCardsResetInSeconds, stats.NewCardsResetInSeconds()},
 	} {
 		n, err := ToGraphQLCount(count.from)
 		if err != nil {
 			return nil, err
 		}
 		*count.to = n
+	}
+	if seconds, ok := stats.NextDueInSeconds(); ok {
+		capped, err := toInt32(min(seconds, math.MaxInt32))
+		if err != nil {
+			return nil, fmt.Errorf("mapper: next due: %w", err)
+		}
+		result.NextDueInSeconds = &capped
 	}
 	return result, nil
 }

@@ -3,17 +3,19 @@
  * editing this file reloads the whole page. */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Navigate, Outlet, ScrollRestoration, useLocation, useMatch, type RouteObject } from 'react-router'
+import { Outlet, ScrollRestoration, useLocation, type RouteObject } from 'react-router'
 import { createQueryClient } from './api/queryClient'
 import { useSession } from './api/session'
 import { useRefreshStudyStats } from './api/study'
 import { Header } from './layout/Header'
 import { Page } from './layout/Page'
+import { useReadyCountShown } from './layout/readyCountShown'
 import { AuthScreen } from './screens/AuthScreen'
 import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
 import { NotFoundScreen } from './screens/NotFoundScreen'
 import { StudyScreen } from './screens/StudyScreen'
+import { TodayScreen } from './screens/TodayScreen'
 import { loadCardFont } from './styles/cardFont'
 
 // No loaders or actions: TanStack Query fetches the data, and two systems would
@@ -26,7 +28,7 @@ export const routes: RouteObject[] = [
     element: <Root />,
     errorElement: <ErrorScreen />,
     children: [
-      { index: true, element: <Navigate to="/decks" replace /> },
+      { index: true, element: <TodayScreen /> },
       { path: 'decks', element: <DecksScreen /> },
       { path: 'decks/:deckId', element: <DeckScreen /> },
       { path: 'study', element: <StudyScreen /> },
@@ -64,15 +66,16 @@ function Root() {
 
 function SignedIn() {
   const [queryClient] = useState(createQueryClient)
-  const studying = useMatch('/study') !== null
+  const showReadyCount = useReadyCountShown()
 
   useEffect(loadCardFont, [])
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Entering or leaving Study shows the counts in another component, which
-          fetches them by itself. Refreshing too would ask twice. */}
-      {!studying && <RefreshCountsOnPageChange />}
+      {/* Only between pages that have the number in the header. Any other change
+          shows the counts in another component, which fetches them by itself.
+          Refreshing too would ask twice. */}
+      {showReadyCount && <RefreshCountsOnPageChange />}
       <Header />
       <Outlet />
     </QueryClientProvider>
@@ -87,15 +90,14 @@ function RefreshCountsOnPageChange() {
   return null
 }
 
-// useOnPageChange skips the first page and `/`, which only redirects. It compares
-// with the previous page instead of using a "first render" flag, because
-// StrictMode runs effects twice in development.
+// useOnPageChange skips the first page. It compares with the previous page
+// instead of using a "first render" flag, because StrictMode runs effects twice
+// in development.
 function useOnPageChange(page: string, onChange: () => void) {
   const previous = useRef<string | null>(null)
   const changed = useEffectEvent(onChange)
 
   useEffect(() => {
-    if (page === '/') return
     const last = previous.current
     previous.current = page
     if (last !== null && last !== page) changed()

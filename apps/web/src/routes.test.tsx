@@ -45,9 +45,12 @@ function otherTabStores(token: string | null) {
   act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'tora.token', newValue: token })))
 }
 
-// covers: AC-1, AC-3, AC-4
+const study = (name: string | RegExp) => within(screen.getByRole('banner')).findByRole('link', { name })
+
+// covers: AC-1, AC-3, AC-4, and spec 0005 AC-1, AC-11
 describe('addresses', () => {
   it.each([
+    ['/', 'Today'],
     ['/decks', 'Your decks'],
     ['/decks/d1', 'Kana'],
     ['/study', 'Study'],
@@ -61,16 +64,6 @@ describe('addresses', () => {
     expect(document.title).toBe(`${heading} · Tora`)
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
-  })
-
-  it('/ leads to the decks without adding a step to the history', async () => {
-    api()
-    const { address, router } = renderApp('/')
-
-    await title('Your decks')
-
-    expect(address()).toBe('/decks')
-    expect(router.state.historyAction).toBe('REPLACE')
   })
 
   it('follows links, and goes back and forward', async () => {
@@ -88,21 +81,22 @@ describe('addresses', () => {
     await title('Kana')
   })
 
-  it('Tora on the deck list adds no step, so back leaves the list at once', async () => {
+  it('Tora on Today adds no step, so back leaves Today at once', async () => {
     const user = userEvent.setup()
     api()
     const { router, address } = renderApp('/study')
-    await user.click(await screen.findByRole('link', { name: 'Decks' }))
-    await title('Your decks')
+    await user.click(await screen.findByRole('link', { name: 'Today' }))
+    await title('Today')
 
     await user.click(screen.getByRole('link', { name: 'Tora' }))
-    expect(address()).toBe('/decks')
+    expect(address()).toBe('/')
 
     await act(() => router.navigate(-1))
     expect(address()).toBe('/study')
   })
 
   it.each([
+    ['/', ['Today']],
     ['/decks', ['Decks']],
     ['/decks/d1', []],
     ['/study', ['Study']],
@@ -149,14 +143,17 @@ describe('focus', () => {
     const user = userEvent.setup()
     api()
     renderApp('/', { strict: true })
-    await screen.findByRole('link', { name: 'Kana' })
+    await screen.findByText('20 cards are ready.')
     expect(document.body).toHaveFocus()
-
-    await user.click(screen.getByRole('link', { name: 'Kana' }))
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
 
     await user.click(screen.getByRole('link', { name: 'Decks' }))
     expect(await title('Your decks')).toHaveFocus()
+
+    await user.click(await screen.findByRole('link', { name: 'Kana' }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
+
+    await user.click(screen.getByRole('link', { name: 'Today' }))
+    expect(await title('Today')).toHaveFocus()
   })
 
   it('goes to Show answer on the study page once a card arrives', async () => {
@@ -164,7 +161,7 @@ describe('focus', () => {
     const slow = deferred<Reply>()
     api({ StudyQueue: () => slow.promise })
     renderApp('/decks')
-    await user.click(await screen.findByRole('link', { name: 'Study now' }))
+    await user.click(await study(/^Study/))
     expect(await title('Study')).toHaveFocus()
 
     slow.resolve(queue)
@@ -188,10 +185,10 @@ describe('focus', () => {
 
 // covers: AC-5, AC-11
 describe('the session', () => {
-  it('asks for nothing before you sign in, and names the page after the form', async () => {
+  it.each(['/', '/study'])('asks for nothing before you sign in at %s, and names the page after the form', async (address) => {
     const user = userEvent.setup()
     const sent = api()
-    renderApp('/study', { token: null })
+    renderApp(address, { token: null })
 
     expect(await title('Sign in')).toBeInTheDocument()
     expect(document.title).toBe('Sign in · Tora')
@@ -218,7 +215,7 @@ describe('the session', () => {
     expect(address()).toBe('/decks/d1')
   })
 
-  it('leads to the decks after you signed out yourself, with no notice', async () => {
+  it('leads to Today after you signed out yourself, with no notice', async () => {
     const user = userEvent.setup()
     api()
     const { address } = renderApp('/decks/d1')
@@ -229,8 +226,8 @@ describe('the session', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
     await signIn(user)
-    await title('Your decks')
-    expect(address()).toBe('/decks')
+    expect(await title('Today')).toHaveFocus()
+    expect(address()).toBe('/')
   })
 
   it('says a wrong password is wrong, not that the session expired', async () => {
@@ -256,6 +253,8 @@ describe('the session', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     await signIn(user)
+    await title('Today')
+    await user.click(screen.getByRole('link', { name: 'Decks' }))
     await title('Your decks')
     late.resolve(decks('Deck of A'))
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -291,7 +290,8 @@ describe('returning to a page', () => {
     const replies = [decks('Kana'), slow.promise]
     api({ Decks: () => replies.shift() ?? slow.promise })
     renderApp('/decks')
-    await user.click(await screen.findByRole('link', { name: 'Study now' }))
+    await screen.findByRole('link', { name: 'Kana' })
+    await user.click(await study(/^Study/))
     await title('Study')
 
     await user.click(screen.getByRole('link', { name: 'Decks' }))
@@ -307,43 +307,88 @@ describe('returning to a page', () => {
     const slow = deferred<Reply>()
     const replies = [studyStats(3), slow.promise]
     const sent = api({ StudyStats: () => replies.shift()! })
-    renderApp('/')
-    await screen.findByText('Due now: 3')
+    renderApp('/decks')
+    await study('Study, 3 cards ready')
     expect(count(sent, 'StudyStats')).toBe(1)
 
     await user.click(await screen.findByRole('link', { name: 'Kana' }))
     await waitFor(() => expect(count(sent, 'StudyStats')).toBe(2))
 
-    expect(screen.getByText('Due now: 3')).toBeInTheDocument()
+    expect(await study('Study, 3 cards ready')).toBeInTheDocument()
     slow.resolve(studyStats(5))
-    expect(await screen.findByText('Due now: 5')).toBeInTheDocument()
+    expect(await study('Study, 5 cards ready')).toBeInTheDocument()
   })
 
-  it('asks for the counts once when you enter Study and once when you leave it', async () => {
+  // covers: spec 0005 AC-1, AC-10
+  it('asks for the counts once on each step between Decks, Today and Study', async () => {
     const user = userEvent.setup()
     const sent = api()
     renderApp('/decks')
-    await screen.findByText('Due now: 3')
+    await study('Study, 20 cards ready')
 
-    await user.click(screen.getByRole('link', { name: 'Study now' }))
-    await screen.findByText('0 answered, 20 left')
-    expect(count(sent, 'StudyStats')).toBe(2)
+    const steps = [
+      ['Today', 'Today'],
+      ['Study', 'Study'],
+      ['Today', 'Today'],
+      ['Decks', 'Your decks'],
+    ]
+    for (const [i, [link, heading]] of steps.entries()) {
+      await user.click(within(screen.getByRole('banner')).getByRole('link', { name: link }))
+      expect(await title(heading)).toBeInTheDocument()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(count(sent, 'StudyStats'), `after opening ${link}`).toBe(i + 2)
+    }
+  })
+})
 
-    await user.click(screen.getByRole('link', { name: 'Decks' }))
-    await screen.findByText('Due now: 3')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(count(sent, 'StudyStats')).toBe(3)
+// covers: spec 0005 AC-11, AC-12
+describe('the ready number in the header', () => {
+  it.each([
+    ['/decks', 'Study (12)'],
+    ['/decks/d1', 'Study (12)'],
+    ['/nowhere', 'Study (12)'],
+    ['/', 'Study'],
+    ['/study', 'Study'],
+  ])('on %s it shows "%s"', async (address, text) => {
+    api({ StudyStats: () => studyStats(5, 7) })
+    renderApp(address)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    const seen = (await study(/^Study/)).cloneNode(true) as HTMLElement
+    seen.querySelector(':scope > :not([aria-hidden])')?.remove()
+    expect(seen).toHaveTextContent(new RegExp(`^${text.replace(/[()]/g, '\\$&')}$`))
   })
 
-  // covers: spec 0003 AC-15
-  it('shows the counts in the header of every page except Study', async () => {
-    const user = userEvent.setup()
-    api()
-    renderApp('/study')
-    await screen.findByText('0 answered, 20 left')
-    expect(screen.queryByRole('list', { name: 'Study stats' })).not.toBeInTheDocument()
+  it('is read as words', async () => {
+    api({ StudyStats: () => studyStats(1) })
+    renderApp('/decks')
 
-    await user.click(screen.getByRole('link', { name: 'Decks' }))
-    expect(await screen.findByRole('list', { name: 'Study stats' })).toBeInTheDocument()
+    expect(await study('Study, 1 card ready')).toBeInTheDocument()
+  })
+
+  it('is left out while it loads and when it is zero', async () => {
+    const slow = deferred<Reply>()
+    const sent = api({ StudyStats: () => slow.promise })
+    renderApp('/decks')
+    expect(await study('Study')).toBeInTheDocument()
+
+    slow.resolve(studyStats(0))
+    await screen.findByRole('link', { name: 'Kana' })
+    expect(count(sent, 'StudyStats')).toBe(1)
+    expect(await study('Study')).toBeInTheDocument()
+  })
+
+  it('goes away without an error when a refresh fails, and comes back', async () => {
+    const replies = [studyStats(3), apiError('INTERNAL_SERVER_ERROR'), studyStats(4)]
+    api({ StudyStats: () => replies.shift()! })
+    renderApp('/decks')
+    await study('Study, 3 cards ready')
+
+    act(() => void window.dispatchEvent(new Event('visibilitychange')))
+    expect(await study('Study')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => void window.dispatchEvent(new Event('visibilitychange')))
+    expect(await study('Study, 4 cards ready')).toBeInTheDocument()
   })
 })

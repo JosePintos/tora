@@ -63,11 +63,12 @@ func (q *Queries) GetCardSchedule(ctx context.Context, arg GetCardScheduleParams
 }
 
 const getStudyStats = `-- name: GetStudyStats :one
-SELECT s.due_now, s.learning, s.review, s.relearning,
+SELECT s.due_now, s.next_due, s.learning, s.review, s.relearning,
        n.new_cards,
        r.reviewed_today, r.started_today
 FROM (
     SELECT count(*) FILTER (WHERE own.due <= $1)            AS due_now,
+           (min(own.due) FILTER (WHERE own.due > $1))::timestamptz AS next_due,
            count(*) FILTER (WHERE own.state = 'learning')     AS learning,
            count(*) FILTER (WHERE own.state = 'review')       AS review,
            count(*) FILTER (WHERE own.state = 'relearning')   AS relearning
@@ -102,6 +103,7 @@ type GetStudyStatsParams struct {
 
 type GetStudyStatsRow struct {
 	DueNow        int64
+	NextDue       pgtype.Timestamptz
 	Learning      int64
 	Review        int64
 	Relearning    int64
@@ -118,11 +120,16 @@ type GetStudyStatsRow struct {
 // in ListDueCardSchedules, new_cards as in ListNewCards (without the daily cut)
 // and started_today as in CountFirstReviewsSince. An integration test compares
 // them. Like ListNewCards, it reads the card context's tables.
+//
+// next_due is the earliest card that is still to come. Its condition is the
+// opposite of due_now's, so a card is in one or the other, never in both. The
+// cast is for sqlc, which can't tell the type of min() with a filter.
 func (q *Queries) GetStudyStats(ctx context.Context, arg GetStudyStatsParams) (GetStudyStatsRow, error) {
 	row := q.db.QueryRow(ctx, getStudyStats, arg.Now, arg.UserID, arg.StartOfDay)
 	var i GetStudyStatsRow
 	err := row.Scan(
 		&i.DueNow,
+		&i.NextDue,
 		&i.Learning,
 		&i.Review,
 		&i.Relearning,

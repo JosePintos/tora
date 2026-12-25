@@ -2,6 +2,7 @@ package mapper
 
 import (
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
@@ -134,6 +135,31 @@ func TestToGraphQLStudyStats(t *testing.T) {
 	}
 	if want := (model.CardsByState{New: 40, Learning: 5, Review: 6, Relearning: 7}); *got.CardsByState != want {
 		t.Errorf("cards by state: got %+v, want %+v", *got.CardsByState, want)
+	}
+}
+
+func TestToGraphQLStudyStats_Times(t *testing.T) {
+	at := time.Date(2026, time.March, 2, 23, 59, 0, 0, time.UTC)
+	seconds := func(n int32) *int32 { return &n }
+
+	for name, tt := range map[string]struct {
+		nextDue time.Time
+		want    *int32
+	}{
+		"no card due later":               {time.Time{}, nil},
+		"half a second":                   {at.Add(500 * time.Millisecond), seconds(1)},
+		"100 years is capped, not failed": {at.AddDate(100, 0, 0), seconds(math.MaxInt32)},
+	} {
+		got, err := ToGraphQLStudyStats(domain.StudyStats{At: at, NextDue: tt.nextDue})
+		if err != nil {
+			t.Fatalf("%s: unexpected error %v", name, err)
+		}
+		if !reflect.DeepEqual(got.NextDueInSeconds, tt.want) {
+			t.Errorf("%s: unexpected nextDueInSeconds %v", name, got.NextDueInSeconds)
+		}
+		if got.NewCardsResetInSeconds != 60 {
+			t.Errorf("%s: newCardsResetInSeconds = %d, want 60", name, got.NewCardsResetInSeconds)
+		}
 	}
 }
 

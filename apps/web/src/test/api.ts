@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { StudyStats } from '../api/study'
 
 // A fake API at the network boundary. Tests stub `fetch`, not our own graphql
 // client, so the real request building and error mapping run too.
@@ -52,16 +53,27 @@ export function deferred<T>() {
 
 // studyStats is the reply to StudyStats, which every page asks for.
 export function studyStats(dueNow = 0, newLeftToday = 0, reviewedToday = 0, learning = 2, relearning = 1): Reply {
-  return {
-    data: {
-      studyStats: {
-        dueNow,
-        newLeftToday,
-        reviewedToday,
-        cardsByState: { new: 30, learning, review: 5, relearning },
-      },
-    },
+  return counts({
+    dueNow,
+    newLeftToday,
+    reviewedToday,
+    cardsByState: { new: 30, learning, review: 5, relearning },
+  })
+}
+
+// counts is the same reply, for tests that care about only some of the values.
+// By default nothing is ready, one card is in review, and none is due later.
+export function counts(values: Partial<StudyStats>): Reply {
+  const studyStats: StudyStats = {
+    dueNow: 0,
+    newLeftToday: 0,
+    reviewedToday: 0,
+    cardsByState: { new: 0, learning: 0, review: 1, relearning: 0 },
+    nextDueInSeconds: null,
+    newCardsResetInSeconds: 12 * 60 * 60,
+    ...values,
   }
+  return { data: { studyStats } }
 }
 
 export const count = (sent: Operation[], name: string): number => sent.filter((op) => op.name === name).length

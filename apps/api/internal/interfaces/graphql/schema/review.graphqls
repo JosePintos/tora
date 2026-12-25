@@ -105,6 +105,14 @@ type StudyStats {
     reviewedToday: Int!
     "All of the user's cards, by state."
     cardsByState: CardsByState!
+    """
+    Seconds until the next reviewed card becomes due, at least 1, or null when no
+    reviewed card is due later. Cards due already are in `dueNow` instead.
+    A wait too long for an Int is returned as the largest Int (68 years).
+    """
+    nextDueInSeconds: Int
+    "Seconds until the daily limit of new cards starts again, from 1 to 86400."
+    newCardsResetInSeconds: Int!
 }
 
 extend type Query {

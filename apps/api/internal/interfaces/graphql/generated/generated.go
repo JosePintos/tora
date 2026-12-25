@@ -115,10 +115,12 @@ type ComplexityRoot struct {
 	}
 
 	StudyStats struct {
-		CardsByState  func(childComplexity int) int
-		DueNow        func(childComplexity int) int
-		NewLeftToday  func(childComplexity int) int
-		ReviewedToday func(childComplexity int) int
+		CardsByState           func(childComplexity int) int
+		DueNow                 func(childComplexity int) int
+		NewCardsResetInSeconds func(childComplexity int) int
+		NewLeftToday           func(childComplexity int) int
+		NextDueInSeconds       func(childComplexity int) int
+		ReviewedToday          func(childComplexity int) int
 	}
 
 	User struct {
@@ -507,12 +509,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.StudyStats.DueNow(childComplexity), true
+	case "StudyStats.newCardsResetInSeconds":
+		if e.ComplexityRoot.StudyStats.NewCardsResetInSeconds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StudyStats.NewCardsResetInSeconds(childComplexity), true
 	case "StudyStats.newLeftToday":
 		if e.ComplexityRoot.StudyStats.NewLeftToday == nil {
 			break
 		}
 
 		return e.ComplexityRoot.StudyStats.NewLeftToday(childComplexity), true
+	case "StudyStats.nextDueInSeconds":
+		if e.ComplexityRoot.StudyStats.NextDueInSeconds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StudyStats.NextDueInSeconds(childComplexity), true
 	case "StudyStats.reviewedToday":
 		if e.ComplexityRoot.StudyStats.ReviewedToday == nil {
 			break
@@ -811,6 +825,14 @@ type StudyStats {
     reviewedToday: Int!
     "All of the user's cards, by state."
     cardsByState: CardsByState!
+    """
+    Seconds until the next reviewed card becomes due, at least 1, or null when no
+    reviewed card is due later. Cards due already are in ` + "`" + `dueNow` + "`" + ` instead.
+    A wait too long for an Int is returned as the largest Int (68 years).
+    """
+    nextDueInSeconds: Int
+    "Seconds until the daily limit of new cards starts again, from 1 to 86400."
+    newCardsResetInSeconds: Int!
 }
 
 extend type Query {
@@ -964,6 +986,10 @@ func (ec *executionContext) childFields_StudyStats(ctx context.Context, field gr
 		return ec.fieldContext_StudyStats_reviewedToday(ctx, field)
 	case "cardsByState":
 		return ec.fieldContext_StudyStats_cardsByState(ctx, field)
+	case "nextDueInSeconds":
+		return ec.fieldContext_StudyStats_nextDueInSeconds(ctx, field)
+	case "newCardsResetInSeconds":
+		return ec.fieldContext_StudyStats_newCardsResetInSeconds(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type StudyStats", field.Name)
 }
@@ -2786,6 +2812,52 @@ func (ec *executionContext) fieldContext_StudyStats_cardsByState(_ context.Conte
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _StudyStats_nextDueInSeconds(ctx context.Context, field graphql.CollectedField, obj *model.StudyStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StudyStats_nextDueInSeconds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NextDueInSeconds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int32) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint32(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_StudyStats_nextDueInSeconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StudyStats", field, false, false, "Int")
+}
+
+func (ec *executionContext) _StudyStats_newCardsResetInSeconds(ctx context.Context, field graphql.CollectedField, obj *model.StudyStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StudyStats_newCardsResetInSeconds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NewCardsResetInSeconds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int32) graphql.Marshaler {
+			return ec.marshalNInt2int32(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_StudyStats_newCardsResetInSeconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StudyStats", field, false, false, "Int")
 }
 
 func (ec *executionContext) _User_id(ctx context.Context, field graphql.CollectedField, obj *model.User) (ret graphql.Marshaler) {
@@ -4843,6 +4915,16 @@ func (ec *executionContext) _StudyStats(ctx context.Context, sel ast.SelectionSe
 			}
 		case "cardsByState":
 			out.Values[i] = ec._StudyStats_cardsByState(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextDueInSeconds":
+			out.Values[i] = ec._StudyStats_nextDueInSeconds(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "newCardsResetInSeconds":
+			out.Values[i] = ec._StudyStats_newCardsResetInSeconds(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

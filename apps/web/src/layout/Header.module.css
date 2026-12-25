@@ -17,12 +17,6 @@
   font-weight: bold;
 }
 
-/* A line of its own, below the links. */
-.stats {
-  flex-basis: 100%;
-  min-width: 0;
-}
-
 /* Off screen until it has focus. */
 .skip {
   position: absolute;

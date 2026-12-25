@@ -89,6 +89,10 @@ func TestGetStats_CountsTheUsersCardsAndTodaysAnswers(t *testing.T) {
 	review(t, repo, otherUser, otherCards[0], midnight.Add(time.Hour), midnight.Add(2*time.Hour))
 
 	got := getStats(t, repo, userID, now)
+	// Card 1 is due exactly now, so the next one is card 0.
+	if want := now.Add(time.Microsecond); !got.NextDue.Equal(want) {
+		t.Errorf("next due is %v, want %v", got.NextDue, want)
+	}
 	if got.DueNow != 1 || got.ReviewedToday != 3 || got.StartedToday != 2 {
 		t.Errorf("expected 1 due, 3 answers and 2 cards started today, got %+v", got)
 	}
@@ -98,8 +102,35 @@ func TestGetStats_CountsTheUsersCardsAndTodaysAnswers(t *testing.T) {
 
 	// The next day today's counts start again. The cards stay.
 	next := getStats(t, repo, userID, midnight.Add(24*time.Hour))
+	if !next.NextDue.IsZero() {
+		t.Errorf("every card is due, but the next one is due at %v", next.NextDue)
+	}
 	if next.ReviewedToday != 0 || next.StartedToday != 0 || next.DueNow != 3 || next.Cards != got.Cards {
 		t.Errorf("unexpected stats on the next day: %+v", next)
+	}
+}
+
+func TestGetStats_NextDueIsTheUsersEarliestInAnyState(t *testing.T) {
+	db := testdb.New(t)
+	repo := New(db)
+	states := []domain.State{domain.StateReview, domain.StateLearning, domain.StateRelearning}
+	userID, cards := createCards(t, sqlc.New(db), len(states)+1) // one is never answered
+
+	// Another user's card comes back earlier.
+	otherUser, otherCards := createCards(t, sqlc.New(db), 1)
+	review(t, repo, otherUser, otherCards[0], jan1, jan1.Add(time.Minute))
+
+	// Each card is due before the ones already there.
+	for i, state := range states {
+		due := jan1.Add(time.Duration(len(states)-i) * time.Hour)
+		r, after := answer(t, domain.NewSchedule(userID, cards[i], jan1), domain.Good, jan1)
+		after.State, after.Due = state, due
+		if err := repo.SaveReview(context.Background(), r, after); err != nil {
+			t.Fatalf("failed to save review: %v", err)
+		}
+		if got := getStats(t, repo, userID, jan1).NextDue; !got.Equal(due) {
+			t.Errorf("state %v: next due is %v, want %v", state, got, due)
+		}
 	}
 }
 

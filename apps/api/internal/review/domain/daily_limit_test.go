@@ -20,6 +20,21 @@ func TestNewCardsLeft(t *testing.T) {
 	}
 }
 
+func TestEndOfDay(t *testing.T) {
+	midnight := time.Date(2026, time.March, 2, 0, 0, 0, 0, time.UTC)
+	next := midnight.Add(24 * time.Hour)
+
+	for name, tt := range map[string]struct{ now, want time.Time }{
+		"midnight has its whole day left":    {midnight, next},
+		"last microsecond of the day":        {next.Add(-time.Microsecond), next},
+		"the UTC date counts, not the local": {next.Add(-time.Hour).In(time.FixedZone("JST", 9*60*60)), next},
+	} {
+		if got := EndOfDay(tt.now); !got.Equal(tt.want) {
+			t.Errorf("%s: EndOfDay(%v) = %v, want %v", name, tt.now, got, tt.want)
+		}
+	}
+}
+
 func TestStartOfDay(t *testing.T) {
 	midnight := time.Date(2026, time.March, 2, 0, 0, 0, 0, time.UTC)
 	tokyo := time.FixedZone("JST", 9*60*60)
