@@ -1,7 +1,7 @@
 # 0005. A Today page that says what to do now
 
 **Date**: 2026-12-25
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

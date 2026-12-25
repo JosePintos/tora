@@ -179,7 +179,7 @@ describe('StudyScreen', () => {
 
       // Reading retries once by itself, a second later.
       expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
-        'Could not reach the server. Is the API running?',
+        'Could not reach the server. Check your connection, or try again in a few minutes.',
       )
     })
 
@@ -278,7 +278,7 @@ describe('StudyScreen', () => {
       await rate(user, 'Good')
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        "Couldn't save your answer: Could not reach the server. Is the API running?",
+        "Couldn't save your answer: Could not reach the server. Check your connection, or try again in a few minutes.",
       )
       expect(screen.getByRole('heading', { name: 'front a' })).toBeInTheDocument()
       const good = screen.getByRole('button', { name: 'Good' })

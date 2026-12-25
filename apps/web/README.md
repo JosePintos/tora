@@ -1,6 +1,6 @@
 # Tora web
 
-The browser client for Tora: sign in, the Today page, decks, cards and the study screen. It is built with React 19, TypeScript and Vite, and talks only to the GraphQL API at `/query`. Its visual style is called Paper, in light and dark. So far only the Today and study pages use it fully.
+The browser client for Tora: sign in, the Today page, decks, cards and the study screen. It is built with React 19, TypeScript and Vite, and talks only to the GraphQL API at `/query`. Its visual style is called Paper, in light and dark. So far only the Today, study and sign in pages use it fully.
 
 ## Getting started
 

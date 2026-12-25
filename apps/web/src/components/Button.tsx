@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import styles from './Button.module.css'
 
-type Props = Omit<ComponentProps<'button'>, 'type' | 'className'> & {
+type Props = Omit<ComponentProps<'button'>, 'className'> & {
   // `primary` is for the one main action on the page.
   variant?: 'primary' | 'plain'
   // The key that does the same, as aria-keyshortcuts names it. Shown only where

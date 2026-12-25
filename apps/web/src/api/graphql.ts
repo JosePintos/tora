@@ -16,7 +16,7 @@ export class GraphQLError extends Error {
 
 export const hasCode = (err: unknown, code: string): boolean => err instanceof GraphQLError && err.code === code
 
-const UNREACHABLE = 'Could not reach the server. Is the API running?'
+const UNREACHABLE = 'Could not reach the server. Check your connection, or try again in a few minutes.'
 const TOO_MANY_REQUESTS = 'Too many requests. Wait a few seconds and try again.'
 
 type GraphQLResponse<T> = {

@@ -28,8 +28,8 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 15 are t
 | 9 | Shared data layer | Web slice 1 | done |
 | 10 | Study session | Web slice 2 | done |
 | 11 | Browser test of the study loop | Web slice 2 | done |
-| 12 | Today page | Web slice 3 | in-progress |
-| 13 | Sign in polish | Web slice 3 | planned |
+| 12 | Today page | Web slice 3 | done |
+| 13 | Sign in polish | Web slice 3 | done |
 | 14 | Card management | Web slice 4 | planned |
 | 15 | Rename a deck | Web slice 4 | planned |
 
@@ -151,7 +151,7 @@ One automated test that drives a real browser against the real API and Postgres.
 
 ## Web slice 3: Today
 
-### 12. Today page · in-progress
+### 12. Today page · done
 A home page that answers "what should I do now?". Uses the existing `studyStats` and `decks` queries. Streaks, charts and history stay out.
 **Done when:** due now, new left today and reviewed today are easy to read, with one main action to study; having no decks, no cards, nothing due, or cards waiting each shows one clear next step; the full counts leave the header; the counts update when you come back to the tab. spec [0005](../../specs/_root/0005-today-page/index.md) · code in `apps/web/src/screens/Today*.tsx`, `apps/web/src/screens/today.ts`, `apps/web/src/layout/ReadyCount.tsx`, `apps/api/internal/review/domain/study_stats.go`
 - [x] Design it (spec): `/architect today page`
@@ -163,10 +163,12 @@ A home page that answers "what should I do now?". Uses the existing `studyStats`
 - [x] Verify it: `/check verify today page`
 - [x] Test it: `/test today page`
 
-### 13. Sign in polish · planned
+### 13. Sign in polish · done
 Bring the sign in and sign up screen to the new style, and make its messages useful to someone who did not build Tora.
-**Done when:** signing up while registration is closed clearly says so and leads back to sign in; wrong password, too many attempts, expired session and unreachable server each have a clear message, with none that asks whether the API is running; the screen works on a 375px wide phone and with a password manager.
-- [ ] Build it: `/develop sign in polish`
+**Done when:** signing up while registration is closed clearly says so and leads back to sign in; wrong password, too many attempts, expired session and unreachable server each have a clear message, with none that asks whether the API is running; the screen works on a 375px wide phone and with a password manager. code in `apps/web/src/screens/AuthScreen*`
+- [x] Build it: `/develop sign in polish`
+- [x] Verify it: `/check verify sign in polish`
+- [x] Test it: `/test sign in polish`
 
 ## Web slice 4: Manage a real collection
 
