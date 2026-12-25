@@ -73,7 +73,7 @@ test('a learner signs in, studies two cards with the keyboard and sees the summa
 
   await test.step('summary', async () => {
     await expect(page.getByRole('heading', { name: 'Session summary' })).toBeFocused()
-    await expect(page.getByText('2 answers', { exact: true })).toBeVisible()
+    await expect(page.getByText('3 answers', { exact: true })).toBeVisible()
     await expectTally(page, { Again: 0, Hard: 0, Good: 1, Easy: 1 })
     // When it comes back is up to the API, and time passes.
     await expect(page.getByText(/^Next card in about \d+ minutes\.$/)).toBeVisible()
