@@ -27,7 +27,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 15 are t
 | 8 | Pages with links | Web slice 1 | done |
 | 9 | Shared data layer | Web slice 1 | done |
 | 10 | Study session | Web slice 2 | done |
-| 11 | Browser test of the study loop | Web slice 2 | in-progress |
+| 11 | Browser test of the study loop | Web slice 2 | done |
 | 12 | Today page | Web slice 3 | planned |
 | 13 | Sign in polish | Web slice 3 | planned |
 | 14 | Card management | Web slice 4 | planned |
@@ -137,7 +137,7 @@ Make the screen you use every day fast and pleasant, and build the first shared 
 - [x] Verify it: `/check verify study session`
 - [x] Test it: `/test study session`
 
-### 11. Browser test of the study loop · in-progress
+### 11. Browser test of the study loop · done
 One automated test that drives a real browser against the real API and Postgres. Today the web tests fake the network, and the full loop test in feature 6 never opens the web app. Builds on feature 10.
 **Done when:** the test signs in, studies a card with the keyboard and reaches the summary; it includes an automated accessibility check; the built app is served with the same security headers as production, so a blocked style or image fails the test; it runs in CI. spec [0004](../../specs/_root/0004-browser-test/index.md) · code in `apps/web/e2e/`, `apps/api/cmd/browserdb/`, `.github/workflows/browser.yml`
 - [x] Design it (spec): `/architect browser test of the study loop`
@@ -146,7 +146,7 @@ One automated test that drives a real browser against the real API and Postgres.
   - [x] The checks: browser problems, the font and accessibility (AC-6, AC-7, AC-8)
   - [x] In CI and before each deploy (AC-10)
   - [x] Broken on purpose, to prove that it fails when it should (AC-1, AC-3 to AC-9)
-- [ ] Verify it: `/check verify browser test of the study loop`
+- [x] Verify it: `/check verify browser test of the study loop`
 - [x] Test it: `/test browser test of the study loop`
 
 ## Web slice 3: Today
