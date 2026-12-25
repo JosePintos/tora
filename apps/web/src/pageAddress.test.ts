@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import webTf from '../../../infrastructure/production/web.tf?raw'
+import { readSiteRules } from '../e2e/webTf.ts'
 
 // The CloudFront Function lives inside web.tf. It is tested here because it
 // decides which addresses reach this app in production, and must agree with the
-// routes. It runs as plain JavaScript, not in CloudFront's own runtime.
-const code = /"page_address"[\s\S]*?<<-JS\r?\n([\s\S]*?)\r?\n\s*JS\b/.exec(webTf)?.[1]
+// routes. That it is attached is tested in e2e/webTf.test.ts.
+const { pageAddress } = readSiteRules(webTf)
 
 function servedFor(uri: string): string {
-  if (!code) throw new Error('page_address was not found in web.tf')
-  const handler = new Function(`${code}; return handler`)() as (event: {
-    request: { uri: string }
-  }) => { uri: string }
-  return handler({ request: { uri } }).uri
+  return pageAddress({ request: { uri, headers: {} }, viewer: { ip: '192.0.2.1' } }).uri
 }
 
 // covers: AC-2
@@ -30,16 +27,4 @@ describe('page addresses in production', () => {
       expect(servedFor(uri)).toBe(uri)
     },
   )
-
-  it('is attached to the default behaviour only, so /query never reaches it', () => {
-    const uses = [...webTf.matchAll(/function_arn\s*=\s*aws_cloudfront_function\.page_address\.arn/g)]
-    const start = webTf.indexOf('default_cache_behavior {')
-    const end = webTf.indexOf('ordered_cache_behavior {')
-
-    expect(start).toBeGreaterThan(-1)
-    expect(end).toBeGreaterThan(start)
-    expect(uses).toHaveLength(1)
-    expect(uses[0].index).toBeGreaterThan(start)
-    expect(uses[0].index).toBeLessThan(end)
-  })
 })

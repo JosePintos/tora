@@ -21,10 +21,21 @@ Run these from `apps/web`:
 |---|---|
 | `pnpm dev` | Starts the dev server |
 | `pnpm test` | Runs the tests once |
+| `pnpm e2e` | Runs the browser test: builds the app, then studies two cards in a real browser with the real API |
 | `pnpm lint` | Runs ESLint |
 | `pnpm codegen` | Generates the API types again. Run it after changing the schema or a query, and commit the result |
 | `pnpm build` | Checks the types, then builds into `dist/` |
 | `pnpm preview` | Serves the built files locally, and forwards `/query` like the dev server |
+
+The browser test needs Go, the test database, and Playwright's browser, which you install once. From the repo root:
+
+```bash
+docker compose up -d postgres-test
+pnpm --filter web exec playwright install --only-shell chromium
+pnpm --filter web e2e
+```
+
+It uses its own database, `tora_browser`, and serves the app with the security headers and address rules in `infrastructure/production/web.tf`. After a failure, `test-results/` has a recording that you can open with `pnpm exec playwright show-trace <file>`.
 
 ## Where things are
 
@@ -36,5 +47,6 @@ Run these from `apps/web`:
 | `src/api/` | The GraphQL request function, the session, the shared cache and the generated types |
 | `src/screens/` | One component per page |
 | `src/test/` | Test setup and the fake API |
+| `e2e/` | The browser test and the server it uses in place of CloudFront |
 
 Conventions, testing advice and gotchas are in [AGENTS.md](AGENTS.md). In production, the web app and `/query` must share one address. The [infrastructure guide](../../infrastructure/README.md) covers that setup.
