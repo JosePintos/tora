@@ -84,11 +84,15 @@ function checkDistribution(distribution: Block) {
     throw new Error(`${distribution.path}: the site server has no custom error pages`)
   }
 
-  checkBehavior(onlyBlock(distribution, 'default_cache_behavior'), 'page_address')
+  const pages = onlyBlock(distribution, 'default_cache_behavior')
+  expectSetting(pages, 'allowed_methods', '["GET", "HEAD"]')
+  checkBehavior(pages, 'page_address')
 
   const query = onlyBlock(distribution, 'ordered_cache_behavior')
   const pattern = plainValue(query, 'path_pattern')
   if (pattern !== '/query') throw new Error(`${query.path}: path_pattern must be /query, not ${pattern}`)
+  // The only set CloudFront offers that has POST.
+  expectSetting(query, 'allowed_methods', '["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]')
   checkBehavior(query, 'viewer_ip')
 }
 
@@ -196,7 +200,15 @@ function readBlock(lines: string[], start: number, type: string, path: string): 
       i = end
       continue
     }
+    // Its closing brace, on a later line, would look like the end of this block.
+    if (!closesItsBrackets(value)) throw new Error(`${path}: ${name} must be on one line`)
     block.settings.set(name, value)
   }
   throw new Error(`${path}: has no closing brace`)
+}
+
+function closesItsBrackets(value: string): boolean {
+  // Brackets inside text or a comment don't count.
+  const code = value.replace(/"(?:[^"\\]|\\.)*"/g, '').replace(/(#|\/\/).*$/, '')
+  return (code.match(/[{[(]/g) ?? []).length === (code.match(/[}\])]/g) ?? []).length
 }

@@ -6,13 +6,13 @@ Undo each change to a file before the next step. Start Postgres first with `dock
 
 ## UI / manual
 
-- [ ] Open a pull request that touches `apps/web` → the "Study loop" job runs on Linux and passes → AC-9, AC-10
-- [ ] Make that job fail on a throwaway branch → it isn't tried again, and `browser-test-results` can be downloaded, with 7 days to live → AC-10
+- [x] Open a pull request that touches `apps/web` → the "Study loop" job runs on Linux and passes → AC-9, AC-10
+- [x] Make that job fail on a throwaway branch → it isn't tried again, and `browser-test-results` can be downloaded, with 7 days to live → AC-10
 - [ ] Start a deploy from `main` → the deploy job waits for "Browser" and doesn't start if it fails → AC-10
 
 ## Commands
 
-- [ ] `pnpm --filter web e2e` → 1 test passes, and nothing listens on ports 4300 and 4301 afterwards → AC-1, AC-2, AC-5 to AC-9
+- [ ] `pnpm --filter web e2e` → 2 tests pass, and nothing listens on ports 4300 and 4301 afterwards → AC-1, AC-2, AC-5 to AC-9
 - [ ] `pnpm --filter web test` → the tests in `e2e/webTf.test.ts` and `src/pageAddress.test.ts` pass → AC-3, AC-4
 - [ ] Stop `postgres-test`, then run the browser test → the message names `docker compose up -d postgres-test` → AC-9
 

@@ -147,7 +147,7 @@ One automated test that drives a real browser against the real API and Postgres.
   - [x] In CI and before each deploy (AC-10)
   - [x] Broken on purpose, to prove that it fails when it should (AC-1, AC-3 to AC-9)
 - [ ] Verify it: `/check verify browser test of the study loop`
-- [ ] Test it: `/test browser test of the study loop`
+- [x] Test it: `/test browser test of the study loop`
 
 ## Web slice 3: Today
 

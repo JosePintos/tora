@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { checkAccessibility } from './accessibility.ts'
-import { collectProblems } from './browserProblems.ts'
+import { collectProblems, type Problems } from './browserProblems.ts'
 import { createLearner, type Learner } from './learner.ts'
 
 const DECK = {
@@ -11,16 +11,17 @@ const DECK = {
   ],
 }
 
-// Empty from the start, for when the browser itself fails to open.
-let problems: string[] = []
+// Missing when the browser itself fails to open.
+let problems: Problems | undefined
 
 test.beforeEach(({ page }) => {
   problems = collectProblems(page)
 })
 
 // Also after a failed step, because a problem here is often the reason.
-test.afterEach(() => {
-  expect(problems, 'problems in the browser').toEqual([])
+test.afterEach(async () => {
+  await problems?.settle()
+  expect(problems?.found ?? [], 'problems in the browser').toEqual([])
 })
 
 // covers: AC-1 to AC-8

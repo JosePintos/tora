@@ -73,6 +73,7 @@ function runFunction(run: ViewerRequestFunction, req: IncomingMessage, uri: stri
 }
 
 function serveFile(req: IncomingMessage, res: ServerResponse, uri: string) {
+  // webTf.ts checks that production allows the same two.
   if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(res, 403)
   // Never the app's page instead: that would hide a missing file.
   const file = files.get(runFunction(rules.pageAddress, req, uri).uri)

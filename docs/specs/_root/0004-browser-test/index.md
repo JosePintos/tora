@@ -22,7 +22,7 @@ This spec covers scope feature 11.
 - **AC-3**: Every response carries the security headers written in `infrastructure/production/web.tf`. Changing them there changes the test, with no second copy to edit. A header setting the test doesn't understand stops the run with a clear message.
 - **AC-4**: Page addresses and `/query` are handled by the CloudFront rules in the same file. A missing file fails and never returns the app's page.
 - **AC-5**: The API runs with `APP_ENV=production`, and accepts requests only because the site server adds the origin secret and the visitor address.
-- **AC-6**: The test fails on any security policy block, uncaught script error, console error, failed request, or response with status 400 or above, even if the page looks right.
+- **AC-6**: The test fails on any security policy block, uncaught script error, console error, failed request, response with status 400 or above, or GraphQL error (these usually come with status 200), even if the page looks right.
 - **AC-7**: The test fails if the serif Japanese font doesn't load on the study page.
 - **AC-8**: An automated check finds no WCAG 2.2 A or AA violation in five states: sign in, decks, card front, answer shown, and summary. Each is checked in light and in dark mode. No rule or element is excluded.
 - **AC-9**: `pnpm --filter web e2e` does everything on Windows and Linux: build, database, servers, test and stopping the servers. It needs only Go, Node, the Playwright browser and the `postgres-test` container. It never touches the `tora` or `tora_test` databases.
@@ -58,17 +58,21 @@ Chromium -> site server 127.0.0.1:4300 -> apps/web/dist
 
 | File | Owns |
 |---|---|
-| `apps/web/e2e/study.e2e.ts` | The one test |
+| `apps/web/e2e/study.e2e.ts` | The one test of the flow |
+| `apps/web/e2e/browserProblems.e2e.ts` | Causes one problem of each kind in a real browser, to prove that the list in `browserProblems.ts` can fill |
 | `apps/web/e2e/learner.ts` | Creates the user, deck and cards through the API |
 | `apps/web/e2e/browserProblems.ts` | Collects everything in AC-6 |
 | `apps/web/e2e/accessibility.ts` | Runs axe (the accessibility checker) in both colour modes |
 | `apps/web/e2e/site.ts` | The site server. Uses only Node's own modules |
+| `apps/web/e2e/site.test.ts` | Runs the site server against a fake API. Run by Vitest |
 | `apps/web/e2e/webTf.ts` | Pure functions that take the text of `web.tf`, check what is attached, and return the headers and the two CloudFront functions. No Node imports |
 | `apps/web/e2e/webTf.test.ts` | Its unit tests, run by Vitest |
+| `apps/web/e2e/databaseAddress.test.ts` | Compares the two database addresses when the web side changes. Run by Vitest |
 | `apps/web/e2e/prepare.ts` | Runs `cmd/browserdb` and builds the API |
 | `apps/web/playwright.config.ts` | Ports, servers, settings |
 | `apps/web/tsconfig.e2e.json` | Type checks `e2e/` and `playwright.config.ts`, as part of `tsc -b`. Same as `tsconfig.node.json`, with its own `tsBuildInfoFile`, `DOM` added to `lib` (for `document.fonts`) and `vite/client` added to `types` (for `?raw` imports). Add it to `references` in `tsconfig.json` |
 | `apps/api/cmd/browserdb/main.go` | Drops, creates and migrates `tora_browser` |
+| `apps/api/cmd/browserdb/main_test.go` | Checks that both its addresses are local, and compares the database address when the API side changes |
 | `.github/workflows/browser.yml` | The CI job |
 
 `src/pageAddress.test.ts` finds the CloudFront function with a regular expression of its own. Change it to use `webTf.ts`, so only one place reads that file. Its check that `page_address` is attached moves there too.
@@ -97,14 +101,14 @@ Create the cards one after the other. `newCards` returns the oldest first, so th
 
 - `prepare.ts` builds it with `go build -o tmp/browser-api ./cmd/server` in `apps/api` (with `.exe` on Windows). `tmp/` is already ignored by git. Don't use `go run`: stopping it on Windows can leave the server running.
 - Start it with `apps/api/tmp` as its working directory. The server loads `.env` from the folder it starts in, and yours must not leak into the test.
-- Its database address is the one in `cmd/browserdb`. Keep the two constants the same, with a comment in both.
+- Its database address is the one in `cmd/browserdb`. Keep the two constants the same, with a comment in both. A test on each side compares them, because neither side's workflow runs for both files.
 
 ### The site server
 
 It copies what CloudFront does with a request, in this order:
 
 1. The path is exactly `/query`: run the `viewer_ip` function from `web.tf`, set `X-Origin-Secret` (replacing any value sent), and forward the request and its body to the API. Pass the method, the other headers and the reply through. Don't forward `Host`.
-2. Anything else: run the `page_address` function from `web.tf`, then serve that file from `dist`. Answer 403 to any method other than GET and HEAD.
+2. Anything else: run the `page_address` function from `web.tf`, then serve that file from `dist`. Answer 403 to any method other than GET and HEAD. Stop if `allowed_methods` in `web.tf` changes, for pages or for `/query`, because this server is written for the current ones.
 3. A missing file returns 403, as the private bucket does, never the app's page.
 4. Every response gets the security headers, also errors and `/query`. They replace any with the same name.
 
@@ -152,7 +156,7 @@ After the test, also when a step failed, an `afterEach` prints the list from `br
 - **The 300 ms guard:** `StudyCard` ignores ratings for 300 ms after the answer shows. The answer gets focus right after that time starts, so wait for its focus, then wait 350 ms. This is the only fixed wait, and it needs a comment. Don't press again and again until it works: a second press could rate the next card.
 - **The font:** poll `document.fonts` for a "Noto Serif JP" face whose status is `loaded`. Don't use `document.fonts.check()`, which also returns true for a font the page doesn't have.
 - **Find elements** by role, label or visible text, as in the other web tests. Two have none of their own: for the answer, expect the focused element (`:focus`) to have the text `cat`. For the ratings, find the `dl` row whose `dt` is "Good" and expect its `dd` to be 1.
-- **Problems:** listen in a `beforeEach`, before the first page opens, to `console` (type `error`), `pageerror`, `requestfailed`, and `response` with status 400 or above. Chromium reports security policy blocks as console errors. Print each with its address. This flow cancels no request, so allow no exceptions.
+- **Problems:** listen in a `beforeEach`, before the first page opens, to `console` (type `error`), `pageerror`, `requestfailed`, and `response` with status 400 or above. Also read each reply to `/query`, and list its `errors`. Before looking at the list, wait until those replies are read. Chromium reports security policy blocks as console errors. Print each with its address. This flow cancels no request, so allow no exceptions.
 
 ### Accessibility check
 
@@ -307,7 +311,7 @@ Tracer Bullet: first the thinnest test through every real part, then the checks,
 ## Follow-up
 
 - [ ] Dependabot doesn't watch the npm packages. Playwright and axe would grow old, along with everything else in `apps/web`. Consider adding the `npm` ecosystem to `.github/dependabot.yml`
-- [ ] `web.yml` doesn't run when only `web.tf` changes, although `pageAddress.test.ts` reads it. `browser.yml` covers that change in a real browser, but the unit tests still wait for the next web change
+- [x] `web.yml` now also runs when only `web.tf` changes, because the unit tests read it
 - [ ] After the build, update `apps/web/AGENTS.md` (the `e2e` command, `e2e/`, the no exceptions rule, the skill), `.claude/rules/ci.md` (`browser.yml`) and `.claude/rules/testing.md`. `/sync` owns this
 - [ ] Record the MCP servers for Playwright and axe as declined, so they aren't offered again. `/sync` owns this
 - [ ] A test at 375px wide, and one in WebKit (close to Safari on iPhone), are the next useful additions once this one is stable
