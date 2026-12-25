@@ -6,7 +6,7 @@ The browser client for Tora: sign in, decks, cards and the study screen. It talk
 
 ## Stack
 
-React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest with Testing Library and jsdom. GraphQL Code Generator writes the API types. There is no GraphQL client library or component library. The design is in [spec 0002](../../docs/specs/_root/0002-web-pages-and-data-layer/index.md).
+React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest with Testing Library and jsdom, Playwright with axe for the browser test. GraphQL Code Generator writes the API types. There is no GraphQL client library or component library. The design is in [spec 0002](../../docs/specs/_root/0002-web-pages-and-data-layer/index.md).
 
 ## Key files
 
@@ -25,6 +25,7 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
 | `src/test/api.ts` | The fake API for tests (`mockApi`, `apiError`, `deferred`) |
 | `src/test/app.tsx` | `renderApp(address)`, which opens the whole app at an address |
+| `e2e/` | The browser test, and `site.ts`, the local server that stands in for CloudFront. `webTf.ts` reads the headers and address rules from `web.tf` |
 
 ## Commands
 
@@ -34,6 +35,7 @@ Run from `apps/web`:
 pnpm dev      # forwards /query to http://localhost:8080; set TORA_API_URL to change it
 pnpm lint
 pnpm test     # Vitest, one run
+pnpm e2e      # the browser test: builds, then runs on the real API; needs Go, postgres-test and Playwright's Chromium (see README.md)
 pnpm codegen  # generates the API types again, from the schema and the queries
 pnpm build    # typechecks the app and its tests, then bundles
 ```
@@ -63,6 +65,10 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Open a page with `renderApp('/decks')`. It signs you in unless you pass `token: null`.
 - Name every GraphQL operation, because `mockApi` routes replies by that name.
 - Find elements by role or visible text, and use `userEvent` for interaction.
+- The browser test in `e2e/` studies two cards in Chromium, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
+- The browser test allows no exceptions: no retries, no ignored console errors, no excluded accessibility rules. Fix the cause instead.
+- It finds elements by their labels and text, so update it when you change the words on the sign in, decks or study pages.
+- It reads the security headers and address rules from `infrastructure/production/web.tf`. Never copy them into the test. A form that `e2e/webTf.ts` doesn't know stops the run, so teach it the new form.
 
 ## Gotchas
 
@@ -81,6 +87,8 @@ pnpm build    # typechecks the app and its tests, then bundles
 ## Agent skills
 
 - [react-router-data-mode](../../.claude/skills/react-router-data-mode/): `remix-run/agent-skills`, React Router's data mode. The conventions above override its advice on loaders, actions, `Form` and `useFetcher`.
+- [playwright-best-practices](../../.claude/skills/playwright-best-practices/): `currents-dev/playwright-best-practices-skill`, writing and debugging Playwright tests. Spec 0004 overrides its advice on retries, page objects and allowed console errors.
+- Declined: MCP servers for Playwright and axe
 - Declined: Agent Skills and MCP servers for `@fontsource/noto-serif-jp`
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

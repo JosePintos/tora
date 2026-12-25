@@ -16,6 +16,10 @@ paths:
 
 `.github/workflows/web.yml` runs on pushes to `main` and on pull requests touching `apps/web/**`, the API's `.graphqls` schema files, `infrastructure/production/web.tf` or the root pnpm files: a frozen lockfile install, a check that `pnpm codegen` changes no file, then `pnpm lint`, `pnpm test` (Vitest) and `pnpm build` (`tsc -b` plus Vite) in one job. The pnpm version is pinned in the workflow because the repo has no `packageManager` field.
 
+`.github/workflows/browser.yml` runs the browser test (`pnpm --filter web e2e`) on pushes to `main` and on pull requests touching `apps/web/**`, `apps/api/**`, `infrastructure/production/web.tf` or the root pnpm files. It has its own `postgres:17` service on port 5433 and never retries. After a failure, `browser-test-results` holds the recording for 7 days. Keep its pnpm and Node versions the same as in `web.yml`.
+
+`.github/workflows/deploy.yml` calls all three, and its deploy job needs them to pass. Going back to an older version skips them.
+
 Conventions:
 
 - Pin third-party actions to a full commit SHA with the tag in a comment. Keep `permissions: contents: read` unless a job needs more.
