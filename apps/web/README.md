@@ -1,6 +1,6 @@
 # Tora web
 
-The browser client for Tora: sign in, decks, cards, the study screen and today's stats. It is built with React 19, TypeScript and Vite, and talks only to the GraphQL API at `/query`. Its visual style is called Paper, in light and dark. So far only the study page uses it fully.
+The browser client for Tora: sign in, the Today page, decks, cards and the study screen. It is built with React 19, TypeScript and Vite, and talks only to the GraphQL API at `/query`. Its visual style is called Paper, in light and dark. So far only the Today and study pages use it fully.
 
 ## Getting started
 
@@ -42,10 +42,10 @@ It uses its own database, `tora_browser`, and serves the app with the security h
 | Path | Contents |
 |---|---|
 | `src/routes.tsx` | The address of each page, and what they all share |
-| `src/layout/` | The header and the frame of each page |
-| `src/StudyStatsBar.tsx` | Today's study counts, in the header |
+| `src/layout/` | The header, with its number of ready cards, and the frame of each page |
 | `src/api/` | The GraphQL request function, the session, the shared cache and the generated types |
-| `src/screens/` | One component per page |
+| `src/screens/` | One component per page. `today.ts` and `studySession.ts` hold the rules of the Today and study pages |
+| `src/components/` | Buttons, links that look like buttons, and the text of a card |
 | `src/test/` | Test setup and the fake API |
 | `e2e/` | The browser test and the server it uses in place of CloudFront |
 

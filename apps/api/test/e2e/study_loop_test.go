@@ -56,6 +56,15 @@ func TestStudyLoop(t *testing.T) {
 	assertQueue(t, alice, "newCards", want)
 	assertQueue(t, alice, "dueCards")
 	assertStats(t, alice, studyStats{NewLeftToday: 1, CardsByState: cardsByState{New: 1}})
+
+	// From 08:30 to midnight UTC, on the server's clock (spec 0005, AC-14).
+	var limit struct {
+		StudyStats struct{ NewCardsResetInSeconds int }
+	}
+	alice.do(t, &limit, `{ studyStats { newCardsResetInSeconds } }`, nil)
+	if got := limit.StudyStats.NewCardsResetInSeconds; got != 55_800 {
+		t.Errorf("newCardsResetInSeconds = %d, want 55800", got)
+	}
 	assertSeesNothing(t, mallory)
 
 	// Another user's deck and card look exactly like ones that don't exist.
@@ -88,11 +97,13 @@ func TestStudyLoop(t *testing.T) {
 	clock.Set(schedule.Due.Add(-time.Microsecond))
 	assertQueue(t, alice, "newCards")
 	assertQueue(t, alice, "dueCards")
+	oneSecond := 1
+	learning.NextDueInSeconds = &oneSecond
 	assertStats(t, alice, learning)
 
 	// Once it's due, it comes back, unchanged by anything Mallory tried.
 	clock.Set(schedule.Due)
-	learning.DueNow = 1
+	learning.DueNow, learning.NextDueInSeconds = 1, nil
 	assertQueue(t, alice, "newCards")
 	assertQueue(t, alice, "dueCards", want)
 	assertStats(t, alice, learning)
@@ -110,6 +121,7 @@ type cardsByState struct{ New, Learning, Review, Relearning int }
 type studyStats struct {
 	DueNow, NewLeftToday, ReviewedToday int
 	CardsByState                        cardsByState
+	NextDueInSeconds                    *int
 }
 
 // assertQueue checks that a study queue ("newCards" or "dueCards") holds
@@ -136,10 +148,13 @@ func assertStats(t *testing.T, c *client, want studyStats) {
 
 	var data struct{ StudyStats studyStats }
 	c.do(t, &data, `{ studyStats {
-		dueNow newLeftToday reviewedToday cardsByState { new learning review relearning }
+		dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } nextDueInSeconds
 	} }`, nil)
-	if data.StudyStats != want {
-		t.Errorf("studyStats = %+v, want %+v", data.StudyStats, want)
+	if got := data.StudyStats; !reflect.DeepEqual(got, want) {
+		// As JSON, because %+v prints the address of a pointer.
+		gotJSON, _ := json.Marshal(got)
+		wantJSON, _ := json.Marshal(want)
+		t.Errorf("studyStats = %s, want %s", gotJSON, wantJSON)
 	}
 }
 

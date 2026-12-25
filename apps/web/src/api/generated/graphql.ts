@@ -96,7 +96,7 @@ export type CreateDeckMutation = { createDeck: { id: string, name: string, cardC
 export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type StudyStatsQuery = { studyStats: { dueNow: number, newLeftToday: number, reviewedToday: number, cardsByState: { new: number, learning: number, review: number, relearning: number } } };
+export type StudyStatsQuery = { studyStats: { dueNow: number, newLeftToday: number, reviewedToday: number, nextDueInSeconds: number | null, newCardsResetInSeconds: number, cardsByState: { new: number, learning: number, review: number, relearning: number } } };
 
 export type StudyQueueQueryVariables = Exact<{
   first: number;
@@ -220,6 +220,8 @@ export const StudyStatsDocument = new TypedDocumentString(`
       review
       relearning
     }
+    nextDueInSeconds
+    newCardsResetInSeconds
   }
 }
     `) as unknown as TypedDocumentString<StudyStatsQuery, StudyStatsQueryVariables>;

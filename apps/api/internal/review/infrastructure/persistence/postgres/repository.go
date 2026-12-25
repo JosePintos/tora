@@ -224,6 +224,7 @@ func (r *Repository) GetStats(ctx context.Context, userID uuid.UUID, now, startO
 		return domain.StudyStats{}, err
 	}
 	return domain.StudyStats{
+		NextDue:       fromTimestamp(row.NextDue),
 		DueNow:        int(row.DueNow),
 		ReviewedToday: int(row.ReviewedToday),
 		StartedToday:  int(row.StartedToday),

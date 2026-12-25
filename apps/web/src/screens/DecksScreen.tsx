@@ -9,11 +9,6 @@ export function DecksScreen() {
 
   return (
     <Page title="Your decks">
-      <p>
-        {/* One queue across all decks: a per deck filter is post MVP. */}
-        <Link to="/study">Study now</Link>
-      </p>
-
       {!decks && !error && <p aria-busy="true">Loading decks…</p>}
 
       {error && (

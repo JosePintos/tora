@@ -54,7 +54,7 @@ export function StudySummary({ heading, text, session, action, takeFocus }: Prop
         )}
       </div>
       <p>
-        <Link to="/decks">Your decks</Link>
+        <Link to="/">Back to Today</Link>
       </p>
     </div>
   )

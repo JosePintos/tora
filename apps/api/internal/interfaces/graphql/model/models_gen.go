@@ -121,6 +121,12 @@ type StudyStats struct {
 	ReviewedToday int32 `json:"reviewedToday"`
 	// All of the user's cards, by state.
 	CardsByState *CardsByState `json:"cardsByState"`
+	// Seconds until the next reviewed card becomes due, at least 1, or null when no
+	// reviewed card is due later. Cards due already are in `dueNow` instead.
+	// A wait too long for an Int is returned as the largest Int (68 years).
+	NextDueInSeconds *int32 `json:"nextDueInSeconds,omitempty"`
+	// Seconds until the daily limit of new cards starts again, from 1 to 86400.
+	NewCardsResetInSeconds int32 `json:"newCardsResetInSeconds"`
 }
 
 type UpdateCardInput struct {

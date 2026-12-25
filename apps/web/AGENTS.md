@@ -2,7 +2,7 @@
 
 ## Overview
 
-The browser client for Tora: sign in, decks, cards and the study screen. It talks only to the GraphQL API at `/query`. The rules in the root `AGENTS.md` apply here too.
+The browser client for Tora: sign in, the Today page, decks, cards and the study screen. It talks only to the GraphQL API at `/query`. The rules in the root `AGENTS.md` apply here too.
 
 ## Stack
 
@@ -13,14 +13,14 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | File | Owns |
 |---|---|
 | `src/routes.tsx` | The route table, the signed in and signed out views, and focus when the page changes |
-| `src/layout/` | `Header` (navigation, sign out, study counts) and `Page` (`<main>`, the `h1` and the browser title) |
+| `src/layout/` | `Header` (navigation, sign out, and the number of ready cards from `ReadyCount`, except on Today and Study) and `Page` (`<main>`, the `h1` and the browser title) |
 | `src/api/graphql.ts` | The only place that calls `fetch`; error codes and messages |
 | `src/api/session.ts` | The current token and why the last session ended. The only module that reads or writes the stored token |
 | `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
 | `src/api/decks.ts`, `cards.ts`, `study.ts` | Queries, mutations, and what each change refreshes |
 | `src/api/generated/` | Generated types. Never edit them by hand |
-| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts` |
-| `src/components/` | Shared pieces: `Button`, and `CardText` for either side of a card |
+| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts` |
+| `src/components/` | Shared pieces: `Button`, `ButtonLink` (a link that looks like a button), and `CardText` for either side of a card |
 | `src/styles/tokens.css` | The Paper style's CSS variables, for light and dark |
 | `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
 | `src/test/api.ts` | The fake API for tests (`mockApi`, `apiError`, `deferred`) |
@@ -51,7 +51,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Never let the app repeat a save or send it later: keep `networkMode: 'always'` and mutation `retry: false`.
 - Write queries with `gql(...)`. After changing one, or the schema, run `pnpm codegen` and commit the result. CI fails if they differ.
 - Wrap each page in `Page`, also while it loads, so it has one `h1` and a title. Change page with `Link`, not a button.
-- The visual style is Paper, from [spec 0003](../../docs/specs/_root/0003-study-session/index.md). Use semantic HTML, CSS Modules and the variables in `tokens.css`, never a fixed colour. Text and controls must meet WCAG 2.2 AA in light and dark. Pages other than Study keep plain controls until features 13 and 14.
+- The visual style is Paper, from [spec 0003](../../docs/specs/_root/0003-study-session/index.md). Use semantic HTML, CSS Modules and the variables in `tokens.css`, never a fixed colour. Text and controls must meet WCAG 2.2 AA in light and dark. Pages other than Today and Study keep plain controls until features 13 and 14.
 - Show card text with `CardText`, which keeps line breaks and sets the font and language.
 - Shortcuts of a single key work only while focus is in their own area, never on the whole document. They ignore held keys, and any press with Ctrl, Alt or Meta.
 - Ratings can't be undone. Send every one through `rate()` in `StudyCard`, which ignores presses for 300 ms after the answer shows and while an answer saves.
@@ -67,7 +67,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Find elements by role or visible text, and use `userEvent` for interaction.
 - The browser test in `e2e/` studies two cards in Chromium, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
 - The browser test allows no exceptions: no retries, no ignored console errors, no excluded accessibility rules. Fix the cause instead.
-- It finds elements by their labels and text, so update it when you change the words on the sign in, decks or study pages.
+- It finds elements by their labels and text, so update it when you change the words on the sign in, Today, decks or study pages.
 - It reads the security headers and address rules from `infrastructure/production/web.tf`. Never copy them into the test. A form that `e2e/webTf.ts` doesn't know stops the run, so teach it the new form.
 
 ## Gotchas

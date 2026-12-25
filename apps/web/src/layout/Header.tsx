@@ -1,18 +1,18 @@
 import type { MouseEvent } from 'react'
-import { Link, NavLink, useMatch, useNavigate } from 'react-router'
+import { Link, NavLink, useNavigate } from 'react-router'
 import { endSession } from '../api/session'
-import { StudyStatsBar } from '../StudyStatsBar'
 import styles from './Header.module.css'
 import { MAIN_ID } from './mainId'
+import { ReadyCount } from './ReadyCount'
+import { useReadyCountShown } from './readyCountShown'
 
 export function Header() {
   const navigate = useNavigate()
-  // The study page has its own progress line.
-  const studying = useMatch('/study') !== null
+  const showReadyCount = useReadyCountShown()
 
   function signOut() {
     endSession('signed-out')
-    // Whoever signs in next starts from the deck list, not from this page.
+    // Whoever signs in next starts from Today, not from this page.
     navigate('/')
   }
 
@@ -27,23 +27,24 @@ export function Header() {
       <a className={styles.skip} href={`#${MAIN_ID}`} onClick={skipToContent}>
         Skip to content
       </a>
-      {/* Not `/`: its redirect would add a second /decks to the history. */}
-      <Link to="/decks">Tora</Link>
+      <Link to="/">Tora</Link>
       <nav className={styles.nav} aria-label="Main">
-        {/* `end`, or Decks would be marked as current on every deck's page too. */}
+        {/* `end`, or Today would be marked as current on every page, and Decks on
+            every deck's page. */}
+        <NavLink to="/" end>
+          Today
+        </NavLink>
         <NavLink to="/decks" end>
           Decks
         </NavLink>
-        <NavLink to="/study">Study</NavLink>
+        <NavLink to="/study">
+          Study
+          {showReadyCount && <ReadyCount />}
+        </NavLink>
       </nav>
       <button type="button" onClick={signOut}>
         Sign out
       </button>
-      {!studying && (
-        <div className={styles.stats}>
-          <StudyStatsBar />
-        </div>
-      )}
     </header>
   )
 }

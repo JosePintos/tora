@@ -12,5 +12,10 @@ import (
 func (s *ReviewService) Stats(ctx context.Context, userID uuid.UUID) (domain.StudyStats, error) {
 	// Read the clock once: a second reading could fall on the next day.
 	now := s.clock.Now()
-	return s.reviewRepository.GetStats(ctx, userID, now, domain.StartOfDay(now))
+	stats, err := s.reviewRepository.GetStats(ctx, userID, now, domain.StartOfDay(now))
+	if err != nil {
+		return domain.StudyStats{}, err
+	}
+	stats.At = now
+	return stats, nil
 }

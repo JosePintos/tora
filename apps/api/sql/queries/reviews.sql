@@ -112,12 +112,17 @@ LIMIT @max_rows;
 -- in ListDueCardSchedules, new_cards as in ListNewCards (without the daily cut)
 -- and started_today as in CountFirstReviewsSince. An integration test compares
 -- them. Like ListNewCards, it reads the card context's tables.
+--
+-- next_due is the earliest card that is still to come. Its condition is the
+-- opposite of due_now's, so a card is in one or the other, never in both. The
+-- cast is for sqlc, which can't tell the type of min() with a filter.
 -- name: GetStudyStats :one
-SELECT s.due_now, s.learning, s.review, s.relearning,
+SELECT s.due_now, s.next_due, s.learning, s.review, s.relearning,
        n.new_cards,
        r.reviewed_today, r.started_today
 FROM (
     SELECT count(*) FILTER (WHERE own.due <= @now)            AS due_now,
+           (min(own.due) FILTER (WHERE own.due > @now))::timestamptz AS next_due,
            count(*) FILTER (WHERE own.state = 'learning')     AS learning,
            count(*) FILTER (WHERE own.state = 'review')       AS review,
            count(*) FILTER (WHERE own.state = 'relearning')   AS relearning

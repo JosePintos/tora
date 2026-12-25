@@ -1,8 +1,16 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { errorMessage, hasCode } from '../api/graphql'
-import { useAnswerCard, useRefreshStudyStats, useStudyQueue, useStudyStats, type Rating } from '../api/study'
+import {
+  readyCards,
+  useAnswerCard,
+  useRefreshStudyStats,
+  useStudyQueue,
+  useStudyStats,
+  type Rating,
+} from '../api/study'
 import { Button } from '../components/Button'
 import { Page } from '../layout/Page'
+import hidden from '../styles/visuallyHidden.module.css'
 import { StudyCard } from './StudyCard'
 import styles from './StudyScreen.module.css'
 import {
@@ -46,7 +54,7 @@ export function StudyScreen() {
 
   // The cards still in the queue are ready for sure, even if the counts are older.
   // After a failed refresh, the old counts are worse than none.
-  const ready = stats.data && !stats.isError ? stats.data.dueNow + stats.data.newLeftToday : undefined
+  const ready = stats.data && !stats.isError ? readyCards(stats.data) : undefined
   const left = queue && ready !== undefined ? Math.max(ready, queue.cards.length - position) : undefined
 
   function startRound(startedAt: number) {
@@ -116,8 +124,8 @@ export function StudyScreen() {
   function currentCounts(): Counts {
     if (stats.isError) return stats.errorUpdatedAt >= roundStartedAt ? 'failed' : 'loading'
     if (!stats.data || stats.dataUpdatedAt < roundStartedAt) return 'loading'
-    const { dueNow, newLeftToday, cardsByState } = stats.data
-    return { ready: dueNow + newLeftToday, learning: cardsByState.learning + cardsByState.relearning }
+    const { cardsByState } = stats.data
+    return { ready: readyCards(stats.data), learning: cardsByState.learning + cardsByState.relearning }
   }
 
   // When the waiting cards that the summary talks about are ready. A card that
@@ -231,7 +239,7 @@ export function StudyScreen() {
         {!error && notice}
       </p>
       {view()}
-      <p className={styles.announcement} role="status">
+      <p className={hidden.visuallyHidden} role="status">
         {emptyMessage?.announcement}
       </p>
     </Page>

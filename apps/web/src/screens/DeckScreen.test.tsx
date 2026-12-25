@@ -19,7 +19,7 @@ function api(reply: (op: Operation) => Reply | Promise<Reply>): Operation[] {
   return mockApi((op) => {
     if (op.name === 'Cards') return { data: { cards: stored } }
     if (op.name === 'Decks') return { data: { decks: [{ id: 'd1', name: 'Animals', cardCount: stored.length }] } }
-    if (op.name === 'StudyStats') return studyStats()
+    if (op.name === 'StudyStats') return studyStats(1)
     return reply(op)
   })
 }
@@ -33,7 +33,7 @@ async function renderDeck() {
   const app = renderApp('/decks/d1')
   await screen.findByRole('cell', { name: '猫' })
   await screen.findByRole('heading', { name: 'Animals' })
-  await screen.findByText('Due now: 0')
+  await screen.findByRole('link', { name: 'Study, 1 card ready' })
   return app
 }
 
@@ -369,11 +369,11 @@ describe('DeckScreen', () => {
       await screen.findByLabelText('Front')
 
       await add(user)
-      expect(await screen.findByText('Due now: 1')).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Study, 1 card ready' })).toBeInTheDocument()
       late.resolve(studyStats(9))
       await new Promise((resolve) => setTimeout(resolve, 20))
 
-      expect(screen.getByText('Due now: 1')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Study, 1 card ready' })).toBeInTheDocument()
     })
   })
 
@@ -385,7 +385,7 @@ describe('DeckScreen', () => {
     const sent = mockApi((op) => {
       if (op.name === 'Cards') return failing ? apiError('RATE_LIMITED', 'Slow down.') : { data: { cards } }
       if (op.name === 'Decks') return { data: { decks: [{ id: 'd1', name: 'Animals', cardCount: 1 }] } }
-      return studyStats()
+      return studyStats(1)
     })
     await renderDeck()
 
@@ -409,7 +409,7 @@ describe('DeckScreen', () => {
     it.each(['NOT_FOUND', 'BAD_USER_INPUT'])('shows the not found page for %s', async (code) => {
       mockApi((op) => {
         if (op.name === 'Cards') return apiError(code, 'a reason')
-        return op.name === 'Decks' ? { data: { decks: [] } } : studyStats()
+        return op.name === 'Decks' ? { data: { decks: [] } } : studyStats(1)
       })
       renderApp('/decks/nope')
 
@@ -426,7 +426,7 @@ describe('DeckScreen', () => {
     const sent = mockApi((op) => {
       if (op.name === 'Cards') return gone ? apiError('NOT_FOUND') : { data: { cards: [cat] } }
       if (op.name === 'Decks') return { data: { decks: [{ id: 'd1', name: 'Animals', cardCount: 1 }] } }
-      return studyStats()
+      return studyStats(1)
     })
     await renderDeck()
 
@@ -449,7 +449,7 @@ describe('DeckScreen', () => {
     let failing = true
     mockApi((op) => {
       if (op.name === 'Cards') return { data: { cards: [cat] } }
-      if (op.name === 'StudyStats') return studyStats()
+      if (op.name === 'StudyStats') return studyStats(1)
       return failing ? apiError('RATE_LIMITED', 'Slow down.') : { data: { decks: [{ id: 'd1', name: 'Animals', cardCount: 1 }] } }
     })
     renderApp('/decks/d1')

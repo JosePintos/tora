@@ -20,3 +20,9 @@ func StartOfDay(now time.Time) time.Time {
 	year, month, day := now.UTC().Date()
 	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
+
+// EndOfDay returns when the study day containing now ends, which is when the
+// next one begins. The daily limit starts again then.
+func EndOfDay(now time.Time) time.Time {
+	return StartOfDay(now).AddDate(0, 0, 1)
+}

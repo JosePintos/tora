@@ -46,6 +46,8 @@ type ReviewRepository interface {
 	// GetStats returns the user's study counts, all taken at one moment: cards
 	// due at now, reviews made at or after startOfDay, and cards by state. They
 	// follow the same rules as ListDue, CountFirstReviewsSince and ListNew.
+	// NextDue is the earliest due time after now. At is left for the caller,
+	// who knows the time.
 	GetStats(ctx context.Context, userID uuid.UUID, now, startOfDay time.Time) (domain.StudyStats, error)
 }
 
