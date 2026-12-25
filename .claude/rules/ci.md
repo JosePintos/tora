@@ -14,7 +14,7 @@ paths:
 - **Codegen drift:** fails if `go mod tidy -diff` reports changes or if `sqlc generate` plus `go tool gqlgen generate` changes any file.
 - **Vulnerability check:** `govulncheck`, which fails only on reachable vulnerabilities.
 
-`.github/workflows/web.yml` runs on pushes to `main` and on pull requests touching `apps/web/**`, the API's `.graphqls` schema files or the root pnpm files: a frozen lockfile install, a check that `pnpm codegen` changes no file, then `pnpm lint`, `pnpm test` (Vitest) and `pnpm build` (`tsc -b` plus Vite) in one job. The pnpm version is pinned in the workflow because the repo has no `packageManager` field.
+`.github/workflows/web.yml` runs on pushes to `main` and on pull requests touching `apps/web/**`, the API's `.graphqls` schema files, `infrastructure/production/web.tf` or the root pnpm files: a frozen lockfile install, a check that `pnpm codegen` changes no file, then `pnpm lint`, `pnpm test` (Vitest) and `pnpm build` (`tsc -b` plus Vite) in one job. The pnpm version is pinned in the workflow because the repo has no `packageManager` field.
 
 Conventions:
 

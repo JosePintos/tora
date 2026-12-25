@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test'
+import { checkAccessibility } from './accessibility.ts'
+import { collectProblems, type Problems } from './browserProblems.ts'
+import { createLearner, type Learner } from './learner.ts'
+
+const DECK = {
+  name: 'Browser test',
+  cards: [
+    { front: '猫', back: 'cat' },
+    { front: '水', back: 'water' },
+  ],
+}
+
+// Missing when the browser itself fails to open.
+let problems: Problems | undefined
+
+test.beforeEach(({ page }) => {
+  problems = collectProblems(page)
+})
+
+// Also after a failed step, because a problem here is often the reason.
+test.afterEach(async () => {
+  await problems?.settle()
+  expect(problems?.found ?? [], 'problems in the browser').toEqual([])
+})
+
+// covers: AC-1 to AC-8
+test('a learner signs in, studies two cards with the keyboard and sees the summary', async ({ page, request }) => {
+  let learner: Learner
+
+  await test.step('prepare a user with two cards', async () => {
+    learner = await createLearner(request, DECK)
+  })
+
+  await test.step('sign in', async () => {
+    // No file has this address: the page rule in web.tf must answer with the app.
+    await page.goto('/study')
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(page).toHaveURL('/study')
+    await checkAccessibility(page, 'sign in')
+
+    await page.goto('/decks')
+    await page.getByLabel('Username').fill(learner.username)
+    await page.getByLabel('Password').fill(learner.password)
+    await page.getByLabel('Password').press('Enter')
+  })
+
+  await test.step('open Study from the decks', async () => {
+    await expect(page.getByRole('listitem').filter({ hasText: DECK.name })).toHaveText('Browser test (2 cards)')
+    // The counts load apart from the decks.
+    await expect(page.getByRole('list', { name: 'Study stats' })).toBeVisible()
+    await checkAccessibility(page, 'decks')
+
+    await page.getByRole('link', { name: 'Study now' }).click()
+  })
+
+  await test.step('first card: Good', async () => {
+    await expect(page.getByText('0 answered, 2 left', { exact: true })).toBeVisible()
+    await expectFront(page, '猫')
+    await expectCardFont(page)
+    await checkAccessibility(page, 'card front')
+
+    await showAnswer(page, 'cat')
+    await checkAccessibility(page, 'answer shown')
+    await rate(page, '3')
+  })
+
+  await test.step('second card: Easy', async () => {
+    await expect(page.getByText('1 answered')).toBeVisible()
+    await expectFront(page, '水')
+    await showAnswer(page, 'water')
+    await rate(page, '4')
+  })
+
+  await test.step('summary', async () => {
+    await expect(page.getByRole('heading', { name: 'Session summary' })).toBeFocused()
+    await expect(page.getByText('2 answers', { exact: true })).toBeVisible()
+    await expectTally(page, { Again: 0, Hard: 0, Good: 1, Easy: 1 })
+    // When it comes back is up to the API, and time passes.
+    await expect(page.getByText(/^Next card in about \d+ minutes\.$/)).toBeVisible()
+    await checkAccessibility(page, 'summary')
+  })
+})
+
+async function expectFront(page: Page, front: string) {
+  await expect(page.getByRole('heading', { name: front, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show answer' })).toBeFocused()
+}
+
+// Not `document.fonts.check()`: it's also true for a font the page doesn't have.
+async function expectCardFont(page: Page) {
+  const loaded = () =>
+    page.evaluate(() =>
+      [...document.fonts].some((font) => font.family.includes('Noto Serif JP') && font.status === 'loaded'),
+    )
+  await expect.poll(loaded, 'the Japanese font is loaded').toBe(true)
+}
+
+async function showAnswer(page: Page, back: string) {
+  await page.keyboard.press('Space')
+  // The answer has no role or label. It takes focus when it appears.
+  await expect(page.locator(':focus')).toHaveText(back)
+}
+
+async function rate(page: Page, key: string) {
+  // The app ignores ratings for 300 ms after the answer shows, and nothing on
+  // the page tells when that ends. Don't press until it works instead: a second
+  // press could rate the next card.
+  await page.waitForTimeout(350)
+  await page.keyboard.press(key)
+}
+
+async function expectTally(page: Page, tally: Record<string, number>) {
+  for (const [label, count] of Object.entries(tally)) {
+    const row = page.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) })
+    await expect(row.locator('dd'), label).toHaveText(String(count))
+  }
+}

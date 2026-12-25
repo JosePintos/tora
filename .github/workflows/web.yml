@@ -7,6 +7,8 @@ on:
       - "apps/web/**"
       # The web types are generated from it.
       - "apps/api/internal/interfaces/graphql/schema/**"
+      # The unit tests read production's security headers and address rules from it.
+      - "infrastructure/production/web.tf"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -16,6 +18,8 @@ on:
       - "apps/web/**"
       # The web types are generated from it.
       - "apps/api/internal/interfaces/graphql/schema/**"
+      # The unit tests read production's security headers and address rules from it.
+      - "infrastructure/production/web.tf"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

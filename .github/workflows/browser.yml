@@ -1,0 +1,108 @@
+name: Browser
+
+# One test of the study loop in a real browser, with the built web app, the real
+# API and Postgres. Design: docs/specs/_root/0004-browser-test.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "apps/api/**"
+      # The test reads production's security headers and address rules from it.
+      - "infrastructure/production/web.tf"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/browser.yml"
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "apps/api/**"
+      # The test reads production's security headers and address rules from it.
+      - "infrastructure/production/web.tf"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/browser.yml"
+  # Lets deploy.yml run this test before it ships.
+  workflow_call:
+
+# Least privilege: jobs can read the repository and nothing else.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that is still in progress.
+# When deploy.yml calls this file, github.workflow is "Deploy", so the prefix
+# keeps it from cancelling the API and web checks.
+concurrency:
+  group: browser-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Third-party actions are pinned to a full commit SHA (the tag is in the comment).
+# Tags can be moved to point at different code; a SHA cannot. To update, look up
+# the new tag's SHA, or let Dependabot do it.
+
+jobs:
+  test:
+    name: Study loop
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Same server as the postgres-test service in docker-compose.yml. The test
+    # creates its own database on it.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tora_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tora_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Keep the pnpm and Node versions the same as in web.yml.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.29.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Not cached: restoring it takes about as long as downloading it.
+      - name: Install the browser
+        run: pnpm --filter web exec playwright install --with-deps --only-shell chromium
+
+      - name: Browser test
+        run: pnpm --filter web e2e
+
+      # Anyone can download it. It holds only a made up user, whose token was
+      # signed with a secret that is gone. Open it with `playwright show-trace`.
+      - name: Keep the recording
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results
+          path: apps/web/test-results
+          retention-days: 7

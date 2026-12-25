@@ -63,6 +63,12 @@ jobs:
     if: inputs.rollback_to_version == ''
     uses: ./.github/workflows/web.yml
 
+  browser-checks:
+    name: Browser
+    needs: request
+    if: inputs.rollback_to_version == ''
+    uses: ./.github/workflows/browser.yml
+
   # Apart from the deploy job, because installing and building runs code from
   # many npm packages. Here it can't reach the secrets or AWS.
   web-build:
@@ -100,7 +106,7 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [api-checks, web-checks, web-build]
+    needs: [api-checks, web-checks, browser-checks, web-build]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production

@@ -1,0 +1,84 @@
+// Command browserdb gives the browser test an empty database with every
+// migration applied. It drops the one from the last run.
+//
+// The address is fixed and local, and no setting or .env changes it, so it can
+// only ever drop tora_browser on this machine.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/JosePintos/tora/apps/api/migrations"
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/postgres" // registers the postgres:// driver
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/jackc/pgx/v5"
+)
+
+// The postgres-test service in docker-compose.yml, with its public password.
+const (
+	serverURL = "postgres://postgres:postgres@localhost:5433/postgres?sslmode=disable" //nolint:gosec // G101: public on purpose, it only works on a local database
+	// Keep it the same as DATABASE_URL in apps/web/playwright.config.ts.
+	databaseURL = "postgres://postgres:postgres@localhost:5433/tora_browser?sslmode=disable" //nolint:gosec // G101: public on purpose, it only works on a local database
+)
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatalf("browserdb: %v", err)
+	}
+	fmt.Println("The database tora_browser is empty and migrated.")
+}
+
+func run() error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	if err := recreate(ctx); err != nil {
+		return err
+	}
+	return applyMigrations()
+}
+
+func recreate(ctx context.Context) error {
+	conn, err := pgx.Connect(ctx, serverURL)
+	if err != nil {
+		return fmt.Errorf("connect to the test Postgres. Start it with `docker compose up -d postgres-test`: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+
+	// FORCE closes connections that a stopped run left open.
+	if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS tora_browser WITH (FORCE)"); err != nil {
+		return fmt.Errorf("drop database: %w", err)
+	}
+	if _, err := conn.Exec(ctx, "CREATE DATABASE tora_browser"); err != nil {
+		return fmt.Errorf("create database: %w", err)
+	}
+	return nil
+}
+
+// applyMigrations doesn't use dbadmin.Migrate, which also creates the user
+// tora_app. Users belong to the whole Postgres server, and the dbadmin tests
+// can't drop theirs while another database still gives it rights.
+func applyMigrations() (err error) {
+	files, err := iofs.New(migrations.FS, ".")
+	if err != nil {
+		return fmt.Errorf("read migrations: %w", err)
+	}
+	m, err := migrate.NewWithSourceInstance("iofs", files, databaseURL)
+	if err != nil {
+		return fmt.Errorf("connect to tora_browser: %w", err)
+	}
+	defer func() {
+		sourceErr, databaseErr := m.Close()
+		err = errors.Join(err, sourceErr, databaseErr)
+	}()
+
+	if err := m.Up(); err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	return nil
+}

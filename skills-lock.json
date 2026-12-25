@@ -63,6 +63,13 @@
       "source": "github/awesome-copilot",
       "sourceType": "github"
     },
+    "playwright-best-practices": {
+      "commit": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
+      "computedHash": "111e9d3e9d63dea34814120fb6583c0b28ee45371662801d8e8d8bdf4b05dcb0",
+      "skillPath": "playwright-best-practices/SKILL.md",
+      "source": "currents-dev/playwright-best-practices-skill",
+      "sourceType": "github"
+    },
     "react-router-data-mode": {
       "commit": "33578aae4aa36a90c9f8f602105a1ccb0f4efe45",
       "computedHash": "5d40bb993c36820762725a90d452b2dcc6055aac7f7ecc75e592303c486247cc",

@@ -27,7 +27,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 15 are t
 | 8 | Pages with links | Web slice 1 | done |
 | 9 | Shared data layer | Web slice 1 | done |
 | 10 | Study session | Web slice 2 | done |
-| 11 | Browser test of the study loop | Web slice 2 | planned |
+| 11 | Browser test of the study loop | Web slice 2 | in-progress |
 | 12 | Today page | Web slice 3 | planned |
 | 13 | Sign in polish | Web slice 3 | planned |
 | 14 | Card management | Web slice 4 | planned |
@@ -137,10 +137,17 @@ Make the screen you use every day fast and pleasant, and build the first shared 
 - [x] Verify it: `/check verify study session`
 - [x] Test it: `/test study session`
 
-### 11. Browser test of the study loop · planned
+### 11. Browser test of the study loop · in-progress
 One automated test that drives a real browser against the real API and Postgres. Today the web tests fake the network, and the full loop test in feature 6 never opens the web app. Builds on feature 10.
-**Done when:** the test signs in, studies a card with the keyboard and reaches the summary; it includes an automated accessibility check; the built app is served with the same security headers as production, so a blocked style or image fails the test; it runs in CI.
-- [ ] Build it: `/develop browser test of the study loop`
+**Done when:** the test signs in, studies a card with the keyboard and reaches the summary; it includes an automated accessibility check; the built app is served with the same security headers as production, so a blocked style or image fails the test; it runs in CI. spec [0004](../../specs/_root/0004-browser-test/index.md) · code in `apps/web/e2e/`, `apps/api/cmd/browserdb/`, `.github/workflows/browser.yml`
+- [x] Design it (spec): `/architect browser test of the study loop`
+- [x] Build it: `/develop browser test of the study loop`
+  - [x] One thread through the built app, production's rules, the real API and a fresh database (AC-1 to AC-5, AC-9)
+  - [x] The checks: browser problems, the font and accessibility (AC-6, AC-7, AC-8)
+  - [x] In CI and before each deploy (AC-10)
+  - [x] Broken on purpose, to prove that it fails when it should (AC-1, AC-3 to AC-9)
+- [ ] Verify it: `/check verify browser test of the study loop`
+- [x] Test it: `/test browser test of the study loop`
 
 ## Web slice 3: Today
 
@@ -170,6 +177,8 @@ Fix a typo in a deck name, which is permanent today. This is the only API change
 Out of scope for the current build pass, kept so the plan stays honest.
 - **Account deletion**: let a user remove their account and data. Fine to skip while only you use the app, but build it before you invite anyone · needs a decision
 - **Delete a deck**: it reopens a race that `docs/adrs/context-integration.md` accepts only while decks cannot be deleted · needs a decision
+- **Browser test on a phone and in WebKit**: a 375px wide run, and the browser engine closest to Safari on iPhone. Wait until feature 11 is stable · from spec 0004
+- **Automatic updates for the web packages**: Dependabot covers Go, Actions, Docker and Terraform, but not npm · from spec 0004
 - **Study one deck at a time**: filter the study queue by deck
 - **Personal study settings**: your own daily limit and time zone · needs a decision
 - **Streaks and history**: progress beyond today · needs a decision
