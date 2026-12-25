@@ -27,3 +27,8 @@ paths:
 - `test/e2e` drives the production wiring over real HTTP with a real Postgres. Only the clock is replaced, so the test can move to when a card is due. The login limit uses the same clock.
 - Keep it to the main path and the ownership checks. Rules and edge cases belong in the faster tests above.
 - When you add an operation that takes a deck or card ID, add it to `assertHidden`.
+
+## Browser test
+
+- The test that opens the web app in a real browser is in `apps/web/e2e`, with its conventions in `apps/web/AGENTS.md`. It runs the real API, so a change here can break it.
+- `cmd/browserdb` gives it an empty database, `tora_browser`, next to `tora_test`. It doesn't use `dbadmin.Migrate`, which creates the user `tora_app` for the whole server and would make the `dbadmin` tests fail.

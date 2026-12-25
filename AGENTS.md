@@ -116,7 +116,7 @@ Pitfalls:
 - A golangci-lint v1 install can't read the v2 config. Install the version pinned in `.github/workflows/api.yml`.
 - On Windows, `-race` needs cgo and a C compiler, so the race detector runs only in CI.
 
-Frontend, from the repo root: `pnpm dev:web`, `pnpm build:web`, `pnpm lint:web`, `pnpm --filter web test`.
+Frontend, from the repo root: `pnpm dev:web`, `pnpm build:web`, `pnpm lint:web`, `pnpm --filter web test`, `pnpm --filter web e2e` (the browser test; needs `postgres-test`).
 
 ## Git
 
