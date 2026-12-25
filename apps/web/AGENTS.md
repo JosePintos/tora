@@ -51,7 +51,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Never let the app repeat a save or send it later: keep `networkMode: 'always'` and mutation `retry: false`.
 - Write queries with `gql(...)`. After changing one, or the schema, run `pnpm codegen` and commit the result. CI fails if they differ.
 - Wrap each page in `Page`, also while it loads, so it has one `h1` and a title. Change page with `Link`, not a button.
-- The visual style is Paper, from [spec 0003](../../docs/specs/_root/0003-study-session/index.md). Use semantic HTML, CSS Modules and the variables in `tokens.css`, never a fixed colour. Text and controls must meet WCAG 2.2 AA in light and dark. Pages other than Today and Study keep plain controls until features 13 and 14.
+- The visual style is Paper, from [spec 0003](../../docs/specs/_root/0003-study-session/index.md). Use semantic HTML, CSS Modules and the variables in `tokens.css`, never a fixed colour. Text and controls must meet WCAG 2.2 AA in light and dark. Pages other than Today, Study and sign in keep plain controls until feature 14.
 - Show card text with `CardText`, which keeps line breaks and sets the font and language.
 - Shortcuts of a single key work only while focus is in their own area, never on the whole document. They ignore held keys, and any press with Ctrl, Alt or Meta.
 - Ratings can't be undone. Send every one through `rate()` in `StudyCard`, which ignores presses for 300 ms after the answer shows and while an answer saves.
@@ -65,7 +65,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Open a page with `renderApp('/decks')`. It signs you in unless you pass `token: null`.
 - Name every GraphQL operation, because `mockApi` routes replies by that name.
 - Find elements by role or visible text, and use `userEvent` for interaction.
-- The browser test in `e2e/` studies two cards in Chromium, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
+- The browser test in `e2e/` studies two cards in Chromium, and checks Today, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
 - The browser test allows no exceptions: no retries, no ignored console errors, no excluded accessibility rules. Fix the cause instead.
 - It finds elements by their labels and text, so update it when you change the words on the sign in, Today, decks or study pages.
 - It reads the security headers and address rules from `infrastructure/production/web.tf`. Never copy them into the test. A form that `e2e/webTf.ts` doesn't know stops the run, so teach it the new form.

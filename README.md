@@ -17,7 +17,7 @@ It has a Go and GraphQL API, a React web client and a PostgreSQL database. It ru
 - **A daily pace:** up to 20 new cards a day, so a big deck doesn't bury you in reviews a week later.
 - **Stats:** what is due now, how many new cards are left today, and what you have reviewed.
 
-The MVP is complete and deployed. Public registration is closed, so to try Tora, [run it locally](#run-it-locally). The web client has its first visual style, in light and dark. So far only the study page uses it fully.
+The MVP is complete and deployed. Public registration is closed, so to try Tora, [run it locally](#run-it-locally). The web client has its first visual style, in light and dark. So far only the Today, study and sign in pages use it fully.
 
 ## Architecture
 

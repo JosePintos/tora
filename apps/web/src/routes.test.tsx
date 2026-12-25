@@ -206,6 +206,10 @@ describe('the session', () => {
     const { address } = renderApp('/decks/d1')
 
     expect(await screen.findByRole('status')).toHaveTextContent(EXPIRED)
+    // Focus lands on the heading, so a screen reader reads the reason with it.
+    const heading = screen.getByRole('heading', { name: 'Sign in' })
+    expect(heading).toHaveFocus()
+    expect(heading).toHaveAccessibleDescription(EXPIRED)
     expect(localStorage.getItem('tora.token')).toBeNull()
     expect(address()).toBe('/decks/d1')
 
@@ -237,7 +241,7 @@ describe('the session', () => {
 
     await signIn(user)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('invalid username or password')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password. Check both and try again.')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 

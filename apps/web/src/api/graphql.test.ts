@@ -5,7 +5,7 @@ import { graphql } from './graphql'
 import { endSession, getSession, startSession } from './session'
 
 const QUERY = new TypedDocumentString<{ health: string }, Record<string, never>>('query Health { health }')
-const UNREACHABLE = 'Could not reach the server. Is the API running?'
+const UNREACHABLE = 'Could not reach the server. Check your connection, or try again in a few minutes.'
 
 describe('graphql: replies that did not come from the API', () => {
   it('reports the gateway limit as too many requests', async () => {

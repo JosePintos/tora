@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { checkAccessibility } from './accessibility.ts'
 import { collectProblems, type Problems } from './browserProblems.ts'
@@ -106,6 +107,43 @@ test('Today fits a phone, even with a long deck name', async ({ page, request })
   expect((await action.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
   await checkAccessibility(page, 'today without cards, on a phone')
 })
+
+test('signing in and signing up work on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+
+  // A wrong password is left to the unit tests: the API's refusal counts as a
+  // problem in the browser, and this test allows none.
+  await test.step('the sign in form fits', async () => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'sign in, on a phone')
+  })
+
+  await test.step('a new account goes straight to Today', async () => {
+    await page.getByRole('button', { name: 'Create an account' }).click()
+    await expect(page.getByRole('heading', { name: 'Create an account' })).toBeFocused()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'sign up, on a phone')
+
+    await page.getByLabel('Username').fill(`browser-${randomUUID()}`)
+    await page.getByLabel('Password').fill(randomUUID())
+    await page.getByLabel('Password').press('Enter')
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  })
+})
+
+// For the sign in and sign up forms.
+async function expectFitsPhone(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scrolling').toBe(375)
+  for (const control of await page.locator('main input, main button').all()) {
+    expect((await control.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
+  }
+  for (const input of await page.locator('main input').all()) {
+    const size = await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+    expect(size, 'iPhones zoom in on smaller text').toBeGreaterThanOrEqual(16)
+  }
+}
 
 async function expectFront(page: Page, front: string) {
   await expect(page.getByRole('heading', { name: front, exact: true })).toBeVisible()
