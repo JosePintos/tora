@@ -12,6 +12,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/auth"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/mapper"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/model"
+	"github.com/google/uuid"
 )
 
 // CreateCard is the resolver for the createCard field.
@@ -26,11 +27,21 @@ func (r *mutationResolver) CreateCard(ctx context.Context, input model.CreateCar
 		return nil, err
 	}
 
+	var requestID *uuid.UUID
+	if input.RequestID != nil {
+		parsed, err := mapper.ParseID(*input.RequestID)
+		if err != nil {
+			return nil, err
+		}
+		requestID = &parsed
+	}
+
 	card, err := r.Container.CardService.Create(ctx, commands.CreateCardCommand{
-		UserID: userID,
-		DeckID: deckID,
-		Front:  input.Front,
-		Back:   input.Back,
+		UserID:    userID,
+		DeckID:    deckID,
+		Front:     input.Front,
+		Back:      input.Back,
+		RequestID: requestID,
 	})
 	if err != nil {
 		return nil, err

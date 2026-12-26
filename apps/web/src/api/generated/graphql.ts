@@ -20,6 +20,13 @@ export type CreateCardInput = {
   back: string;
   deckId: string;
   front: string;
+  /**
+   * A UUID you make up for this card, so that sending it again after a lost reply is safe.
+   * If a card in this deck was already created with it, createCard adds nothing: it returns
+   * that card as it is now, and ignores the front and back you sent.
+   * Without it, every call adds a card.
+   */
+  requestId?: string | null | undefined;
 };
 
 export type CreateDeckInput = {

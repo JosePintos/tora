@@ -1,0 +1,29 @@
+/* Keeps the height of one line while it is empty, so a short message doesn't
+   move the page. */
+.notice {
+  min-height: 1.5em;
+  margin: 0 0 var(--space-s);
+  padding: var(--space-s) 0;
+  border-bottom: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+
+.notice:not(:empty) {
+  border-color: var(--color-control);
+  background: var(--color-page);
+}
+
+/* Not in a low window, for example at high zoom, where it would cover the page. */
+@media (min-height: 30rem) {
+  .notice {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  /* Scrolling to a focused element keeps it clear of the message, also when a
+     long one wraps on a phone. */
+  :root:has(.notice:not(:empty)) {
+    scroll-padding-top: 8rem;
+  }
+}

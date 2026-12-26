@@ -28,12 +28,17 @@ export function mockApi(handler: (op: Operation) => Reply | Promise<Reply>): Ope
       const name = /(?:query|mutation)\s+(\w+)/.exec(body.query)?.[1] ?? ''
       const op = { name, variables: body.variables ?? {} }
       sent.push(op)
-      const reply = await handler(op)
+      const reply = await Promise.race([handler(op), aborted(init.signal)])
       const { status = 200, ...payload } = reply
       return { status, json: async () => payload }
     }),
   )
   return sent
+}
+
+// aborted rejects once the request is given up, as fetch does.
+function aborted(signal: AbortSignal | null | undefined): Promise<never> {
+  return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
 }
 
 export function apiError(code: string, message = `Server said ${code}`): Reply {

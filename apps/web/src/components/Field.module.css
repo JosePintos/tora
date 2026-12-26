@@ -1,0 +1,37 @@
+/* A label with its input or text area below. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field input,
+.field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target-size);
+  padding: 0.25rem var(--space-s);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius);
+  background: var(--color-page);
+  color: var(--color-text);
+  /* 16px or more, or iPhones zoom in when the field gets focus. */
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+/* Locked while it is being saved. Not only :read-only, which matches labels too. */
+.field :is(input, textarea):read-only {
+  color: var(--color-muted);
+}
+
+/* The line at the side marks the error without relying on colour. */
+.error {
+  margin: 0;
+  padding-left: var(--space-s);
+  border-left: 3px solid var(--color-accent);
+  overflow-wrap: anywhere;
+}

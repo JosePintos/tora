@@ -21,4 +21,16 @@ describe('Button', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
+
+  it('shows the key hint, but keeps it out of the name that is read out', () => {
+    render(
+      <Button keyHint="Control+Enter Meta+Enter" keyHintText="Ctrl+Enter">
+        Add card
+      </Button>,
+    )
+
+    const button = screen.getByRole('button', { name: 'Add card' })
+    expect(button).toHaveTextContent('Ctrl+Enter')
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter')
+  })
 })

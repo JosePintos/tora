@@ -205,7 +205,7 @@ describe('the session', () => {
     api({ Cards: () => (expired ? apiError('UNAUTHENTICATED') : { data: { cards: [] } }) })
     const { address } = renderApp('/decks/d1')
 
-    expect(await screen.findByRole('status')).toHaveTextContent(EXPIRED)
+    expect(await screen.findByText(EXPIRED)).toHaveRole('status')
     // Focus lands on the heading, so a screen reader reads the reason with it.
     const heading = screen.getByRole('heading', { name: 'Sign in' })
     expect(heading).toHaveFocus()

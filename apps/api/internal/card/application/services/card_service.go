@@ -28,7 +28,8 @@ func NewCardService(cardRepository ports.CardRepository, deckAccess ports.DeckAc
 	}
 }
 
-// Create adds a card to a deck the user owns.
+// Create adds a card to a deck the user owns. If the command repeats a request
+// that already created a card, it returns that card and adds nothing.
 func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand) (*domain.Card, error) {
 	card, err := domain.NewCard(cmd.DeckID, cmd.Front, cmd.Back)
 	if err != nil {
@@ -39,11 +40,8 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 		return nil, err
 	}
 
-	if err := s.cardRepository.Create(ctx, card); err != nil {
-		return nil, err
-	}
-
-	return card, nil
+	// The stored card, not the one built above: for a repeat they differ.
+	return s.cardRepository.Create(ctx, card, cmd.RequestID)
 }
 
 // Update replaces the front and back of a card in one of the user's decks. The
