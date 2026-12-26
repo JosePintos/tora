@@ -34,9 +34,3 @@ a {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-
-textarea {
-  width: 100%;
-  max-width: 32rem;
-  font: inherit;
-}

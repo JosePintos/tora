@@ -4,6 +4,7 @@ import { gql } from '../api/generated'
 import { errorMessage, graphql, hasCode } from '../api/graphql'
 import { startSession } from '../api/session'
 import { Button } from '../components/Button'
+import fields from '../components/Field.module.css'
 import { Page } from '../layout/Page'
 import styles from './AuthScreen.module.css'
 
@@ -111,7 +112,7 @@ export function AuthScreen({ notice }: Props) {
             <form className={styles.form} onSubmit={handleSubmit} aria-busy={submitting}>
               {/* Password managers find the fields by these names and by
                   autocomplete, so keep the ids fixed. */}
-              <div className={styles.field}>
+              <div className={fields.field}>
                 <label htmlFor="username">Username</label>
                 <input
                   id="username"
@@ -127,7 +128,7 @@ export function AuthScreen({ notice }: Props) {
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
-              <div className={styles.field}>
+              <div className={fields.field}>
                 <label htmlFor="password">Password</label>
                 <input
                   id="password"
@@ -149,7 +150,7 @@ export function AuthScreen({ notice }: Props) {
                 )}
               </div>
               {error && (
-                <p role="alert" className={styles.error}>
+                <p role="alert" className={fields.error}>
                   {error}
                 </p>
               )}

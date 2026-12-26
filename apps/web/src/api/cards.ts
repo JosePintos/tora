@@ -32,6 +32,13 @@ const DELETE_CARD = gql(`
 
 export type Card = CardsQuery['cards'][number]
 export type Sides = Pick<Card, 'front' | 'back'>
+// Two requests with the same requestId create one card.
+export type NewCard = Sides & { requestId: string }
+
+// On a weak connection a request can hang for minutes, and would keep the form
+// or the dialog locked. graphql() reports giving up as a NETWORK_ERROR.
+const GIVE_UP_AFTER_MS = 30_000
+const giveUp = () => AbortSignal.timeout(GIVE_UP_AFTER_MS)
 
 const cardsKey = (deckId: string) => ['cards', deckId] as const
 
@@ -51,9 +58,13 @@ export function useCards(deckId: string) {
 
 export function useCreateCard(deckId: string) {
   return useMutation({
-    mutationFn: async (sides: Sides) => (await graphql(CREATE_CARD, { input: { deckId, ...sides } })).createCard,
-    onSuccess: (card, _sides, _result, { client }) => {
-      writeCards(client, deckId, (cards) => [...cards.filter((c) => c.id !== card.id), card])
+    mutationFn: async (card: NewCard) =>
+      (await graphql(CREATE_CARD, { input: { deckId, ...card } }, giveUp())).createCard,
+    onSuccess: (card, _input, _result, { client }) => {
+      // A repeated request returns the card it made before, which keeps its place.
+      writeCards(client, deckId, (cards) =>
+        cards.some((c) => c.id === card.id) ? cards.map((c) => (c.id === card.id ? card : c)) : [...cards, card],
+      )
       refreshAfterCardCountChange(client, deckId)
     },
   })
@@ -62,7 +73,7 @@ export function useCreateCard(deckId: string) {
 export function useUpdateCard(deckId: string) {
   return useMutation({
     mutationFn: async ({ cardId, front, back }: { cardId: string } & Sides) =>
-      (await graphql(UPDATE_CARD, { input: { cardId, front, back } })).updateCard,
+      (await graphql(UPDATE_CARD, { input: { cardId, front, back } }, giveUp())).updateCard,
     onSuccess: (card, _input, _result, { client }) => {
       writeCards(client, deckId, (cards) => cards.map((c) => (c.id === card.id ? card : c)))
       void refresh(client, cardsKey(deckId))
@@ -74,7 +85,7 @@ export function useDeleteCard(deckId: string) {
   return useMutation({
     mutationFn: async (cardId: string) => {
       try {
-        await graphql(DELETE_CARD, { cardId })
+        await graphql(DELETE_CARD, { cardId }, giveUp())
       } catch (err) {
         // Already deleted, for example in another tab: what you asked for is done.
         if (!hasCode(err, 'NOT_FOUND')) throw err

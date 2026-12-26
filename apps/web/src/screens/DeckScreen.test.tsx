@@ -1,13 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Card } from '../api/cards'
 import { apiError, count, deferred, mockApi, studyStats, type Operation, type Reply } from '../test/api'
 import { renderApp } from '../test/app'
+import { bird, cat, dialog, dog, editFront, fronts, mutations, newFront } from '../test/deck'
 
-const cat = { id: 'c1', front: '猫', back: 'cat' }
-const dog = { id: 'c2', front: '犬', back: 'dog' }
-const bird = { id: 'c3', front: '鳥', back: 'bird' }
+// Only the text of the cards, not of the success message.
+const CARD_TEXT = { selector: 'li span' }
 
 // The cards the fake server has. A reply that saves something changes them too,
 // because the page asks for the list again after every save.
@@ -31,7 +31,7 @@ function stores(cards: Card[], data: unknown): Reply {
 
 async function renderDeck() {
   const app = renderApp('/decks/d1')
-  await screen.findByRole('cell', { name: '猫' })
+  await screen.findByText('猫', CARD_TEXT)
   await screen.findByRole('heading', { name: 'Animals' })
   await screen.findByRole('link', { name: 'Study, 1 card ready' })
   return app
@@ -40,15 +40,10 @@ async function renderDeck() {
 const EXPIRED = 'Your session has expired. Please sign in again.'
 const comeBackToTheTab = () => window.dispatchEvent(new Event('visibilitychange'))
 
-function answerConfirm(answer: boolean) {
-  const confirm = vi.fn(() => answer)
-  vi.stubGlobal('confirm', confirm)
-  return confirm
+async function deleteCat(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
+  await user.click(dialog().getByRole('button', { name: 'Delete' }))
 }
-
-const mutations = (sent: Operation[]) => sent.filter((op) => !['Cards', 'Decks', 'StudyStats'].includes(op.name))
-// The New card form has the same two labels; the edit form comes first.
-const editFront = () => screen.getAllByLabelText('Front')[0]
 
 describe('DeckScreen', () => {
   // covers: spec 0003 AC-12
@@ -57,7 +52,8 @@ describe('DeckScreen', () => {
     stored = [cat, { id: 'c4', front: '食べる\nたべる', back: 'to eat\n  (ichidan)' }]
     await renderDeck()
 
-    const [front, back] = within(screen.getAllByRole('row').at(-1)!).getAllByRole('cell')
+    // The newest card is first.
+    const [front, back] = document.querySelector('[data-card]')!.querySelectorAll('span')
     expect(front.textContent).toBe('食べる\nたべる')
     expect(back.textContent).toBe('to eat\n  (ichidan)')
   })
@@ -71,10 +67,10 @@ describe('DeckScreen', () => {
     await user.type(screen.getByLabelText('Back'), 'bird')
     await user.click(screen.getByRole('button', { name: 'Add card' }))
 
-    expect(await screen.findByRole('cell', { name: '鳥' })).toBeInTheDocument()
+    expect(await screen.findByText('鳥', CARD_TEXT)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Front')).toHaveValue(''))
     expect(mutations(sent)).toEqual([
-      { name: 'CreateCard', variables: { input: { deckId: 'd1', front: '鳥', back: 'bird' } } },
+      { name: 'CreateCard', variables: { input: { deckId: 'd1', front: '鳥', back: 'bird', requestId: expect.any(String) } } },
     ])
   })
 
@@ -105,9 +101,9 @@ describe('DeckScreen', () => {
       await user.type(editFront(), '子猫')
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      expect(await screen.findByRole('cell', { name: '子猫' })).toBeInTheDocument()
-      expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument()
-      expect(screen.getByRole('cell', { name: '犬' })).toBeInTheDocument()
+      expect(await screen.findByText('子猫', CARD_TEXT)).toBeInTheDocument()
+      expect(screen.queryByText('猫', CARD_TEXT)).not.toBeInTheDocument()
+      expect(screen.getByText('犬', CARD_TEXT)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Edit 子猫 (cat)' })).toHaveFocus()
       expect(mutations(sent)).toEqual([
         { name: 'UpdateCard', variables: { input: { cardId: 'c1', front: '子猫', back: 'cat' } } },
@@ -123,7 +119,7 @@ describe('DeckScreen', () => {
       await user.type(editFront(), 'x')
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-      expect(screen.getByRole('cell', { name: '猫' })).toBeInTheDocument()
+      expect(screen.getByText('猫', CARD_TEXT)).toBeInTheDocument()
       expect(mutations(sent)).toEqual([])
     })
 
@@ -157,12 +153,12 @@ describe('DeckScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-      await waitFor(() => expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByText('猫', CARD_TEXT)).not.toBeInTheDocument())
       expect(screen.getByText('1 card')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Animals' })).toHaveFocus()
     })
 
-    it('disables Save and Cancel while saving, so a double click cannot save twice', async () => {
+    it('locks the form while saving, so a double click cannot save twice', async () => {
       const user = userEvent.setup()
       const pending = deferred<Reply>()
       const sent = api(() => pending.promise)
@@ -171,8 +167,10 @@ describe('DeckScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Edit 猫 (cat)' }))
       await user.dblClick(screen.getByRole('button', { name: 'Save' }))
 
-      expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true')
+      expect(editFront()).toHaveAttribute('readonly')
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument()
       expect(mutations(sent)).toHaveLength(1)
 
       pending.resolve({ data: { updateCard: cat } })
@@ -187,35 +185,26 @@ describe('DeckScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Edit 猫 (cat)' }))
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      expect(await screen.findByRole('status')).toHaveTextContent(EXPIRED)
+      expect(await screen.findByText(EXPIRED)).toHaveRole('status')
     })
   })
 
   // You click, then start typing elsewhere before the server answers.
-  it.each([
-    { action: 'delete', after: [dog], data: { deleteCard: 'c1' } },
-    { action: 'edit', after: [{ ...cat, back: 'kitty' }, dog], data: { updateCard: { ...cat, back: 'kitty' } } },
-  ])('does not steal focus when a slow $action finishes while you type', async ({ action, after, data }) => {
+  it('does not steal focus when a slow edit finishes while you type', async () => {
     const user = userEvent.setup()
-    answerConfirm(true)
     const pending = deferred<Reply>()
     api(() => pending.promise)
     await renderDeck()
-    if (action === 'delete') {
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-    } else {
-      await user.click(screen.getByRole('button', { name: 'Edit 猫 (cat)' }))
-      await user.click(screen.getByRole('button', { name: 'Save' }))
-    }
-    const newCardFront = screen.getAllByLabelText('Front').at(-1)!
-    await user.type(newCardFront, '鳥')
+    await user.click(screen.getByRole('button', { name: 'Edit 猫 (cat)' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.type(newFront(), '鳥')
 
-    pending.resolve(stores(after, data))
-    await waitFor(() => expect(screen.queryByRole('cell', { name: 'cat' })).not.toBeInTheDocument())
-    if (action === 'edit') await screen.findByRole('cell', { name: 'kitty' })
+    const kitty = { ...cat, back: 'kitty' }
+    pending.resolve(stores([kitty, dog], { updateCard: kitty }))
+    await screen.findByText('kitty', CARD_TEXT)
 
-    expect(newCardFront).toHaveFocus()
-    expect(newCardFront).toHaveValue('鳥')
+    expect(newFront()).toHaveFocus()
+    expect(newFront()).toHaveValue('鳥')
   })
 
   it('names buttons by both sides and cuts long text', async () => {
@@ -228,88 +217,6 @@ describe('DeckScreen', () => {
 
     expect(await screen.findByRole('button', { name: 'Edit 橋 (bridge)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: `Edit 橋 (${'長'.repeat(30)}…)` })).toBeInTheDocument()
-  })
-
-  describe('deleting a card', () => {
-    it('asks first, then removes the card', async () => {
-      const user = userEvent.setup()
-      const confirm = answerConfirm(true)
-      const sent = api(() => stores([dog], { deleteCard: 'c1' }))
-      await renderDeck()
-
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-
-      await waitFor(() => expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument())
-      expect(screen.getByText('1 card')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Animals' })).toHaveFocus()
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('review history'))
-      expect(mutations(sent)).toEqual([{ name: 'DeleteCard', variables: { cardId: 'c1' } }])
-    })
-
-    it('sends nothing when you say no', async () => {
-      const user = userEvent.setup()
-      answerConfirm(false)
-      const sent = api(() => ({}))
-      await renderDeck()
-
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-
-      expect(screen.getByRole('cell', { name: '猫' })).toBeInTheDocument()
-      expect(mutations(sent)).toEqual([])
-    })
-
-    it('disables the row while deleting, so a double click cannot delete twice', async () => {
-      const user = userEvent.setup()
-      answerConfirm(true)
-      const pending = deferred<Reply>()
-      api(() => pending.promise)
-      await renderDeck()
-
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-
-      expect(screen.getByRole('button', { name: 'Delete 猫 (cat)' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Edit 猫 (cat)' })).toBeDisabled()
-    })
-
-    it('removes the row when the card was already deleted elsewhere', async () => {
-      const user = userEvent.setup()
-      answerConfirm(true)
-      api(() => {
-        stored = [dog]
-        return apiError('NOT_FOUND', 'card not found')
-      })
-      await renderDeck()
-
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-
-      await waitFor(() => expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument())
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    })
-
-    it('asks you to sign in when the session has expired', async () => {
-      const user = userEvent.setup()
-      answerConfirm(true)
-      api(() => apiError('UNAUTHENTICATED'))
-      await renderDeck()
-
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-
-      expect(await screen.findByRole('status')).toHaveTextContent(EXPIRED)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    })
-
-    it('keeps the card and shows the error when deleting fails', async () => {
-      const user = userEvent.setup()
-      answerConfirm(true)
-      api(() => apiError('INTERNAL_SERVER_ERROR', 'Something broke.'))
-      await renderDeck()
-
-      await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
-
-      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't delete the card: Something broke.")
-      expect(screen.getByRole('cell', { name: '猫' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Delete 猫 (cat)' })).toBeEnabled()
-    })
   })
 
   // covers: AC-8
@@ -327,14 +234,13 @@ describe('DeckScreen', () => {
       { change: 'a delete that fails', refreshed: false, reply: () => apiError('INTERNAL_SERVER_ERROR') },
     ])('after $change: $refreshed', async ({ change, refreshed, reply }) => {
       const user = userEvent.setup()
-      answerConfirm(true)
       const sent = api(reply)
       await renderDeck()
       const names = ['Cards', 'Decks', 'StudyStats']
       const before = names.map((name) => count(sent, name))
 
       if (change === 'adding a card') await add(user)
-      else await user.click(screen.getByRole('button', { name: 'Delete 猫 (cat)' }))
+      else await deleteCat(user)
       await waitFor(() => expect(mutations(sent)).toHaveLength(1))
       await new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -346,7 +252,7 @@ describe('DeckScreen', () => {
       api(() => stores([cat, dog, bird], { createCard: bird }))
       await renderDeck()
       await add(user)
-      await screen.findByRole('cell', { name: '鳥' })
+      await screen.findByText('鳥', CARD_TEXT)
 
       await user.click(screen.getByRole('link', { name: '← All decks' }))
 
@@ -393,14 +299,14 @@ describe('DeckScreen', () => {
     comeBackToTheTab()
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh the cards: Slow down.")
-    expect(screen.getByRole('cell', { name: '猫' })).toBeInTheDocument()
+    expect(screen.getByText('猫', CARD_TEXT)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add card' })).toBeEnabled()
     expect(count(sent, 'Cards')).toBe(2) // RATE_LIMITED is not retried
 
     failing = false
     cards = [cat, dog]
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('cell', { name: '犬' })).toBeInTheDocument()
+    expect(await screen.findByText('犬', CARD_TEXT)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -434,7 +340,7 @@ describe('DeckScreen', () => {
     comeBackToTheTab()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
-    expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument()
+    expect(screen.queryByText('猫', CARD_TEXT)).not.toBeInTheDocument()
 
     // The counts do refresh, which shows that coming back was noticed.
     const stats = count(sent, 'StudyStats')
@@ -456,7 +362,7 @@ describe('DeckScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the deck's name: Slow down.")
     expect(screen.getByRole('heading', { level: 1, name: 'Deck' })).toBeInTheDocument()
-    expect(await screen.findByRole('cell', { name: '猫' })).toBeInTheDocument()
+    expect(await screen.findByText('猫', CARD_TEXT)).toBeInTheDocument()
 
     failing = false
     await user.click(screen.getByRole('button', { name: 'Try again' }))
@@ -489,7 +395,7 @@ describe('DeckScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument()
+      expect(screen.queryByText('猫', CARD_TEXT)).not.toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Animals' })).toHaveFocus()
     })
 
@@ -507,18 +413,11 @@ describe('DeckScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
       expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('cell', { name: '猫' })).not.toBeInTheDocument()
+      expect(screen.queryByText('猫', CARD_TEXT)).not.toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Animals' })).toHaveFocus()
       await waitFor(() => expect(names.map((name) => count(sent, name))).toEqual(before.map((n) => n + 1)))
       expect(mutations(sent)).toEqual([])
     })
-
-    // What each row of the table shows: the front, or the text in its form.
-    const fronts = () =>
-      screen
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => row.querySelector('textarea')?.value ?? row.querySelector('td')?.textContent)
 
     it('keeps the form at its place between the other cards', async () => {
       const user = userEvent.setup()
@@ -531,7 +430,7 @@ describe('DeckScreen', () => {
       comeBackToTheTab()
 
       await screen.findByText('2 cards')
-      expect(fronts()).toEqual(['猫', '犬', '鳥'])
+      expect(fronts()).toEqual(['鳥', '犬', '猫'])
     })
 
     it('keeps the form above the next card when a card before it was deleted too', async () => {
@@ -541,11 +440,11 @@ describe('DeckScreen', () => {
       await renderDeck()
       await user.click(screen.getByRole('button', { name: 'Edit 犬 (dog)' }))
 
-      stored = [bird]
+      stored = [cat]
       comeBackToTheTab()
 
       await screen.findByText('1 card')
-      expect(fronts()).toEqual(['犬', '鳥'])
+      expect(fronts()).toEqual(['犬', '猫'])
     })
 
     it('keeps the second form at its place when you close the first', async () => {
@@ -553,16 +452,16 @@ describe('DeckScreen', () => {
       api(() => ({}))
       stored = [cat, dog, bird]
       await renderDeck()
-      await user.click(screen.getByRole('button', { name: 'Edit 猫 (cat)' }))
+      await user.click(screen.getByRole('button', { name: 'Edit 鳥 (bird)' }))
       await user.click(screen.getByRole('button', { name: 'Edit 犬 (dog)' }))
-      stored = [bird]
+      stored = [cat]
       comeBackToTheTab()
       await screen.findByText('1 card')
-      expect(fronts()).toEqual(['猫', '犬', '鳥'])
+      expect(fronts()).toEqual(['鳥', '犬', '猫'])
 
       await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0])
 
-      expect(fronts()).toEqual(['犬', '鳥'])
+      expect(fronts()).toEqual(['犬', '猫'])
     })
   })
 })

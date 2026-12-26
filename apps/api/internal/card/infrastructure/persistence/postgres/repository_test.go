@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -54,7 +55,7 @@ func TestCreateAndListCards(t *testing.T) {
 	}
 
 	for _, card := range []*domain.Card{first, second, other} {
-		if err := repo.Create(context.Background(), card); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}
@@ -73,6 +74,122 @@ func TestCreateAndListCards(t *testing.T) {
 	if cards[0].Front != "猫" || cards[0].Back != "cat" || cards[0].DeckID != deckID {
 		t.Fatalf("card fields not mapped correctly: %+v", cards[0])
 	}
+}
+
+// covers: spec 0006 AC-6
+func TestCreate_RequestID(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(queries)
+	ctx := context.Background()
+
+	create := func(t *testing.T, deckID uuid.UUID, front string, requestID *uuid.UUID) *domain.Card {
+		t.Helper()
+		card, err := domain.NewCard(deckID, front, "back")
+		if err != nil {
+			t.Fatalf("failed to build card: %v", err)
+		}
+		stored, err := repo.Create(ctx, card, requestID)
+		if err != nil {
+			t.Fatalf("failed to create card: %v", err)
+		}
+		return stored
+	}
+	expectCards := func(t *testing.T, deckID uuid.UUID, want int) {
+		t.Helper()
+		cards, err := repo.ListByDeck(ctx, deckID)
+		if err != nil {
+			t.Fatalf("failed to list cards: %v", err)
+		}
+		if len(cards) != want {
+			t.Fatalf("expected %d cards in the deck, got %d", want, len(cards))
+		}
+	}
+
+	t.Run("a repeat returns the first card and ignores its own text", func(t *testing.T) {
+		deckID, requestID := createDeck(t, queries), uuid.New()
+		first := create(t, deckID, "猫", &requestID)
+		if repeat := create(t, deckID, "犬", &requestID); *repeat != *first {
+			t.Fatalf("expected %+v, got %+v", first, repeat)
+		}
+		expectCards(t, deckID, 1)
+	})
+
+	t.Run("repeats at the same moment create one card", func(t *testing.T) {
+		deckID, requestID := createDeck(t, queries), uuid.New()
+		const requests = 8
+		ids, errs := make([]uuid.UUID, requests), make([]error, requests)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := range requests {
+			card, err := domain.NewCard(deckID, "猫", "cat")
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			wg.Go(func() {
+				<-start
+				stored, err := repo.Create(ctx, card, &requestID)
+				if err != nil {
+					errs[i] = err
+					return
+				}
+				ids[i] = stored.ID
+			})
+		}
+		close(start)
+		wg.Wait()
+
+		for i := range requests {
+			if errs[i] != nil {
+				t.Fatalf("request %d failed: %v", i, errs[i])
+			}
+			if ids[i] != ids[0] {
+				t.Fatalf("expected every reply to have card %v, got %v", ids[0], ids[i])
+			}
+		}
+		expectCards(t, deckID, 1)
+	})
+
+	t.Run("the same ID in two decks creates two cards", func(t *testing.T) {
+		deckA, deckB, requestID := createDeck(t, queries), createDeck(t, queries), uuid.New()
+		a, b := create(t, deckA, "猫", &requestID), create(t, deckB, "猫", &requestID)
+		if a.ID == b.ID || a.DeckID != deckA || b.DeckID != deckB {
+			t.Fatalf("expected one card in each deck, got %+v and %+v", a, b)
+		}
+	})
+
+	t.Run("cards without an ID never clash", func(t *testing.T) {
+		deckID := createDeck(t, queries)
+		create(t, deckID, "猫", nil)
+		create(t, deckID, "猫", nil)
+		expectCards(t, deckID, 2)
+	})
+
+	t.Run("a repeat after an edit returns the edited text", func(t *testing.T) {
+		deckID, requestID := createDeck(t, queries), uuid.New()
+		card := create(t, deckID, "猫", &requestID)
+		if err := card.Edit("子猫", "kitten"); err != nil {
+			t.Fatalf("failed to edit card: %v", err)
+		}
+		if found, err := repo.Update(ctx, card); err != nil || !found {
+			t.Fatalf("failed to update card: %v, %v", found, err)
+		}
+		if repeat := create(t, deckID, "猫", &requestID); repeat.ID != card.ID || repeat.Front != "子猫" || repeat.Back != "kitten" {
+			t.Fatalf("expected the edited card, got %+v", repeat)
+		}
+	})
+
+	t.Run("a repeat after a delete creates the card again", func(t *testing.T) {
+		deckID, requestID := createDeck(t, queries), uuid.New()
+		first := create(t, deckID, "猫", &requestID)
+		if found, err := repo.Delete(ctx, first.ID); err != nil || !found {
+			t.Fatalf("failed to delete card: %v, %v", found, err)
+		}
+		if again := create(t, deckID, "猫", &requestID); again.ID == first.ID {
+			t.Fatal("expected a new card, got the deleted one's ID")
+		}
+		expectCards(t, deckID, 1)
+	})
 }
 
 func TestListByDeck_EmptyDeckReturnsEmptySlice(t *testing.T) {
@@ -113,7 +230,7 @@ func TestListByDecks(t *testing.T) {
 		t.Fatalf("failed to build card: %v", err)
 	}
 	for _, card := range []*domain.Card{a2, b1, a1, other} {
-		if err := repo.Create(context.Background(), card); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}
@@ -149,7 +266,7 @@ func TestCountByDecks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		if err := repo.Create(context.Background(), card); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}
@@ -192,7 +309,7 @@ func TestGetByID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
-	if err := repo.Create(context.Background(), card); err != nil {
+	if _, err := repo.Create(context.Background(), card, nil); err != nil {
 		t.Fatalf("failed to create card: %v", err)
 	}
 
@@ -222,7 +339,7 @@ func TestListByIDs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		if err := repo.Create(context.Background(), card); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 		ids = append(ids, card.ID)
@@ -274,7 +391,7 @@ func TestUpdateAndDeleteCard(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		if err := repo.Create(ctx, card); err != nil {
+		if _, err := repo.Create(ctx, card, nil); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 		reviewCard(t, queries, learner, pgtype.UUID{Bytes: card.ID, Valid: true})

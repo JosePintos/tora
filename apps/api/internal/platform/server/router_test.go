@@ -310,6 +310,7 @@ func TestRouter_ErrorResponses(t *testing.T) {
 
 type mockCardRepository struct {
 	created          []*carddomain.Card
+	requestIDs       []*uuid.UUID
 	listByDeckCalls  int
 	listByDecksCalls int
 	listByIDsCalls   int
@@ -364,9 +365,10 @@ func (m *mockCardRepository) ListByIDs(_ context.Context, ids []uuid.UUID) ([]*c
 	return result, nil
 }
 
-func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card) error {
+func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card, requestID *uuid.UUID) (*carddomain.Card, error) {
 	m.created = append(m.created, card)
-	return nil
+	m.requestIDs = append(m.requestIDs, requestID)
+	return card, nil
 }
 
 func (m *mockCardRepository) Update(_ context.Context, card *carddomain.Card) (bool, error) {
@@ -456,6 +458,10 @@ func TestRouter_CardErrors(t *testing.T) {
 		return `mutation { createCard(input: { deckId: "` + deckID + `", front: "猫", back: "cat" }) { id } }`
 	}
 
+	createWithRequestID := func(deckID uuid.UUID, requestID string) string {
+		return `mutation { createCard(input: { deckId: "` + deckID.String() + `", front: "猫", back: "cat", requestId: "` + requestID + `" }) { id } }`
+	}
+
 	tests := []struct {
 		name        string
 		token       string
@@ -463,6 +469,8 @@ func TestRouter_CardErrors(t *testing.T) {
 		wantCode    string
 		wantMessage string
 	}{
+		{"create with malformed request id", "valid", createWithRequestID(ownDeck, "not-a-uuid"), "BAD_USER_INPUT", "invalid id"},
+		{"create in another user's deck with a request id", "valid", createWithRequestID(strangersDeck, uuid.NewString()), "NOT_FOUND", "deck not found"},
 		{"create without token", "", createCard(ownDeck.String()), "UNAUTHENTICATED", "unauthenticated"},
 		{"create in another user's deck", "valid", createCard(strangersDeck.String()), "NOT_FOUND", "deck not found"},
 		{"create in a missing deck looks the same", "valid", createCard(missingDeck.String()), "NOT_FOUND", "deck not found"},
@@ -523,6 +531,25 @@ func TestRouter_CreateAndListCards(t *testing.T) {
 	listed := post(`{ cards(deckId: "` + deckID.String() + `") { id front } }`)["cards"].([]any)
 	if len(listed) != 1 || listed[0].(map[string]any)["id"] != created["id"] {
 		t.Fatalf("expected the created card to be listed, got %v", listed)
+	}
+}
+
+// covers: spec 0006 AC-6
+func TestRouter_CreateCardPassesTheRequestID(t *testing.T) {
+	caller, deckID, requestID := uuid.New(), uuid.New(), uuid.New()
+	cards := &mockCardRepository{}
+	router := newCardTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller}, cards)
+	create := func(extra string) string {
+		return `mutation { createCard(input: { deckId: "` + deckID.String() + `", front: "猫", back: "cat"` + extra + ` }) { id } }`
+	}
+
+	var out any
+	postData(t, router, create(`, requestId: "`+requestID.String()+`"`), &out)
+	postData(t, router, create(`, requestId: null`), &out)
+	postData(t, router, create(""), &out)
+
+	if got := cards.requestIDs; len(got) != 3 || got[0] == nil || *got[0] != requestID || got[1] != nil || got[2] != nil {
+		t.Fatalf("expected request IDs [%v nil nil], got %v", requestID, got)
 	}
 }
 

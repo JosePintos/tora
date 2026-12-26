@@ -62,8 +62,27 @@ describe('DecksScreen: creating a deck', () => {
 
     expect(await screen.findByRole('link', { name: 'Verbs' })).toHaveAttribute('href', '/decks/d2')
     expect(screen.getByLabelText('Name')).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Create deck' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Create deck' })).toHaveAttribute('aria-disabled', 'false')
     await waitFor(() => expect(count(sent, 'Decks')).toBe(2))
+  })
+
+  it('creates one deck when you submit again while it sends', async () => {
+    const user = userEvent.setup()
+    const reply = deferred<Reply>()
+    const sent = api([list(kana), list(kana, verbs)], () => reply.promise)
+    renderApp('/decks')
+    await screen.findByRole('link', { name: 'Kana' })
+
+    await user.type(screen.getByLabelText('Name'), 'Verbs')
+    await user.dblClick(screen.getByRole('button', { name: 'Create deck' }))
+    // The button stays clickable, so that it keeps focus. Only the guard stops a repeat.
+    expect(screen.getByRole('button', { name: 'Creating…' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
+    await user.type(screen.getByLabelText('Name'), '{Enter}')
+
+    reply.resolve({ data: { createDeck: verbs } })
+    expect(await screen.findByRole('link', { name: 'Verbs' })).toBeInTheDocument()
+    expect(count(sent, 'CreateDeck')).toBe(1)
   })
 })
 

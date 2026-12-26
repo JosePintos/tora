@@ -8,7 +8,10 @@ import (
 )
 
 type CardRepository interface {
-	Create(ctx context.Context, card *domain.Card) error
+	// Create stores the card and returns it as stored. If a card in the same deck
+	// was already created with this requestID, it stores nothing and returns that
+	// card, as it is now. A nil requestID always creates a card.
+	Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error)
 	// Update stores the card's front and back. It returns false if the card
 	// doesn't exist.
 	Update(ctx context.Context, card *domain.Card) (bool, error)

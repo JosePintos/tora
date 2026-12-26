@@ -53,6 +53,11 @@ type CreateCardInput struct {
 	DeckID string `json:"deckId"`
 	Front  string `json:"front"`
 	Back   string `json:"back"`
+	// A UUID you make up for this card, so that sending it again after a lost reply is safe.
+	// If a card in this deck was already created with it, createCard adds nothing: it returns
+	// that card as it is now, and ignores the front and back you sent.
+	// Without it, every call adds a card.
+	RequestID *string `json:"requestId,omitempty"`
 }
 
 type CreateDeckInput struct {

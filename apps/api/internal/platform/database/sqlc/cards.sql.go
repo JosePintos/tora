@@ -47,9 +47,10 @@ func (q *Queries) CountCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) 
 }
 
 const createCard = `-- name: CreateCard :one
-INSERT INTO cards (id, deck_id, front, back, created_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, deck_id, front, back, created_at
+INSERT INTO cards (id, deck_id, front, back, created_at, request_id)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
+RETURNING id, deck_id, front, back, created_at, request_id
 `
 
 type CreateCardParams struct {
@@ -58,8 +59,12 @@ type CreateCardParams struct {
 	Front     string
 	Back      string
 	CreatedAt pgtype.Timestamptz
+	RequestID pgtype.UUID
 }
 
+// A repeat of a request returns the card that the first one created. One
+// statement, because two repeats at the same moment would both pass a check
+// first. The update changes nothing: DO NOTHING would return no row.
 func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, error) {
 	row := q.db.QueryRow(ctx, createCard,
 		arg.ID,
@@ -67,6 +72,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		arg.Front,
 		arg.Back,
 		arg.CreatedAt,
+		arg.RequestID,
 	)
 	var i Card
 	err := row.Scan(
@@ -75,6 +81,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.Front,
 		&i.Back,
 		&i.CreatedAt,
+		&i.RequestID,
 	)
 	return i, err
 }
@@ -95,7 +102,7 @@ func (q *Queries) DeleteCard(ctx context.Context, id pgtype.UUID) (int64, error)
 }
 
 const getCardByID = `-- name: GetCardByID :one
-SELECT id, deck_id, front, back, created_at
+SELECT id, deck_id, front, back, created_at, request_id
 FROM cards
 WHERE id = $1
 `
@@ -109,12 +116,13 @@ func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error)
 		&i.Front,
 		&i.Back,
 		&i.CreatedAt,
+		&i.RequestID,
 	)
 	return i, err
 }
 
 const listCardsByDeck = `-- name: ListCardsByDeck :many
-SELECT id, deck_id, front, back, created_at
+SELECT id, deck_id, front, back, created_at, request_id
 FROM cards
 WHERE deck_id = $1
 ORDER BY created_at ASC, id ASC
@@ -136,6 +144,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID pgtype.UUID) ([]Ca
 			&i.Front,
 			&i.Back,
 			&i.CreatedAt,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}
@@ -148,7 +157,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID pgtype.UUID) ([]Ca
 }
 
 const listCardsByDecks = `-- name: ListCardsByDecks :many
-SELECT id, deck_id, front, back, created_at
+SELECT id, deck_id, front, back, created_at, request_id
 FROM cards
 WHERE deck_id = ANY($1::uuid[])
 ORDER BY deck_id, created_at ASC, id ASC
@@ -171,6 +180,7 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 			&i.Front,
 			&i.Back,
 			&i.CreatedAt,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}
@@ -183,7 +193,7 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 }
 
 const listCardsByIDs = `-- name: ListCardsByIDs :many
-SELECT id, deck_id, front, back, created_at
+SELECT id, deck_id, front, back, created_at, request_id
 FROM cards
 WHERE id = ANY($1::uuid[])
 `
@@ -204,6 +214,7 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 			&i.Front,
 			&i.Back,
 			&i.CreatedAt,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}

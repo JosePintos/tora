@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { endSession } from '../api/session'
+import { Button } from '../components/Button'
 import styles from './Header.module.css'
 import { MAIN_ID } from './mainId'
 import { ReadyCount } from './ReadyCount'
@@ -42,9 +43,7 @@ export function Header() {
           {showReadyCount && <ReadyCount />}
         </NavLink>
       </nav>
-      <button type="button" onClick={signOut}>
-        Sign out
-      </button>
+      <Button onClick={signOut}>Sign out</Button>
     </header>
   )
 }

@@ -14,6 +14,7 @@ type Card struct {
 	Front     string
 	Back      string
 	CreatedAt pgtype.Timestamptz
+	RequestID pgtype.UUID
 }
 
 type CardSchedule struct {

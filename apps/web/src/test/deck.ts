@@ -1,0 +1,78 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { Card } from '../api/cards'
+import { mockApi, studyStats, type Operation, type Reply } from './api'
+import { renderApp } from './app'
+
+// Helpers for tests of the deck page.
+
+export const cat = { id: 'c1', front: '猫', back: 'cat' }
+export const dog = { id: 'c2', front: '犬', back: 'dog' }
+export const bird = { id: 'c3', front: '鳥', back: 'bird' }
+
+// deckApi is a small server: it keeps the cards, and every change works. With
+// `reply`, a test answers a change itself; undefined lets the server do it.
+export function deckApi(cards: Card[], reply: (op: Operation) => Reply | Promise<Reply> | undefined = () => undefined) {
+  const server = { cards, sent: [] as Operation[] }
+  let added = 0
+  server.sent = mockApi((op) => {
+    if (op.name === 'Cards') return { data: { cards: server.cards } }
+    if (op.name === 'Decks') {
+      return { data: { decks: [{ id: 'd1', name: 'Animals', cardCount: server.cards.length }] } }
+    }
+    if (op.name === 'StudyStats') return studyStats(1)
+    return reply(op) ?? change(op)
+  })
+
+  function change({ name, variables }: Operation): Reply {
+    const input = variables.input as { cardId: string; front: string; back: string }
+    if (name === 'CreateCard') {
+      const card = { id: `new-${++added}`, front: input.front, back: input.back }
+      server.cards = [...server.cards, card]
+      return { data: { createCard: card } }
+    }
+    if (name === 'UpdateCard') {
+      const card = { id: input.cardId, front: input.front, back: input.back }
+      server.cards = server.cards.map((c) => (c.id === card.id ? card : c))
+      return { data: { updateCard: card } }
+    }
+    server.cards = server.cards.filter((c) => c.id !== variables.cardId)
+    return { data: { deleteCard: variables.cardId } }
+  }
+  return server
+}
+
+export const mutations = (sent: Operation[]) =>
+  sent.filter((op) => !['Cards', 'Decks', 'StudyStats'].includes(op.name))
+
+export async function openDeck(search = '') {
+  const user = userEvent.setup()
+  const app = renderApp(`/decks/d1${search}`)
+  await screen.findByRole('heading', { name: 'Cards' })
+  await screen.findByRole('heading', { name: 'Animals' })
+  return { user, ...app, query: () => app.router.state.location.search }
+}
+
+// The New card form is above the list, and has the same labels as an edit form.
+export const newFront = () => screen.getAllByLabelText('Front')[0]
+export const newBack = () => screen.getAllByLabelText('Back')[0]
+export const editFront = () => screen.getAllByLabelText('Front').at(-1)!
+
+export const searchField = () => screen.getByRole('searchbox', { name: 'Search cards' })
+export const button = (name: string | RegExp) => screen.getByRole('button', { name })
+export const dialog = () => within(screen.getByRole('dialog', { name: 'Delete this card?' }))
+
+// The success message has a copy for screen readers, right after the visible one.
+// The other status, which reads the number of matches, is inside the list.
+export const announcedNotice = () => screen.getAllByRole('status')[0]
+export const notice = () => announcedNotice().previousElementSibling as HTMLElement
+export const matchNews = () => screen.getAllByRole('status')[1]
+
+// What each row shows: the front, or the text in its form.
+export const fronts = () =>
+  [...document.querySelectorAll('[data-card]')].map(
+    (row) => row.querySelector('textarea')?.value ?? row.querySelector('[lang=ja]')?.textContent,
+  )
+
+export const manyCards = (length: number): Card[] =>
+  Array.from({ length }, (_, index) => ({ id: `m${index + 1}`, front: `カード${index + 1}`, back: `number ${index + 1}` }))

@@ -22,9 +22,12 @@ func New(queries *sqlc.Queries) *Repository {
 	}
 }
 
-func (r *Repository) Create(ctx context.Context, card *domain.Card) error {
-	_, err := r.queries.CreateCard(ctx, toDB(card))
-	return err
+func (r *Repository) Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error) {
+	stored, err := r.queries.CreateCard(ctx, toDB(card, requestID))
+	if err != nil {
+		return nil, err
+	}
+	return toDomain(stored), nil
 }
 
 func (r *Repository) Update(ctx context.Context, card *domain.Card) (bool, error) {

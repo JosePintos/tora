@@ -12,7 +12,7 @@ import (
 )
 
 type MockCardRepository struct {
-	CreateFn       func(context.Context, *domain.Card) error
+	CreateFn       func(context.Context, *domain.Card, *uuid.UUID) (*domain.Card, error)
 	ListByDeckFn   func(context.Context, uuid.UUID) ([]*domain.Card, error)
 	GetByIDFn      func(context.Context, uuid.UUID) (*domain.Card, error)
 	ListByDecksFn  func(context.Context, []uuid.UUID) ([]*domain.Card, error)
@@ -42,12 +42,12 @@ func (m *MockCardRepository) Delete(ctx context.Context, id uuid.UUID) (bool, er
 	return true, nil
 }
 
-func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card) error {
+func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error) {
 	m.CreateCalls++
 	if m.CreateFn != nil {
-		return m.CreateFn(ctx, card)
+		return m.CreateFn(ctx, card, requestID)
 	}
-	return nil
+	return card, nil
 }
 
 func (m *MockCardRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Card, error) {
@@ -143,9 +143,12 @@ func TestCreateCard_Success(t *testing.T) {
 	owner, deckID := uuid.New(), uuid.New()
 
 	var saved *domain.Card
-	repo := &MockCardRepository{CreateFn: func(_ context.Context, card *domain.Card) error {
+	repo := &MockCardRepository{CreateFn: func(_ context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error) {
+		if requestID != nil {
+			t.Errorf("expected no request ID, got %v", requestID)
+		}
 		saved = card
-		return nil
+		return card, nil
 	}}
 
 	card, err := NewCardService(repo, ownedBy(owner, deckID)).Create(context.Background(), commands.CreateCardCommand{
@@ -165,6 +168,34 @@ func TestCreateCard_Success(t *testing.T) {
 	}
 	if card.Front != "猫" {
 		t.Fatalf("expected trimmed front %q, got %q", "猫", card.Front)
+	}
+}
+
+// covers: spec 0006 AC-6. Returning the card the service built would answer with
+// an ID that was never stored.
+func TestCreateCard_RepeatReturnsTheStoredCard(t *testing.T) {
+	owner, deckID, requestID := uuid.New(), uuid.New(), uuid.New()
+	first, err := domain.NewCard(deckID, "猫", "cat")
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	var sent *uuid.UUID
+	repo := &MockCardRepository{CreateFn: func(_ context.Context, _ *domain.Card, id *uuid.UUID) (*domain.Card, error) {
+		sent = id
+		return first, nil
+	}}
+
+	card, err := NewCardService(repo, ownedBy(owner, deckID)).Create(context.Background(), commands.CreateCardCommand{
+		UserID: owner, DeckID: deckID, Front: "猫", Back: "cat", RequestID: &requestID,
+	})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if card != first {
+		t.Fatalf("expected the stored card %+v, got %+v", first, card)
+	}
+	if sent == nil || *sent != requestID {
+		t.Fatalf("expected request ID %v to reach the repository, got %v", requestID, sent)
 	}
 }
 
@@ -210,7 +241,9 @@ func TestCreateCard_InvalidInputIsRejectedBeforeOwnershipCheck(t *testing.T) {
 func TestCreateCard_RepositoryError(t *testing.T) {
 	owner, deckID := uuid.New(), uuid.New()
 	errDatabase := errors.New("connection refused")
-	repo := &MockCardRepository{CreateFn: func(context.Context, *domain.Card) error { return errDatabase }}
+	repo := &MockCardRepository{CreateFn: func(context.Context, *domain.Card, *uuid.UUID) (*domain.Card, error) {
+		return nil, errDatabase
+	}}
 
 	_, err := NewCardService(repo, ownedBy(owner, deckID)).Create(context.Background(), commands.CreateCardCommand{
 		UserID: owner, DeckID: deckID, Front: "猫", Back: "cat",

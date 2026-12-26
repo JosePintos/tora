@@ -133,13 +133,122 @@ test('signing in and signing up work on a phone', async ({ page }) => {
   })
 })
 
-// For the sign in and sign up forms.
+// covers: spec 0006 AC-10, AC-14, AC-18, AC-19
+test('a learner adds, finds and deletes a card on a phone', async ({ page, request }) => {
+  // No spaces, so a page that can't wrap it would scroll sideways.
+  const long = { front: '長'.repeat(500), back: 'W'.repeat(1000) }
+  const learner = await createLearner(request, { name: 'Animals', cards: [long] })
+  await page.setViewportSize({ width: 375, height: 667 })
+
+  await test.step('open the deck', async () => {
+    await page.goto('/decks')
+    await page.getByLabel('Username').fill(learner.username)
+    await page.getByLabel('Password').fill(learner.password)
+    await page.getByLabel('Password').press('Enter')
+    await expect(page.getByRole('link', { name: 'Animals' })).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'decks, on a phone')
+
+    await page.getByRole('link', { name: 'Animals' }).click()
+    await expect(page.getByRole('heading', { name: 'Animals' })).toBeFocused()
+  })
+
+  const front = page.getByLabel('Front')
+  await test.step('add two cards with the keyboard', async () => {
+    await front.focus()
+    for (const [word, meaning] of [
+      ['いぬ', 'dog'],
+      ['ねこ', 'cat'],
+    ]) {
+      await page.keyboard.insertText(word)
+      await page.keyboard.press('Tab')
+      await page.keyboard.type(meaning)
+      await page.keyboard.press('Control+Enter')
+      await expect(page.getByText(`Added ${word}.`).first()).toBeVisible()
+      await expect(front).toHaveValue('')
+      await expect(front).toBeFocused()
+    }
+    await expect(page.getByText('3 cards', { exact: true })).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'a deck, on a phone')
+  })
+
+  const cards = page.getByRole('list', { name: 'Cards' }).getByRole('listitem')
+  await test.step('find one by typing romaji, also after a reload', async () => {
+    const search = page.getByLabel('Search cards')
+    await search.focus()
+    await search.evaluate((field) => window.scrollTo(0, field.getBoundingClientRect().top + window.scrollY - 200))
+    const scrolledTo = await page.evaluate(() => window.scrollY)
+    // One letter at a time: "n" matches nothing, so the list disappears.
+    for (const letter of 'neko') {
+      await page.keyboard.type(letter)
+      const position = await page.evaluate(
+        // After a frame, so the browser has laid out the new list.
+        () => new Promise((resolve) => requestAnimationFrame(() => resolve(window.scrollY))),
+      )
+      expect(position, `the page jumped after "${letter}"`).toBe(scrolledTo)
+    }
+    await expect(cards).toHaveCount(1)
+    await expect(page.getByText('1 of 3 cards').first()).toBeVisible()
+    await checkAccessibility(page, 'a search, on a phone')
+    await expect(page).toHaveURL(/\?q=neko$/)
+
+    await page.reload()
+    await expect(page.getByLabel('Search cards')).toHaveValue('neko')
+    await expect(cards).toHaveCount(1)
+  })
+
+  const dialog = page.getByRole('dialog', { name: 'Delete this card?' })
+  const remove = page.getByRole('button', { name: 'Delete ねこ (cat)' })
+  await test.step('the dialog keeps focus, and Escape closes it', async () => {
+    await remove.focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'the delete dialog, on a phone')
+
+    for (let presses = 0; presses < 5; presses++) {
+      await page.keyboard.press('Tab')
+      // Focus may leave for the browser's own toolbar, but not for the page.
+      const behind = await page.evaluate(
+        () => document.activeElement !== document.body && !document.activeElement?.closest('dialog'),
+      )
+      expect(behind, 'focus is on the page behind the dialog').toBe(false)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(remove).toBeFocused()
+  })
+
+  await test.step('delete it', async () => {
+    await page.keyboard.press('Enter')
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByText('Deleted ねこ.').first()).toBeVisible()
+    // The copy for screen readers comes a moment later.
+    await expect(page.getByRole('status').filter({ hasText: 'Deleted ねこ.' })).toHaveCount(1)
+    await expect(page.getByRole('heading', { name: 'Animals' })).toBeFocused()
+
+    await page.getByRole('button', { name: 'Clear search' }).click()
+    await expect(cards).toHaveCount(2)
+  })
+
+  await test.step('a very long card leaves the buttons of the dialog on the screen', async () => {
+    await page.getByRole('button', { name: 'Delete 長' }).click()
+    await expect(dialog.getByRole('button', { name: 'Delete' })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 })
+    await expectFitsPhone(page)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toBeHidden()
+  })
+})
+
 async function expectFitsPhone(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scrolling').toBe(375)
-  for (const control of await page.locator('main input, main button').all()) {
+  for (const control of await page.locator(':is(header :is(a, button), main :is(input, textarea, button))').all()) {
     expect((await control.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
   }
-  for (const input of await page.locator('main input').all()) {
+  for (const input of await page.locator('main :is(input, textarea)').all()) {
     const size = await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
     expect(size, 'iPhones zoom in on smaller text').toBeGreaterThanOrEqual(16)
   }

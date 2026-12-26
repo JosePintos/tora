@@ -1,0 +1,53 @@
+.cards {
+  margin-top: calc(2 * var(--space-m));
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--color-border);
+}
+
+.title {
+  margin: 0 0 var(--space-m);
+  font-size: 1.25rem;
+}
+
+.search {
+  max-width: 32rem;
+}
+
+/* During a search, always enough page below the field. Without it, a word that
+   matches few cards makes the page too short for where you scrolled, and the
+   browser moves you up. */
+.results {
+  min-height: 100vh;
+}
+
+/* As tall as Clear search, so the list doesn't move when that appears. */
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-height: var(--target-size);
+  margin-top: var(--space-s);
+}
+
+.count p,
+.more p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s) var(--space-m);
+  margin-top: var(--space-m);
+}

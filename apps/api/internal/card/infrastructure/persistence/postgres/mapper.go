@@ -3,6 +3,7 @@ package postgres
 import (
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -16,12 +17,16 @@ func toDomain(card sqlc.Card) *domain.Card {
 	}
 }
 
-func toDB(card *domain.Card) sqlc.CreateCardParams {
-	return sqlc.CreateCardParams{
+func toDB(card *domain.Card, requestID *uuid.UUID) sqlc.CreateCardParams {
+	params := sqlc.CreateCardParams{
 		ID:        pgtype.UUID{Bytes: card.ID, Valid: true},
 		DeckID:    pgtype.UUID{Bytes: card.DeckID, Valid: true},
 		Front:     card.Front,
 		Back:      card.Back,
 		CreatedAt: pgtype.Timestamptz{Time: card.CreatedAt, Valid: true},
 	}
+	if requestID != nil {
+		params.RequestID = pgtype.UUID{Bytes: *requestID, Valid: true}
+	}
+	return params
 }

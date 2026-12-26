@@ -7,15 +7,18 @@ type Props = Omit<ComponentProps<'button'>, 'className'> & {
   // The key that does the same, as aria-keyshortcuts names it. Shown only where
   // there is likely a keyboard. The page must handle the key itself.
   keyHint?: string
+  // What people see instead, when the name for assistive tools isn't what is
+  // printed on the keyboard.
+  keyHintText?: string
 }
 
-export function Button({ variant = 'plain', keyHint, children, ...rest }: Props) {
+export function Button({ variant = 'plain', keyHint, keyHintText = keyHint, children, ...rest }: Props) {
   return (
     <button type="button" className={`${styles.button} ${styles[variant]}`} aria-keyshortcuts={keyHint} {...rest}>
       {children}
       {keyHint && (
         <kbd className={styles.hint} aria-hidden="true">
-          {keyHint}
+          {keyHintText}
         </kbd>
       )}
     </button>
