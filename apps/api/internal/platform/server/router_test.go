@@ -377,14 +377,16 @@ func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card, re
 	return card, nil
 }
 
-func (m *mockCardRepository) Update(_ context.Context, card *carddomain.Card) (bool, error) {
+// Update ignores keepReading: the card here is the one GetByID returned, so it
+// already holds the stored reading.
+func (m *mockCardRepository) Update(_ context.Context, card *carddomain.Card, _ bool) (*carddomain.Card, error) {
 	for i := range m.created {
 		if m.created[i].ID == card.ID {
 			m.created[i] = card
-			return true, nil
+			return card, nil
 		}
 	}
-	return false, nil
+	return nil, nil
 }
 
 func (m *mockCardRepository) Delete(_ context.Context, id uuid.UUID) (bool, error) {
@@ -483,6 +485,8 @@ func TestRouter_CardErrors(t *testing.T) {
 		{"create with malformed deck id", "valid", createCard("not-a-uuid"), "BAD_USER_INPUT", "invalid id"},
 		{"create with empty front", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: " ", back: "cat" }) { id } }`, "BAD_USER_INPUT", "card front cannot be empty"},
 		{"create with front over the length limit", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "` + strings.Repeat("語", carddomain.MaxCardSideLength+1) + `", back: "cat" }) { id } }`, "BAD_USER_INPUT", "card front cannot exceed 1000 characters"},
+		{"create with a reading in romaji", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", reading: "neko" }) { id } }`, "BAD_USER_INPUT", "card reading must be in kana, with spaces and punctuation if you need them"},
+		{"create with a reading over the length limit", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", reading: "` + strings.Repeat("ね", carddomain.MaxCardSideLength+1) + `" }) { id } }`, "BAD_USER_INPUT", "card reading cannot exceed 1000 characters"},
 		{"list another user's deck", "valid", `{ cards(deckId: "` + strangersDeck.String() + `") { id } }`, "NOT_FOUND", "deck not found"},
 	}
 
@@ -559,6 +563,47 @@ func TestRouter_CreateCardPassesTheRequestID(t *testing.T) {
 	}
 }
 
+// covers: spec 0007 AC-2, AC-3, AC-10, AC-11
+func TestRouter_CardReading(t *testing.T) {
+	caller, deckID := uuid.New(), uuid.New()
+	router := newCardTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller}, &mockCardRepository{})
+	type reply struct {
+		ID      string
+		Reading *string
+	}
+	expect := func(t *testing.T, got reply, want string) {
+		t.Helper()
+		if want == "" && got.Reading != nil {
+			t.Fatalf("expected a null reading, got %q", *got.Reading)
+		}
+		if want != "" && (got.Reading == nil || *got.Reading != want) {
+			t.Fatalf("expected reading %q, got %v", want, got.Reading)
+		}
+	}
+	create := func(t *testing.T, extra string) reply {
+		t.Helper()
+		var out struct{ CreateCard reply }
+		postData(t, router, `mutation { createCard(input: { deckId: "`+deckID.String()+`", front: "猫", back: "cat"`+extra+` }) { id reading } }`, &out)
+		return out.CreateCard
+	}
+
+	for _, tt := range []struct{ name, input, created, updated string }{
+		{"left out", "", "", "ねこ"},
+		{"null", ", reading: null", "", "ねこ"},
+		{"empty", `, reading: ""`, "", ""},
+		{"kana", `, reading: " いぬ "`, "いぬ", "いぬ"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			expect(t, create(t, tt.input), tt.created)
+
+			card := create(t, `, reading: "ねこ"`)
+			var out struct{ UpdateCard reply }
+			postData(t, router, `mutation { updateCard(input: { cardId: "`+card.ID+`", front: "猫", back: "cat"`+tt.input+` }) { id reading } }`, &out)
+			expect(t, out.UpdateCard, tt.updated)
+		})
+	}
+}
+
 func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 	caller := uuid.New()
 	ownDeck, strangersDeck := uuid.New(), uuid.New()
@@ -588,7 +633,9 @@ func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 		{"update without token", "", update(own.ID.String(), "犬"), "UNAUTHENTICATED", "unauthenticated"},
 		{"update with malformed id", "valid", update("not-a-uuid", "犬"), "BAD_USER_INPUT", "invalid id"},
 		{"update with blank front", "valid", update(own.ID.String(), " "), "BAD_USER_INPUT", "card front cannot be empty"},
+		{"update with a reading in kanji", "valid", `mutation { updateCard(input: { cardId: "` + own.ID.String() + `", front: "犬", back: "dog", reading: "犬" }) { id } }`, "BAD_USER_INPUT", "card reading must be in kana, with spaces and punctuation if you need them"},
 		{"update another user's card", "valid", update(strangers.ID.String(), "犬"), "NOT_FOUND", "card not found"},
+		{"update the reading of another user's card", "valid", `mutation { updateCard(input: { cardId: "` + strangers.ID.String() + `", front: "犬", back: "dog", reading: "いぬ" }) { id } }`, "NOT_FOUND", "card not found"},
 		{"update a missing card looks the same", "valid", update(uuid.NewString(), "犬"), "NOT_FOUND", "card not found"},
 		{"delete without token", "", remove(own.ID.String()), "UNAUTHENTICATED", "unauthenticated"},
 		{"delete with malformed id", "valid", remove("not-a-uuid"), "BAD_USER_INPUT", "invalid id"},

@@ -70,6 +70,11 @@ export function DeleteCardDialog({ card, onDelete, onDeleted, onClosed }: Props)
         <div className={styles.front}>
           <CardText side="front" text={card.front} />
         </div>
+        {card.reading && (
+          <div className={styles.reading}>
+            <CardText side="reading" text={card.reading} />
+          </div>
+        )}
         <div className={styles.back}>
           <CardText side="back" text={card.back} />
         </div>

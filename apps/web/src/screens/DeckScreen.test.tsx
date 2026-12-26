@@ -49,7 +49,7 @@ describe('DeckScreen', () => {
   // covers: spec 0003 AC-12
   it('keeps the line breaks you typed in the card list', async () => {
     api(() => ({}))
-    stored = [cat, { id: 'c4', front: '食べる\nたべる', back: 'to eat\n  (ichidan)' }]
+    stored = [cat, { ...cat, id: 'c4', front: '食べる\nたべる', back: 'to eat\n  (ichidan)' }]
     await renderDeck()
 
     // The newest card is first.
@@ -210,8 +210,8 @@ describe('DeckScreen', () => {
   it('names buttons by both sides and cuts long text', async () => {
     api(() => ({}))
     stored = [
-      { id: 'a', front: '橋', back: 'bridge' },
-      { id: 'b', front: '橋', back: '長'.repeat(31) },
+      { ...cat, id: 'a', front: '橋', back: 'bridge' },
+      { ...cat, id: 'b', front: '橋', back: '長'.repeat(31) },
     ]
     renderApp('/decks/d1')
 

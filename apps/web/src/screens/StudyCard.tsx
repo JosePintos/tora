@@ -80,6 +80,12 @@ export function StudyCard({ item, saving, error, onRate }: Props) {
         </h2>
         {revealed && (
           <div ref={answerRef} className={styles.answer} tabIndex={-1}>
+            {/* A block, or the back would follow on the same line. */}
+            {item.card.reading && (
+              <div>
+                <CardText side="reading" text={item.card.reading} />
+              </div>
+            )}
             <CardText side="back" text={item.card.back} />
           </div>
         )}

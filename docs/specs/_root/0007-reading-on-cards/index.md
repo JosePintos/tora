@@ -1,7 +1,7 @@
 # 0007. An optional kana reading on each card
 
 **Date**: 2026-12-26
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 
@@ -173,7 +173,7 @@ The port becomes `Update(ctx, card *domain.Card, keepReading bool) (*domain.Card
 - The web client checks nothing itself. The rule lives in the domain, and its message shows in the form's error line, as for front and back today.
 - The form sends `reading` only if the box differs from what it held **when the form opened**, and an empty text if you emptied it. Otherwise it leaves `reading` out. Without this, a form left open on one device erases a reading that you added on another.
 - Compare with the value from when the form opened, not with the live `initial`, which follows each refresh of the list.
-- Once a save that sent the reading has failed, send it on every later try from that form. Its reply may be the only thing that was lost, so leaving it out could keep a value you have since changed back.
+- Once a save that sent the reading has failed, send it on every later try from that form. Its reply may be the only thing that was lost, so leaving it out could keep a value you have since changed back. A save refused with `BAD_USER_INPUT` doesn't count, because it stored nothing: sending an empty reading after it could erase one that you added on another device.
 - New cards follow the same rule. An empty box is left out, which means no reading.
 - In the form, a reading is always a text. Turn null from the API into `''` where the form gets its first values.
 - `NewCardForm` compares front, reading **and** back when it looks for a failed attempt to repeat.
@@ -284,23 +284,23 @@ Browser test: the keyboard path, romaji through the reading, Study, the layout a
 The order follows Tracer Bullet: one reading from the form to the database and back into the search first, then the rest of editing, then showing it.
 
 **Slice 1: add a reading and find the card by it**
-1. [ ] Add migration `000010`, and store the reading in `CreateCard`. Run `sqlc generate`. Update the mapper, with the integration tests, satisfies **AC-11**
-2. [ ] Add `Reading`, `SetReading` and `ValidateReading` to the domain with their tests, and use them when creating a card, satisfies **AC-2**, **AC-4**, **AC-5**
-3. [ ] Add `reading` to `Card` and `CreateCardInput`, and to the resolver and mapper. Run `go tool gqlgen generate`. Add the field to the two complexity tests, and correct the comment in `router.go`, satisfies **AC-2**, **AC-6**, **AC-9**, **AC-11**, **AC-12**
-4. [ ] Add the Reading box to the form for new cards, and compare it in failed attempts. Run `pnpm codegen`. Give the browser test its second Tab from Front to Back, or it fails and blocks the deploy, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-12**
-5. [ ] Add `cardKeys` and use it in all three places, satisfies **AC-6**, **AC-7**
+1. [x] Add migration `000010`, and store the reading in `CreateCard`. Run `sqlc generate`. Update the mapper, with the integration tests, satisfies **AC-11**
+2. [x] Add `Reading`, `SetReading` and `ValidateReading` to the domain with their tests, and use them when creating a card, satisfies **AC-2**, **AC-4**, **AC-5**
+3. [x] Add `reading` to `Card` and `CreateCardInput`, and to the resolver and mapper. Run `go tool gqlgen generate`. Add the field to the two complexity tests, and correct the comment in `router.go`, satisfies **AC-2**, **AC-6**, **AC-9**, **AC-11**, **AC-12**
+4. [x] Add the Reading box to the form for new cards, and compare it in failed attempts. Run `pnpm codegen`. Give the browser test its second Tab from Front to Back, or it fails and blocks the deploy, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-12**
+5. [x] Add `cardKeys` and use it in all three places, satisfies **AC-6**, **AC-7**
 
 **Slice 2: change and remove a reading**
 
-6. [ ] Change `UpdateCard`, the port, the service and `UpdateCardInput`, with the integration test for the lost update, satisfies **AC-3**, **AC-4**, **AC-10**, **AC-11**
-7. [ ] Send the reading from the edit form, only when you changed it, satisfies **AC-1**, **AC-3**, **AC-7**, **AC-10**
+6. [x] Change `UpdateCard`, the port, the service and `UpdateCardInput`, with the integration test for the lost update, satisfies **AC-3**, **AC-4**, **AC-10**, **AC-11**
+7. [x] Send the reading from the edit form, only when you changed it, satisfies **AC-1**, **AC-3**, **AC-7**, **AC-10**
 
 **Slice 3: show it, and proof in a browser**
 
-8. [ ] Show the reading in the list and the delete dialog, satisfies **AC-8**, **AC-13**
-9. [ ] Show it in Study with the answer, satisfies **AC-9**, **AC-13**
-10. [ ] Add a card with a reading to the browser test, and check the reading in Study, satisfies **AC-13**, **AC-14**
-11. [ ] Check by hand: a Japanese keyboard in the new box, a real phone, a screen reader in Study, and 1,000 cards with readings on a slowed down computer, satisfies **AC-1**, **AC-9**, **AC-13**
+8. [x] Show the reading in the list and the delete dialog, satisfies **AC-8**, **AC-13**
+9. [x] Show it in Study with the answer, satisfies **AC-9**, **AC-13**
+10. [x] Add a card with a reading to the browser test, and check the reading in Study, satisfies **AC-13**, **AC-14**
+11. [x] Check by hand: a Japanese keyboard in the new box, a real phone, a screen reader in Study, and 1,000 cards with readings on a slowed down computer, satisfies **AC-1**, **AC-9**, **AC-13**
 
 Build and release slices 1 and 2 together. After slice 1 alone, the edit form shows a Reading box that saves nothing.
 

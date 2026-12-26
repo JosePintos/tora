@@ -8,19 +8,19 @@ import { studyStatsKey } from './study'
 
 const CARDS = gql(`
   query Cards($deckId: ID!) {
-    cards(deckId: $deckId) { id front back }
+    cards(deckId: $deckId) { id front back reading }
   }
 `)
 
 const CREATE_CARD = gql(`
   mutation CreateCard($input: CreateCardInput!) {
-    createCard(input: $input) { id front back }
+    createCard(input: $input) { id front back reading }
   }
 `)
 
 const UPDATE_CARD = gql(`
   mutation UpdateCard($input: UpdateCardInput!) {
-    updateCard(input: $input) { id front back }
+    updateCard(input: $input) { id front back reading }
   }
 `)
 
@@ -32,8 +32,11 @@ const DELETE_CARD = gql(`
 
 export type Card = CardsQuery['cards'][number]
 export type Sides = Pick<Card, 'front' | 'back'>
+// What a form sends. Without `reading`, a new card has none and an existing card
+// keeps the one it has. An empty text removes it.
+export type CardInput = Sides & { reading?: string }
 // Two requests with the same requestId create one card.
-export type NewCard = Sides & { requestId: string }
+export type NewCard = CardInput & { requestId: string }
 
 const cardsKey = (deckId: string) => ['cards', deckId] as const
 
@@ -67,8 +70,8 @@ export function useCreateCard(deckId: string) {
 
 export function useUpdateCard(deckId: string) {
   return useMutation({
-    mutationFn: async ({ cardId, front, back }: { cardId: string } & Sides) =>
-      (await graphql(UPDATE_CARD, { input: { cardId, front, back } }, giveUp())).updateCard,
+    mutationFn: async (input: { cardId: string } & CardInput) =>
+      (await graphql(UPDATE_CARD, { input }, giveUp())).updateCard,
     onSuccess: (card, _input, _result, { client }) => {
       writeCards(client, deckId, (cards) => cards.map((c) => (c.id === card.id ? card : c)))
       void refresh(client, cardsKey(deckId))

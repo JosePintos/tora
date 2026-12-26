@@ -3,6 +3,7 @@ package domain
 import (
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/JosePintos/tora/apps/api/internal/apperror"
@@ -14,18 +15,24 @@ var (
 	ErrEmptyCardBack    = apperror.New(apperror.Invalid, "card back cannot be empty")
 	ErrCardFrontTooLong = apperror.New(apperror.Invalid, "card front cannot exceed 1000 characters")
 	ErrCardBackTooLong  = apperror.New(apperror.Invalid, "card back cannot exceed 1000 characters")
+
+	ErrCardReadingNotKana = apperror.New(apperror.Invalid, "card reading must be in kana, with spaces and punctuation if you need them")
+	ErrCardReadingTooLong = apperror.New(apperror.Invalid, "card reading cannot exceed 1000 characters")
 )
 
-// MaxCardSideLength is the most characters (runes, not bytes) a card side may
-// hold. It is far above any real flashcard and stops one request from storing
-// an unbounded amount of text.
+// MaxCardSideLength is the most characters (runes, not bytes) a card side, or
+// its reading, may hold. It is far above any real flashcard and stops one
+// request from storing an unbounded amount of text.
 const MaxCardSideLength = 1000
 
 type Card struct {
-	ID        uuid.UUID
-	DeckID    uuid.UUID
-	Front     string
-	Back      string
+	ID     uuid.UUID
+	DeckID uuid.UUID
+	Front  string
+	Back   string
+	// Reading is how the front is read, in kana. Empty means that the card has
+	// none. Change it with SetReading.
+	Reading   string
 	CreatedAt time.Time
 }
 
@@ -55,6 +62,24 @@ func (c *Card) Edit(front, back string) error {
 	return nil
 }
 
+// SetReading replaces the reading. An empty text, or one of only spaces, removes
+// it. If it returns an error, the card is unchanged.
+func (c *Card) SetReading(reading string) error {
+	reading, err := cleanReading(reading)
+	if err != nil {
+		return err
+	}
+	c.Reading = reading
+	return nil
+}
+
+// ValidateReading reports whether reading could be the reading of a card. Like
+// ValidateSides, it lets a service reject bad input before it loads the card.
+func ValidateReading(reading string) error {
+	_, err := cleanReading(reading)
+	return err
+}
+
 // ValidateSides reports whether front and back could be the sides of a card. It
 // lets a service reject bad input before it loads the card to edit.
 func ValidateSides(front, back string) error {
@@ -63,7 +88,7 @@ func ValidateSides(front, back string) error {
 }
 
 // cleanSides trims both sides and checks them. It is the one place that holds
-// the rules for card text.
+// the rules for the sides of a card.
 func cleanSides(front, back string) (cleanFront, cleanBack string, err error) {
 	front = strings.TrimSpace(front)
 	back = strings.TrimSpace(back)
@@ -83,3 +108,56 @@ func cleanSides(front, back string) (cleanFront, cleanBack string, err error) {
 	}
 	return front, back, nil
 }
+
+// cleanReading trims the reading and checks it. It keeps the text as it was
+// typed: the search already treats katakana, hiragana and half width as equal.
+func cleanReading(reading string) (string, error) {
+	reading = strings.TrimSpace(reading) // also removes the wide Japanese space
+	if reading == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(reading) > MaxCardSideLength {
+		return "", ErrCardReadingTooLong
+	}
+	hasKana := false
+	for _, r := range reading {
+		switch {
+		case unicode.Is(kana, r):
+			hasKana = true
+		case unicode.Is(kanaMarks, r), unicode.IsSpace(r), unicode.IsPunct(r), r == fullwidthTilde:
+			// Allowed, but not enough on its own.
+		default:
+			return "", ErrCardReadingNotKana
+		}
+	}
+	if !hasKana {
+		return "", ErrCardReadingNotKana
+	}
+	return reading, nil
+}
+
+// Our own tables, because unicode.Hiragana and unicode.Katakana leave out the
+// long vowel mark, which would refuse コーヒー.
+var (
+	// kana can be read on its own. A reading needs at least one.
+	kana = &unicode.RangeTable{R16: []unicode.Range16{
+		{Lo: 0x3041, Hi: 0x3096, Stride: 1}, // hiragana
+		{Lo: 0x309D, Hi: 0x309F, Stride: 1}, // ゝ ゞ ゟ
+		{Lo: 0x30A1, Hi: 0x30FA, Stride: 1}, // katakana
+		{Lo: 0x30FD, Hi: 0x30FF, Stride: 1}, // ヽ ヾ ヿ
+		{Lo: 0x31F0, Hi: 0x31FF, Stride: 1}, // small katakana for Ainu
+		{Lo: 0xFF66, Hi: 0xFF6F, Stride: 1}, // half width, up to its long vowel mark
+		{Lo: 0xFF71, Hi: 0xFF9D, Stride: 1}, // half width, after it
+	}}
+	// kanaMarks only change the kana before them.
+	kanaMarks = &unicode.RangeTable{R16: []unicode.Range16{
+		{Lo: 0x3099, Hi: 0x309C, Stride: 1}, // the marks that make が out of か, and ぱ out of は
+		{Lo: 0x30FC, Hi: 0x30FC, Stride: 1}, // long vowel mark
+		{Lo: 0xFF70, Hi: 0xFF70, Stride: 1}, // the same, half width
+		{Lo: 0xFF9E, Hi: 0xFF9F, Stride: 1}, // が and ぱ marks, half width
+	}}
+)
+
+// fullwidthTilde is ～. Japanese keyboards on Windows type it for 〜, but Unicode
+// calls it a symbol and not punctuation.
+const fullwidthTilde = '\uFF5E'

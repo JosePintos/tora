@@ -7,7 +7,7 @@ import { createLearner, type Learner } from './learner.ts'
 const DECK = {
   name: 'Browser test',
   cards: [
-    { front: '猫', back: 'cat' },
+    { front: '猫', reading: 'ねこ', back: 'cat' },
     { front: '水', back: 'water' },
   ],
 }
@@ -25,7 +25,7 @@ test.afterEach(async () => {
   expect(problems?.found ?? [], 'problems in the browser').toEqual([])
 })
 
-// covers: spec 0004 AC-1 to AC-8, and spec 0005 AC-13, AC-15
+// covers: spec 0004 AC-1 to AC-8, spec 0005 AC-13, AC-15, and spec 0007 AC-9, AC-14
 test('a learner signs in, studies two cards with the keyboard and sees the summary', async ({ page, request }) => {
   let learner: Learner
 
@@ -68,7 +68,9 @@ test('a learner signs in, studies two cards with the keyboard and sees the summa
     await expectCardFont(page)
     await checkAccessibility(page, 'card front')
 
-    await showAnswer(page, 'cat')
+    await expect(page.getByText('ねこ')).toHaveCount(0)
+    // Two lines, which the browser joins with a space here.
+    await showAnswer(page, 'ねこ cat')
     await checkAccessibility(page, 'answer shown')
     await rate(page, '3')
   })
@@ -133,10 +135,10 @@ test('signing in and signing up work on a phone', async ({ page }) => {
   })
 })
 
-// covers: spec 0006 AC-10, AC-14, AC-18, AC-19
+// covers: spec 0006 AC-10, AC-14, AC-18, AC-19, and spec 0007 AC-6, AC-8, AC-13, AC-14
 test('a learner adds, finds and deletes a card, and renames the deck, on a phone', async ({ page, request }) => {
   // No spaces, so a page that can't wrap it would scroll sideways.
-  const long = { front: '長'.repeat(500), back: 'W'.repeat(1000) }
+  const long = { front: '長'.repeat(500), reading: 'な'.repeat(1000), back: 'W'.repeat(1000) }
   const learner = await createLearner(request, { name: 'Animals', cards: [long] })
   await page.setViewportSize({ width: 375, height: 667 })
 
@@ -156,11 +158,13 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
   const front = page.getByLabel('Front')
   await test.step('add two cards with the keyboard', async () => {
     await front.focus()
-    for (const [word, meaning] of [
-      ['いぬ', 'dog'],
-      ['ねこ', 'cat'],
+    for (const [word, reading, meaning] of [
+      ['いぬ', '', 'dog'],
+      ['猫', 'ねこ', 'cat'],
     ]) {
       await page.keyboard.insertText(word)
+      await page.keyboard.press('Tab')
+      if (reading) await page.keyboard.insertText(reading)
       await page.keyboard.press('Tab')
       await page.keyboard.type(meaning)
       await page.keyboard.press('Control+Enter')
@@ -188,7 +192,9 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
       )
       expect(position, `the page jumped after "${letter}"`).toBe(scrolledTo)
     }
+    // The front is a kanji, so only the reading can match.
     await expect(cards).toHaveCount(1)
+    await expect(cards.getByText('ねこ', { exact: true })).toBeVisible()
     await expect(page.getByText('1 of 3 cards').first()).toBeVisible()
     await checkAccessibility(page, 'a search, on a phone')
     await expect(page).toHaveURL(/\?q=neko$/)
@@ -199,7 +205,7 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
   })
 
   const dialog = page.getByRole('dialog', { name: 'Delete this card?' })
-  const remove = page.getByRole('button', { name: 'Delete ねこ (cat)' })
+  const remove = page.getByRole('button', { name: 'Delete 猫 (cat)' })
   await test.step('the dialog keeps focus, and Escape closes it', async () => {
     await remove.focus()
     await page.keyboard.press('Enter')
@@ -224,9 +230,9 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
   await test.step('delete it', async () => {
     await page.keyboard.press('Enter')
     await dialog.getByRole('button', { name: 'Delete' }).click()
-    await expect(page.getByText('Deleted ねこ.').first()).toBeVisible()
+    await expect(page.getByText('Deleted 猫.').first()).toBeVisible()
     // The copy for screen readers comes a moment later.
-    await expect(page.getByRole('status').filter({ hasText: 'Deleted ねこ.' })).toHaveCount(1)
+    await expect(page.getByRole('status').filter({ hasText: 'Deleted 猫.' })).toHaveCount(1)
     await expect(page.getByRole('heading', { name: 'Animals' })).toBeFocused()
 
     await page.getByRole('button', { name: 'Clear search' }).click()
@@ -287,10 +293,11 @@ async function expectCardFont(page: Page) {
   await expect.poll(loaded, 'the Japanese font is loaded').toBe(true)
 }
 
-async function showAnswer(page: Page, back: string) {
+async function showAnswer(page: Page, answer: string) {
   await page.keyboard.press('Space')
   // The answer has no role or label. It takes focus when it appears.
-  await expect(page.locator(':focus')).toHaveText(back)
+  // As drawn, so two texts on one line don't pass for two lines.
+  await expect(page.locator(':focus')).toHaveText(answer, { useInnerText: true })
 }
 
 async function rate(page: Page, key: string) {

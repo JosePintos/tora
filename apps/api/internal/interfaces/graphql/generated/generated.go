@@ -48,6 +48,7 @@ type ComplexityRoot struct {
 		DeckID    func(childComplexity int) int
 		Front     func(childComplexity int) int
 		ID        func(childComplexity int) int
+		Reading   func(childComplexity int) int
 	}
 
 	CardSchedule struct {
@@ -216,6 +217,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Card.ID(childComplexity), true
+	case "Card.reading":
+		if e.ComplexityRoot.Card.Reading == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Card.Reading(childComplexity), true
 
 	case "CardSchedule.cardId":
 		if e.ComplexityRoot.CardSchedule.CardID == nil {
@@ -675,6 +682,8 @@ extend type Mutation {
     deckId: ID!
     front: String!
     back: String!
+    "How the front is read, in kana. Null when the card has no reading."
+    reading: String
     createdAt: String!
 }
 
@@ -683,9 +692,14 @@ input CreateCardInput {
     front: String!
     back: String!
     """
+    How the front is read: kana, with spaces and punctuation if you need them.
+    Left out, null, empty or only spaces: the card has no reading.
+    """
+    reading: String
+    """
     A UUID you make up for this card, so that sending it again after a lost reply is safe.
     If a card in this deck was already created with it, createCard adds nothing: it returns
-    that card as it is now, and ignores the front and back you sent.
+    that card as it is now, and ignores the text you sent.
     Without it, every call adds a card.
     """
     requestId: ID
@@ -695,12 +709,21 @@ input UpdateCardInput {
     cardId: ID!
     front: String!
     back: String!
+    """
+    How the front is read: kana, with spaces and punctuation if you need them.
+    Left out or null keeps the stored reading, so null does not remove it.
+    An empty text, or only spaces, removes it.
+    """
+    reading: String
 }
 
 extend type Mutation {
     "Adds a card to one of the authenticated user's decks."
     createCard(input: CreateCardInput!): Card!
-    "Replaces the front and back of one of the authenticated user's cards. The card keeps its schedule."
+    """
+    Replaces the front and back of one of the authenticated user's cards, and its reading if you
+    send one. The card keeps its schedule.
+    """
     updateCard(input: UpdateCardInput!): Card!
     """
     Permanently deletes one of the authenticated user's cards, with its schedule and review history.
@@ -908,6 +931,8 @@ func (ec *executionContext) childFields_Card(ctx context.Context, field graphql.
 		return ec.fieldContext_Card_front(ctx, field)
 	case "back":
 		return ec.fieldContext_Card_back(ctx, field)
+	case "reading":
+		return ec.fieldContext_Card_reading(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Card_createdAt(ctx, field)
 	}
@@ -1520,6 +1545,29 @@ func (ec *executionContext) _Card_back(ctx context.Context, field graphql.Collec
 	)
 }
 func (ec *executionContext) fieldContext_Card_back(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
+}
+
+func (ec *executionContext) _Card_reading(ctx context.Context, field graphql.CollectedField, obj *model.Card) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Card_reading(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reading, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Card_reading(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
 }
 
@@ -4148,7 +4196,7 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"deckId", "front", "back", "requestId"}
+	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "requestId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -4176,6 +4224,13 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 				return it, err
 			}
 			it.Back = data
+		case "reading":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("reading"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Reading = data
 		case "requestId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("requestId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
@@ -4400,7 +4455,7 @@ func (ec *executionContext) unmarshalInputUpdateCardInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"cardId", "front", "back"}
+	fieldsInOrder := [...]string{"cardId", "front", "back", "reading"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -4428,6 +4483,13 @@ func (ec *executionContext) unmarshalInputUpdateCardInput(ctx context.Context, o
 				return it, err
 			}
 			it.Back = data
+		case "reading":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("reading"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Reading = data
 		}
 	}
 	return it, nil
@@ -4515,6 +4577,11 @@ func (ec *executionContext) _Card(ctx context.Context, sel ast.SelectionSet, obj
 		case "back":
 			out.Values[i] = ec._Card_back(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reading":
+			out.Values[i] = ec._Card_reading(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		case "createdAt":

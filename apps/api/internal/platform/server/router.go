@@ -27,8 +27,10 @@ import (
 // costs 1 plus its children. A list costs its children times how many items
 // it may return: a paginated field uses the page size (pagedComplexity), and
 // a list without pagination uses UnpaginatedListEstimate (listComplexity).
-// So a full page of 50 due cards with every field costs about 700, and
-// `{ decks { name cards { front back } } }` costs 10 × (1 + 10 × 2) = 210.
+// So `{ decks { name cards { front back } } }` costs 10 × (1 + 10 × 2) = 210,
+// and a full page of 50 due cards with every field costs 1,000, exactly this
+// limit. The next field on a card or its schedule puts that page over it, so it
+// needs a decision: raise the limit, or let that page ask for less.
 // The limit fits those while rejecting amplification attacks, such as one
 // query that repeats `dueCards` or `decks { cards }` under many aliases.
 const ComplexityLimit = 1000

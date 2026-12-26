@@ -9,6 +9,8 @@ type CreateCardCommand struct {
 	DeckID uuid.UUID
 	Front  string
 	Back   string
+	// Reading is optional. Nil and an empty text both mean a card without one.
+	Reading *string
 	// RequestID is optional. Two commands with the same one, for the same deck,
 	// create one card.
 	RequestID *uuid.UUID

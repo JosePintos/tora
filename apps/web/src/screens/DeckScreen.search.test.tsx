@@ -22,7 +22,7 @@ import {
 
 const pause = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
 const NOT_SHOWN = "It isn't shown, because it doesn't match your search."
-const neko = { id: 'c9', front: 'ネコ', back: 'cat' }
+const neko = { ...cat, id: 'c9', front: 'ネコ' }
 
 // covers: spec 0006 AC-7, AC-9
 describe('searching', () => {

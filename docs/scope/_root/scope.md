@@ -32,7 +32,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 13 | Sign in polish | Web slice 3 | done |
 | 14 | Card management | Web slice 4 | done |
 | 15 | Rename a deck | Web slice 4 | done |
-| 16 | Reading on cards | Web slice 4 | in-progress |
+| 16 | Reading on cards | Web slice 4 | done |
 
 ## Already built
 
@@ -192,16 +192,16 @@ Fix a typo in a deck name, which is permanent today. This is the only API change
 - [x] Verify it: `/check verify rename a deck`
 - [x] Test it: `/test rename a deck`
 
-### 16. Reading on cards · in-progress
+### 16. Reading on cards · done
 Give a card an optional reading in kana, so a search for "neko" finds a card that only says `猫`. Builds on the search in feature 14. Study shows the reading with the answer, and old cards stay as they are. from spec 0006
-**Done when:** you can add, change and remove a card's reading; searching in kana or romaji finds a kanji card by its reading; cards without a reading work as before. spec [0007](../../specs/_root/0007-reading-on-cards/index.md)
+**Done when:** you can add, change and remove a card's reading; searching in kana or romaji finds a kanji card by its reading; cards without a reading work as before. spec [0007](../../specs/_root/0007-reading-on-cards/index.md) code in `apps/api/internal/card/`, `apps/web/src/screens/CardForm.tsx`, `apps/web/src/screens/cardSearch.ts`
 - [x] Design it (spec): `/architect reading on cards`
-- [ ] Build it: `/develop reading on cards`
-  - [ ] Add a card with a reading and find it by its sound, from the form to the database (AC-1, AC-2, AC-4 to AC-7, AC-11, AC-12)
-  - [ ] Change and remove a reading, without ever losing one by accident (AC-3, AC-10)
-  - [ ] Show it in the list, the delete dialog and Study, proven in the browser test and on a phone (AC-8, AC-9, AC-13, AC-14)
-- [ ] Verify it: `/check verify reading on cards`
-- [ ] Test it: `/test reading on cards`
+- [x] Build it: `/develop reading on cards`
+  - [x] Add a card with a reading and find it by its sound, from the form to the database (AC-1, AC-2, AC-4 to AC-7, AC-11, AC-12)
+  - [x] Change and remove a reading, without ever losing one by accident (AC-3, AC-10)
+  - [x] Show it in the list, the delete dialog and Study, proven in the browser test and on a phone (AC-8, AC-9, AC-13, AC-14)
+- [x] Verify it: `/check verify reading on cards`
+- [x] Test it: `/test reading on cards`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.

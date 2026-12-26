@@ -2,16 +2,20 @@
 -- A repeat of a request returns the card that the first one created. One
 -- statement, because two repeats at the same moment would both pass a check
 -- first. The update changes nothing: DO NOTHING would return no row.
-INSERT INTO cards (id, deck_id, front, back, created_at, request_id)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
 RETURNING *;
 
--- name: UpdateCard :execrows
+-- name: UpdateCard :one
+-- Without a reading, the column keeps its own value. Writing back the one that
+-- was loaded before could undo a change made in between (a lost update).
 UPDATE cards
-SET front = @front,
-    back  = @back
-WHERE id = @id;
+SET front   = @front,
+    back    = @back,
+    reading = COALESCE(sqlc.narg('reading')::text, reading)
+WHERE id = @id
+RETURNING *;
 
 -- DeleteCard also deletes the card's schedules and reviews, through the
 -- ON DELETE CASCADE of their foreign keys.

@@ -44,9 +44,11 @@ func TestStudyLoop(t *testing.T) {
 		map[string]any{"name": "JLPT N5"})
 	deckID := deck.CreateDeck.ID
 
-	want := card{DeckID: deckID, Front: "猫", Back: "cat"}
+	want := card{DeckID: deckID, Front: "猫", Back: "cat", Reading: "ねこ"}
 	var created struct{ CreateCard card }
-	alice.do(t, &created, createCardMutation, map[string]any{"deckId": deckID, "front": want.Front, "back": want.Back})
+	alice.do(t, &created, createCardMutation, map[string]any{
+		"deckId": deckID, "front": want.Front, "back": want.Back, "reading": want.Reading,
+	})
 	want.ID = created.CreateCard.ID
 	if created.CreateCard != want {
 		t.Fatalf("createCard = %+v, want %+v", created.CreateCard, want)
@@ -92,6 +94,17 @@ func TestStudyLoop(t *testing.T) {
 		t.Fatalf("due = %s, want after the answer at %s", schedule.Due, clock.Now())
 	}
 
+	// A new reading doesn't touch the schedule: the checks below still expect the
+	// same due time and counts (spec 0007, AC-11).
+	want.Reading = "ネコ"
+	var updated struct{ UpdateCard card }
+	alice.do(t, &updated, `mutation ($cardId: ID!, $reading: String) {
+		updateCard(input: { cardId: $cardId, front: "猫", back: "cat", reading: $reading }) { id deckId front back reading }
+	}`, map[string]any{"cardId": want.ID, "reading": want.Reading})
+	if updated.UpdateCard != want {
+		t.Fatalf("updateCard = %+v, want %+v", updated.UpdateCard, want)
+	}
+
 	learning := studyStats{ReviewedToday: 1, CardsByState: cardsByState{Learning: 1}}
 
 	clock.Set(schedule.Due.Add(-time.Microsecond))
@@ -110,11 +123,11 @@ func TestStudyLoop(t *testing.T) {
 	assertSeesNothing(t, mallory)
 }
 
-const createCardMutation = `mutation ($deckId: ID!, $front: String!, $back: String!) {
-	createCard(input: { deckId: $deckId, front: $front, back: $back }) { id deckId front back }
+const createCardMutation = `mutation ($deckId: ID!, $front: String!, $back: String!, $reading: String) {
+	createCard(input: { deckId: $deckId, front: $front, back: $back, reading: $reading }) { id deckId front back reading }
 }`
 
-type card struct{ ID, DeckID, Front, Back string }
+type card struct{ ID, DeckID, Front, Back, Reading string }
 
 type cardsByState struct{ New, Learning, Review, Relearning int }
 
@@ -132,7 +145,7 @@ func assertQueue(t *testing.T, c *client, queue string, want ...card) {
 	var data map[string]struct {
 		Edges []struct{ Node struct{ Card card } }
 	}
-	c.do(t, &data, `{ `+queue+` { edges { node { card { id deckId front back } } } } }`, nil)
+	c.do(t, &data, `{ `+queue+` { edges { node { card { id deckId front back reading } } } } }`, nil)
 
 	var got []card
 	for _, edge := range data[queue].Edges {

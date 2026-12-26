@@ -35,6 +35,11 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 	if err != nil {
 		return nil, err
 	}
+	if cmd.Reading != nil {
+		if err := card.SetReading(*cmd.Reading); err != nil {
+			return nil, err
+		}
+	}
 
 	if err := s.deckAccess.EnsureOwnsDeck(ctx, cmd.UserID, cmd.DeckID); err != nil {
 		return nil, err
@@ -44,13 +49,18 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 	return s.cardRepository.Create(ctx, card, cmd.RequestID)
 }
 
-// Update replaces the front and back of a card in one of the user's decks. The
-// card keeps its schedule and reviews. It returns ErrCardNotFound if the card
-// is missing or not the user's.
+// Update replaces the front and back of a card in one of the user's decks, and
+// its reading if the command has one. The card keeps its schedule and reviews.
+// It returns ErrCardNotFound if the card is missing or not the user's.
 func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand) (*domain.Card, error) {
 	// Reject bad input before touching anything else.
 	if err := domain.ValidateSides(cmd.Front, cmd.Back); err != nil {
 		return nil, err
+	}
+	if cmd.Reading != nil {
+		if err := domain.ValidateReading(*cmd.Reading); err != nil {
+			return nil, err
+		}
 	}
 
 	card, err := s.GetOwned(ctx, cmd.UserID, cmd.CardID)
@@ -62,15 +72,22 @@ func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand
 		return nil, err
 	}
 
-	found, err := s.cardRepository.Update(ctx, card)
+	if cmd.Reading != nil {
+		if err := card.SetReading(*cmd.Reading); err != nil {
+			return nil, err
+		}
+	}
+
+	stored, err := s.cardRepository.Update(ctx, card, cmd.Reading == nil)
 	if err != nil {
 		return nil, err
 	}
-	if !found {
+	if stored == nil {
 		// Deleted between the check and the update.
 		return nil, ErrCardNotFound
 	}
-	return card, nil
+	// Not the card built above: its reading can be older than the stored one.
+	return stored, nil
 }
 
 // Delete permanently removes a card in one of the user's decks, along with its

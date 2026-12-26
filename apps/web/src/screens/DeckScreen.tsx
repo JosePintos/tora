@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { isUnknownDeck, useCards, useCreateCard, type Card, type NewCard, type Sides } from '../api/cards'
+import { isUnknownDeck, useCards, useCreateCard, type Card, type CardInput, type NewCard } from '../api/cards'
 import { useDecks } from '../api/decks'
 import { GraphQLError, errorMessage, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
@@ -10,7 +10,7 @@ import { newId } from '../newId'
 import { useLatest } from '../useLatest'
 import { CardForm } from './CardForm'
 import { CardList } from './CardList'
-import { matches, searchKey } from './cardSearch'
+import { cardKeys, matches } from './cardSearch'
 import { DeckNotice, type Notice } from './DeckNotice'
 import styles from './DeckScreen.module.css'
 import { NOT_FOUND_TITLE, NotFoundMessage } from './NotFoundScreen'
@@ -49,10 +49,10 @@ function Deck({ deckId }: { deckId: string }) {
     if (decks.isError) void decks.refetch()
   }
 
-  function added({ front, back }: Card) {
+  function added(card: Card) {
     // With the search as it is now, not when you pressed Add card.
-    const found = matches([front, back].map(searchKey), latestWords.current)
-    setNotice({ action: 'Added', front, reason: found ? undefined : 'no-match' })
+    const found = matches(cardKeys(card), latestWords.current)
+    setNotice({ action: 'Added', front: card.front, reason: found ? undefined : 'no-match' })
   }
 
   return (
@@ -117,7 +117,7 @@ function LoadError({ title, error, onRetry }: { title: string; error: Error; onR
   )
 }
 
-const EMPTY_SIDES: Sides = { front: '', back: '' }
+const EMPTY_CARD = { front: '', back: '', reading: null }
 const SAFE_TO_REPEAT = "If this card was already saved, adding it again won't make a second one."
 
 type NewCardFormProps = {
@@ -134,11 +134,16 @@ function NewCardForm({ deckId, onSending, onAdded }: NewCardFormProps) {
   // of them and not only the last, because you can go back to an earlier text.
   const unconfirmed = useRef<NewCard[]>([])
 
-  async function create({ front, back }: Sides) {
+  async function create({ front, back, ...rest }: CardInput) {
     onSending()
-    let attempt = unconfirmed.current.find((card) => card.front === front && card.back === back)
+    // An emptied box is the same new card as one you never touched. Told apart,
+    // they would get two IDs, and could become two cards.
+    const reading = rest.reading || undefined
+    let attempt = unconfirmed.current.find(
+      (card) => card.front === front && card.back === back && card.reading === reading,
+    )
     if (!attempt) {
-      attempt = { front, back, requestId: newId() }
+      attempt = { front, back, reading, requestId: newId() }
       unconfirmed.current.push(attempt)
     }
     let card: Card
@@ -155,7 +160,7 @@ function NewCardForm({ deckId, onSending, onAdded }: NewCardFormProps) {
   return (
     <CardForm
       title="New card"
-      initial={EMPTY_SIDES}
+      initial={EMPTY_CARD}
       submitLabel="Add card"
       submittingLabel="Adding…"
       primary

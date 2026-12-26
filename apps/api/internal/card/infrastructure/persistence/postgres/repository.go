@@ -30,13 +30,21 @@ func (r *Repository) Create(ctx context.Context, card *domain.Card, requestID *u
 	return toDomain(stored), nil
 }
 
-func (r *Repository) Update(ctx context.Context, card *domain.Card) (bool, error) {
-	updated, err := r.queries.UpdateCard(ctx, sqlc.UpdateCardParams{
+func (r *Repository) Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
+	stored, err := r.queries.UpdateCard(ctx, sqlc.UpdateCardParams{
 		ID:    pgtype.UUID{Bytes: card.ID, Valid: true},
 		Front: card.Front,
 		Back:  card.Back,
+		// NULL makes the statement keep the column's own value.
+		Reading: pgtype.Text{String: card.Reading, Valid: !keepReading},
 	})
-	return updated > 0, err
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toDomain(stored), nil
 }
 
 // Delete relies on ON DELETE CASCADE to remove the card's schedules and reviews

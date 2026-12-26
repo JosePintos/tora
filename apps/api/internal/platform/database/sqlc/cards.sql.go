@@ -47,10 +47,10 @@ func (q *Queries) CountCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) 
 }
 
 const createCard = `-- name: CreateCard :one
-INSERT INTO cards (id, deck_id, front, back, created_at, request_id)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
-RETURNING id, deck_id, front, back, created_at, request_id
+RETURNING id, deck_id, front, back, created_at, request_id, reading
 `
 
 type CreateCardParams struct {
@@ -58,6 +58,7 @@ type CreateCardParams struct {
 	DeckID    pgtype.UUID
 	Front     string
 	Back      string
+	Reading   string
 	CreatedAt pgtype.Timestamptz
 	RequestID pgtype.UUID
 }
@@ -71,6 +72,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		arg.DeckID,
 		arg.Front,
 		arg.Back,
+		arg.Reading,
 		arg.CreatedAt,
 		arg.RequestID,
 	)
@@ -82,6 +84,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.Back,
 		&i.CreatedAt,
 		&i.RequestID,
+		&i.Reading,
 	)
 	return i, err
 }
@@ -102,7 +105,7 @@ func (q *Queries) DeleteCard(ctx context.Context, id pgtype.UUID) (int64, error)
 }
 
 const getCardByID = `-- name: GetCardByID :one
-SELECT id, deck_id, front, back, created_at, request_id
+SELECT id, deck_id, front, back, created_at, request_id, reading
 FROM cards
 WHERE id = $1
 `
@@ -117,12 +120,13 @@ func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error)
 		&i.Back,
 		&i.CreatedAt,
 		&i.RequestID,
+		&i.Reading,
 	)
 	return i, err
 }
 
 const listCardsByDeck = `-- name: ListCardsByDeck :many
-SELECT id, deck_id, front, back, created_at, request_id
+SELECT id, deck_id, front, back, created_at, request_id, reading
 FROM cards
 WHERE deck_id = $1
 ORDER BY created_at ASC, id ASC
@@ -145,6 +149,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID pgtype.UUID) ([]Ca
 			&i.Back,
 			&i.CreatedAt,
 			&i.RequestID,
+			&i.Reading,
 		); err != nil {
 			return nil, err
 		}
@@ -157,7 +162,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID pgtype.UUID) ([]Ca
 }
 
 const listCardsByDecks = `-- name: ListCardsByDecks :many
-SELECT id, deck_id, front, back, created_at, request_id
+SELECT id, deck_id, front, back, created_at, request_id, reading
 FROM cards
 WHERE deck_id = ANY($1::uuid[])
 ORDER BY deck_id, created_at ASC, id ASC
@@ -181,6 +186,7 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 			&i.Back,
 			&i.CreatedAt,
 			&i.RequestID,
+			&i.Reading,
 		); err != nil {
 			return nil, err
 		}
@@ -193,7 +199,7 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 }
 
 const listCardsByIDs = `-- name: ListCardsByIDs :many
-SELECT id, deck_id, front, back, created_at, request_id
+SELECT id, deck_id, front, back, created_at, request_id, reading
 FROM cards
 WHERE id = ANY($1::uuid[])
 `
@@ -215,6 +221,7 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 			&i.Back,
 			&i.CreatedAt,
 			&i.RequestID,
+			&i.Reading,
 		); err != nil {
 			return nil, err
 		}
@@ -226,23 +233,40 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 	return items, nil
 }
 
-const updateCard = `-- name: UpdateCard :execrows
+const updateCard = `-- name: UpdateCard :one
 UPDATE cards
-SET front = $1,
-    back  = $2
-WHERE id = $3
+SET front   = $1,
+    back    = $2,
+    reading = COALESCE($3::text, reading)
+WHERE id = $4
+RETURNING id, deck_id, front, back, created_at, request_id, reading
 `
 
 type UpdateCardParams struct {
-	Front string
-	Back  string
-	ID    pgtype.UUID
+	Front   string
+	Back    string
+	Reading pgtype.Text
+	ID      pgtype.UUID
 }
 
-func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateCard, arg.Front, arg.Back, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// Without a reading, the column keeps its own value. Writing back the one that
+// was loaded before could undo a change made in between (a lost update).
+func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, error) {
+	row := q.db.QueryRow(ctx, updateCard,
+		arg.Front,
+		arg.Back,
+		arg.Reading,
+		arg.ID,
+	)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.DeckID,
+		&i.Front,
+		&i.Back,
+		&i.CreatedAt,
+		&i.RequestID,
+		&i.Reading,
+	)
+	return i, err
 }

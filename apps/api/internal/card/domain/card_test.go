@@ -157,3 +157,77 @@ func TestCardDomain_Edit(t *testing.T) {
 		})
 	}
 }
+
+// covers: spec 0007 AC-4, AC-5
+func TestCardDomain_SetReading(t *testing.T) {
+	ok := strings.Repeat("ね", domain.MaxCardSideLength)
+
+	tests := []struct {
+		name    string
+		reading string
+		want    string
+		wantErr error
+	}{
+		{"hiragana", "ねこ", "ねこ", nil},
+		{"katakana", "ネコ", "ネコ", nil},
+		{"half width katakana", "ﾈｺ", "ﾈｺ", nil},
+		{"half width with marks", "ｶﾞｰﾙ", "ｶﾞｰﾙ", nil},
+		{"long vowel mark", "コーヒー", "コーヒー", nil},
+		{"a separate voicing mark", "か\u3099", "か\u3099", nil},
+		{"Japanese punctuation", "にち、ひ", "にち、ひ", nil},
+		{"Latin punctuation and a space", "にち, ひ", "にち, ひ", nil},
+		{"wave dash", "〜さん", "〜さん", nil},
+		{"full width tilde", "～さん", "～さん", nil},
+		{"middle dot", "アイス・クリーム", "アイス・クリーム", nil},
+		{"two lines", "にち\nひ", "にち\nひ", nil},
+		{"a wide space inside", "おはよう　ございます", "おはよう　ございます", nil},
+		{"rare small katakana", "ㇰ", "ㇰ", nil},
+		{"iteration mark", "こゝろ", "こゝろ", nil},
+
+		{"kanji", "猫", "", domain.ErrCardReadingNotKana},
+		{"kana and kanji", "ねこ猫", "", domain.ErrCardReadingNotKana},
+		{"romaji", "neko", "", domain.ErrCardReadingNotKana},
+		{"kana and a digit", "ねこ1", "", domain.ErrCardReadingNotKana},
+		{"only punctuation", "、", "", domain.ErrCardReadingNotKana},
+		{"only a long vowel mark", "ー", "", domain.ErrCardReadingNotKana},
+		{"only half width marks", "ｰﾞﾟ", "", domain.ErrCardReadingNotKana},
+		{"only a full width tilde", "～", "", domain.ErrCardReadingNotKana},
+		{"Latin tilde", "~さん", "", domain.ErrCardReadingNotKana},
+		{"full width letter", "ねこＡ", "", domain.ErrCardReadingNotKana},
+		{"emoji", "ねこ🐈", "", domain.ErrCardReadingNotKana},
+		{"a hidden character", "ね\u200Bこ", "", domain.ErrCardReadingNotKana},
+		{"broken UTF-8", "ね\xff", "", domain.ErrCardReadingNotKana},
+
+		// 1000 kana are 3000 bytes and still fit.
+		{"at the limit", ok, ok, nil},
+		{"padding does not count", " " + ok + "\n", ok, nil},
+		{"over the limit", ok + "ね", "", domain.ErrCardReadingTooLong},
+
+		{"wide spaces at the ends", "　ねこ　", "ねこ", nil},
+		{"empty", "", "", nil},
+		{"only spaces", " 　\n", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, err := domain.NewCard(uuid.New(), "猫", "cat")
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			card.Reading = "まえ"
+			want := *card
+			if tt.wantErr == nil {
+				want.Reading = tt.want
+			}
+
+			if err := card.SetReading(tt.reading); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
+			}
+			if *card != want {
+				t.Fatalf("expected %+v, got %+v", want, *card)
+			}
+			if err := domain.ValidateReading(tt.reading); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ValidateReading: expected error %v, got %v", tt.wantErr, err)
+			}
+		})
+	}
+}
