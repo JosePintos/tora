@@ -31,7 +31,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 12 | Today page | Web slice 3 | done |
 | 13 | Sign in polish | Web slice 3 | done |
 | 14 | Card management | Web slice 4 | done |
-| 15 | Rename a deck | Web slice 4 | planned |
+| 15 | Rename a deck | Web slice 4 | done |
 | 16 | Reading on cards | Web slice 4 | planned |
 
 ## Already built
@@ -185,10 +185,12 @@ Make adding 30 words quick and finding one card easy. Search runs in the browser
 - [x] Verify it: `/check verify card management`
 - [x] Test it: `/test card management`
 
-### 15. Rename a deck · planned
+### 15. Rename a deck · done
 Fix a typo in a deck name, which is permanent today. This is the only API change in the milestone: a `renameDeck` mutation that uses the existing `Deck.Rename` rules. Deleting a deck stays deferred.
-**Done when:** you can rename your own deck from its page, and the new name shows everywhere; the name follows the same rules as creating a deck; someone else's deck and a missing deck both return `NOT_FOUND`; the entry in `docs/known-gaps.md` is narrowed to deleting.
-- [ ] Build it: `/develop rename a deck`
+**Done when:** you can rename your own deck from its page, and the new name shows everywhere; the name follows the same rules as creating a deck; someone else's deck and a missing deck both return `NOT_FOUND`; the entry in `docs/known-gaps.md` is narrowed to deleting. code in `apps/api/internal/deck/`, `apps/web/src/screens/RenameDeck.tsx`
+- [x] Build it: `/develop rename a deck`
+- [x] Verify it: `/check verify rename a deck`
+- [x] Test it: `/test rename a deck`
 
 ### 16. Reading on cards · planned · needs a decision
 Give a card an optional reading in kana, so a search for "neko" finds a card that only says `猫`. Builds on the search in feature 14. Still open: whether Study shows the reading, and what happens to cards that have none. from spec 0006

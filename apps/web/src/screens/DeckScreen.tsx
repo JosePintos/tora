@@ -14,6 +14,7 @@ import { matches, searchKey } from './cardSearch'
 import { DeckNotice, type Notice } from './DeckNotice'
 import styles from './DeckScreen.module.css'
 import { NOT_FOUND_TITLE, NotFoundMessage } from './NotFoundScreen'
+import { RenameDeck } from './RenameDeck'
 import { useSearchText } from './useSearchText'
 
 export function DeckScreen() {
@@ -24,9 +25,10 @@ export function DeckScreen() {
 
 function Deck({ deckId }: { deckId: string }) {
   const cards = useCards(deckId)
-  // No query returns one deck, so its name comes from the list.
+  // No query returns one deck, so it comes from the list.
   const decks = useDecks()
-  const name = decks.data?.find((deck) => deck.id === deckId)?.name
+  const deck = decks.data?.find((deck) => deck.id === deckId)
+  const name = deck?.name
   const headingRef = useRef<HTMLHeadingElement>(null)
   const search = useSearchText()
   const latestWords = useLatest(search.words)
@@ -58,6 +60,14 @@ function Deck({ deckId }: { deckId: string }) {
       <Link className={styles.back} to="/decks">
         ← All decks
       </Link>
+
+      {deck && (
+        <RenameDeck
+          deck={deck}
+          onAction={() => setNotice(null)}
+          onRenamed={({ name }) => setNotice({ action: 'Renamed', name })}
+        />
+      )}
 
       <DeckNotice notice={notice} />
 

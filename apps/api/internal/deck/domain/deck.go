@@ -22,7 +22,7 @@ type Deck struct {
 }
 
 func NewDeck(ownerID uuid.UUID, name string) (*Deck, error) {
-	if err := validateDeckName(name); err != nil {
+	if err := ValidateDeckName(name); err != nil {
 		return nil, err
 	}
 
@@ -40,15 +40,19 @@ func (d *Deck) IsOwnedBy(userID uuid.UUID) bool {
 	return d.OwnerID == userID
 }
 
+// Rename changes the name, under the same rules as NewDeck. If it returns an
+// error, the deck is unchanged.
 func (d *Deck) Rename(newName string) error {
-	if err := validateDeckName(newName); err != nil {
+	if err := ValidateDeckName(newName); err != nil {
 		return err
 	}
 	d.Name = newName
 	return nil
 }
 
-func validateDeckName(name string) error {
+// ValidateDeckName reports whether name could be the name of a deck. It lets a
+// service reject a bad name before it loads the deck to rename.
+func ValidateDeckName(name string) error {
 	if strings.TrimSpace(name) == "" {
 		return ErrEmptyDeckName
 	}

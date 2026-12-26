@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/JosePintos/tora/apps/api/internal/deck/application/commands"
@@ -17,6 +18,8 @@ type MockDeckRepository struct {
 	CreateFn    func(context.Context, *domain.Deck) error
 	CreatedDeck *domain.Deck
 	CreateCalls int
+	UpdateFn    func(context.Context, *domain.Deck) (bool, error)
+	UpdateCalls int
 }
 
 func (m *MockDeckRepository) Create(ctx context.Context, deck *domain.Deck) error {
@@ -46,8 +49,12 @@ func (m *MockDeckRepository) ListByOwner(ctx context.Context, ownerID uuid.UUID)
 	panic("not implemented")
 }
 
-func (m *MockDeckRepository) Update(ctx context.Context, deck *domain.Deck) error {
-	panic("not implemented")
+func (m *MockDeckRepository) Update(ctx context.Context, deck *domain.Deck) (bool, error) {
+	m.UpdateCalls++
+	if m.UpdateFn != nil {
+		return m.UpdateFn(ctx, deck)
+	}
+	return true, nil
 }
 
 func (m *MockDeckRepository) Delete(ctx context.Context, id uuid.UUID) error {
@@ -157,6 +164,103 @@ func TestCreateDeck_RepositoryError(t *testing.T) {
 	}
 	if deck != nil {
 		t.Fatal("expected nil deck on repository error")
+	}
+}
+
+func TestRenameDeck_Success(t *testing.T) {
+	stored, err := domain.NewDeck(uuid.New(), "JLTP N5")
+	if err != nil {
+		t.Fatalf("failed to build deck: %v", err)
+	}
+	var saved *domain.Deck
+	repo := &MockDeckRepository{
+		GetByIDFn: func(context.Context, uuid.UUID) (*domain.Deck, error) { return stored, nil },
+		UpdateFn: func(_ context.Context, deck *domain.Deck) (bool, error) {
+			saved = deck
+			return true, nil
+		},
+	}
+
+	deck, err := newTestDeckService(repo).Rename(context.Background(), commands.RenameDeckCommand{
+		UserID: stored.OwnerID, DeckID: stored.ID, Name: "JLPT N5",
+	})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if saved == nil || saved != deck {
+		t.Fatal("expected the returned deck to be the one saved")
+	}
+	if deck.ID != stored.ID || deck.Name != "JLPT N5" {
+		t.Fatalf("unexpected deck: %+v", deck)
+	}
+}
+
+func TestRenameDeck_InvalidNameIsRejectedBeforeLoadingTheDeck(t *testing.T) {
+	for name, wantErr := range map[string]error{
+		"  ":                     domain.ErrEmptyDeckName,
+		strings.Repeat("漢", 101): domain.ErrDeckNameTooLong,
+	} {
+		repo := &MockDeckRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Deck, error) {
+			t.Fatal("the deck must not be loaded for an invalid name")
+			return nil, nil
+		}}
+
+		_, err := newTestDeckService(repo).Rename(context.Background(), commands.RenameDeckCommand{
+			UserID: uuid.New(), DeckID: uuid.New(), Name: name,
+		})
+		if !errors.Is(err, wantErr) {
+			t.Errorf("%q: expected %v, got %v", name, wantErr, err)
+		}
+		if repo.UpdateCalls != 0 {
+			t.Errorf("%q: expected nothing to be saved, got %d Update calls", name, repo.UpdateCalls)
+		}
+	}
+}
+
+func TestRenameDeck_Errors(t *testing.T) {
+	owner := uuid.New()
+	errDatabase := errors.New("connection refused")
+
+	tests := []struct {
+		name       string
+		userID     uuid.UUID
+		missing    bool
+		found      bool // what the write reports
+		writeErr   error
+		wantErr    error
+		wantWrites int
+	}{
+		{"another user's deck", uuid.New(), false, true, nil, ErrDeckNotFound, 0},
+		{"missing deck", owner, true, true, nil, ErrDeckNotFound, 0},
+		{"gone between the check and the write", owner, false, false, nil, ErrDeckNotFound, 1},
+		{"repository failure", owner, false, false, errDatabase, errDatabase, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stored, err := domain.NewDeck(owner, "JLPT N5")
+			if err != nil {
+				t.Fatalf("failed to build deck: %v", err)
+			}
+			repo := &MockDeckRepository{
+				GetByIDFn: func(context.Context, uuid.UUID) (*domain.Deck, error) {
+					if tt.missing {
+						return nil, nil
+					}
+					return stored, nil
+				},
+				UpdateFn: func(context.Context, *domain.Deck) (bool, error) { return tt.found, tt.writeErr },
+			}
+
+			got, err := newTestDeckService(repo).Rename(context.Background(), commands.RenameDeckCommand{
+				UserID: tt.userID, DeckID: stored.ID, Name: "Verbs",
+			})
+			if !errors.Is(err, tt.wantErr) || got != nil {
+				t.Errorf("expected %v and no deck, got %v, %+v", tt.wantErr, err, got)
+			}
+			if repo.UpdateCalls != tt.wantWrites {
+				t.Errorf("expected %d writes, got %d", tt.wantWrites, repo.UpdateCalls)
+			}
+		})
 	}
 }
 

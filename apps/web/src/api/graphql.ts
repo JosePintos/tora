@@ -19,6 +19,11 @@ export const hasCode = (err: unknown, code: string): boolean => err instanceof G
 const UNREACHABLE = 'Could not reach the server. Check your connection, or try again in a few minutes.'
 const TOO_MANY_REQUESTS = 'Too many requests. Wait a few seconds and try again.'
 
+// On a weak connection a request can hang for minutes, and would keep a form or
+// a dialog locked. graphql() reports giving up as a NETWORK_ERROR.
+const GIVE_UP_AFTER_MS = 30_000
+export const giveUp = () => AbortSignal.timeout(GIVE_UP_AFTER_MS)
+
 type GraphQLResponse<T> = {
   data?: T | null
   errors?: { message: string; extensions?: { code?: string } }[]

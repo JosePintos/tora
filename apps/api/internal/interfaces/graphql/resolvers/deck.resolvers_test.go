@@ -58,8 +58,8 @@ func (m *MockDeckRepository) ListByOwner(
 func (m *MockDeckRepository) Update(
 	ctx context.Context,
 	deck *domain.Deck,
-) error {
-	return nil
+) (bool, error) {
+	return true, nil
 }
 
 func (m *MockDeckRepository) Delete(

@@ -134,7 +134,7 @@ test('signing in and signing up work on a phone', async ({ page }) => {
 })
 
 // covers: spec 0006 AC-10, AC-14, AC-18, AC-19
-test('a learner adds, finds and deletes a card on a phone', async ({ page, request }) => {
+test('a learner adds, finds and deletes a card, and renames the deck, on a phone', async ({ page, request }) => {
   // No spaces, so a page that can't wrap it would scroll sideways.
   const long = { front: '長'.repeat(500), back: 'W'.repeat(1000) }
   const learner = await createLearner(request, { name: 'Animals', cards: [long] })
@@ -240,6 +240,25 @@ test('a learner adds, finds and deletes a card on a phone', async ({ page, reque
     await expectFitsPhone(page)
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toBeHidden()
+  })
+
+  await test.step('rename the deck', async () => {
+    // As long as a name can be, without spaces.
+    const name = 'W'.repeat(100)
+    await page.getByRole('button', { name: 'Rename deck' }).press('Enter')
+    const field = page.getByLabel('Deck name')
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue('Animals')
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'renaming a deck, on a phone')
+    await field.fill(name)
+    await field.press('Enter')
+
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Rename deck' })).toBeFocused()
+    await expectFitsPhone(page)
+    await page.reload()
+    await expect(page.getByRole('heading', { name })).toBeVisible()
   })
 })
 

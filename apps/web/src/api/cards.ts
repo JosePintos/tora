@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { decksKey } from './decks'
 import { gql } from './generated'
 import type { CardsQuery } from './generated/graphql'
-import { graphql, hasCode } from './graphql'
+import { giveUp, graphql, hasCode } from './graphql'
 import { refresh } from './queryClient'
 import { studyStatsKey } from './study'
 
@@ -34,11 +34,6 @@ export type Card = CardsQuery['cards'][number]
 export type Sides = Pick<Card, 'front' | 'back'>
 // Two requests with the same requestId create one card.
 export type NewCard = Sides & { requestId: string }
-
-// On a weak connection a request can hang for minutes, and would keep the form
-// or the dialog locked. graphql() reports giving up as a NETWORK_ERROR.
-const GIVE_UP_AFTER_MS = 30_000
-const giveUp = () => AbortSignal.timeout(GIVE_UP_AFTER_MS)
 
 const cardsKey = (deckId: string) => ['cards', deckId] as const
 

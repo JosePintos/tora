@@ -82,6 +82,7 @@ type ComplexityRoot struct {
 		DeleteCard func(childComplexity int, cardID string) int
 		Login      func(childComplexity int, input model.LoginInput) int
 		Register   func(childComplexity int, input model.RegisterInput) int
+		RenameDeck func(childComplexity int, input model.RenameDeckInput) int
 		UpdateCard func(childComplexity int, input model.UpdateCardInput) int
 	}
 
@@ -145,6 +146,7 @@ type MutationResolver interface {
 	UpdateCard(ctx context.Context, input model.UpdateCardInput) (*model.Card, error)
 	DeleteCard(ctx context.Context, cardID string) (string, error)
 	CreateDeck(ctx context.Context, input model.CreateDeckInput) (*model.Deck, error)
+	RenameDeck(ctx context.Context, input model.RenameDeckInput) (*model.Deck, error)
 	AnswerCard(ctx context.Context, input model.AnswerCardInput) (*model.CardSchedule, error)
 }
 type QueryResolver interface {
@@ -380,6 +382,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.Register(childComplexity, args["input"].(model.RegisterInput)), true
+	case "Mutation.renameDeck":
+		if e.ComplexityRoot.Mutation.RenameDeck == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_renameDeck_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RenameDeck(childComplexity, args["input"].(model.RenameDeckInput)), true
 	case "Mutation.updateCard":
 		if e.ComplexityRoot.Mutation.UpdateCard == nil {
 			break
@@ -567,6 +580,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("CreateDeckInput", ec.unmarshalInputCreateDeckInput),
 			graphql.NewInputUnmarshaler("LoginInput", ec.unmarshalInputLoginInput),
 			graphql.NewInputUnmarshaler("RegisterInput", ec.unmarshalInputRegisterInput),
+			graphql.NewInputUnmarshaler("RenameDeckInput", ec.unmarshalInputRenameDeckInput),
 			graphql.NewInputUnmarshaler("UpdateCardInput", ec.unmarshalInputUpdateCardInput),
 		)
 	}
@@ -715,8 +729,15 @@ input CreateDeckInput {
     name: String!
 }
 
+input RenameDeckInput {
+    deckId: ID!
+    name: String!
+}
+
 extend type Mutation {
     createDeck(input: CreateDeckInput!): Deck!
+    "Changes the name of one of the authenticated user's decks. The name follows the same rules as in createDeck."
+    renameDeck(input: RenameDeckInput!): Deck!
 }
 
 extend type Query {
@@ -1205,6 +1226,20 @@ func (ec *executionContext) field_Mutation_register_args(ctx context.Context, ra
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.RegisterInput, error) {
 			return ec.unmarshalNRegisterInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRegisterInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_renameDeck_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.RenameDeckInput, error) {
+			return ec.unmarshalNRenameDeckInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRenameDeckInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2146,6 +2181,50 @@ func (ec *executionContext) fieldContext_Mutation_createDeck(ctx context.Context
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_createDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_renameDeck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_renameDeck(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RenameDeck(ctx, fc.Args["input"].(model.RenameDeckInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Deck) graphql.Marshaler {
+			return ec.marshalNDeck2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDeck(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_renameDeck(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Deck(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_renameDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -4261,6 +4340,55 @@ func UnmarshalRegisterInput(ctx context.Context, raw any) (model.RegisterInput, 
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputRenameDeckInput(ctx context.Context, obj any) (model.RenameDeckInput, error) {
+	var it model.RenameDeckInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"deckId", "name"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "deckId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("deckId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DeckID = data
+		case "name":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Name = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalRenameDeckInput unmarshals raw into the RenameDeckInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalRenameDeckInput(ctx context.Context, raw any) (model.RenameDeckInput, error) {
+	var out model.RenameDeckInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "RenameDeckInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputUpdateCardInput(ctx context.Context, obj any) (model.UpdateCardInput, error) {
 	var it model.UpdateCardInput
 	if obj == nil {
@@ -4634,6 +4762,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "createDeck":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_createDeck(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "renameDeck":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_renameDeck(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -5528,6 +5663,11 @@ func (ec *executionContext) marshalNRating2githubᚗcomᚋJosePintosᚋtoraᚋap
 
 func (ec *executionContext) unmarshalNRegisterInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRegisterInput(ctx context.Context, v any) (model.RegisterInput, error) {
 	res, err := ec.unmarshalInputRegisterInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNRenameDeckInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRenameDeckInput(ctx context.Context, v any) (model.RenameDeckInput, error) {
+	res, err := ec.unmarshalInputRenameDeckInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 

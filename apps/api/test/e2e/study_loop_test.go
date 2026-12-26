@@ -181,6 +181,7 @@ func assertHidden(t *testing.T, c *client, deckID, cardID string) {
 	for _, tt := range []struct{ name, id, query string }{
 		{"cards", deckID, `query ($id: ID!) { cards(deckId: $id) { id } }`},
 		{"createCard", deckID, `mutation ($id: ID!) { createCard(input: { deckId: $id, front: "x", back: "x" }) { id } }`},
+		{"renameDeck", deckID, `mutation ($id: ID!) { renameDeck(input: { deckId: $id, name: "x" }) { id } }`},
 		{"updateCard", cardID, `mutation ($id: ID!) { updateCard(input: { cardId: $id, front: "x", back: "x" }) { id } }`},
 		{"answerCard", cardID, `mutation ($id: ID!) { answerCard(input: { cardId: $id, rating: EASY }) { cardId } }`},
 		// Last: if it wrongly succeeded, the cases after it would find no card and pass.

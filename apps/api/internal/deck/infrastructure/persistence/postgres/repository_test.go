@@ -115,3 +115,45 @@ func TestListByIDs(t *testing.T) {
 		t.Fatalf("expected exactly the two existing decks, got %v", got)
 	}
 }
+
+func TestUpdateDeck(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(queries)
+	ctx := context.Background()
+
+	user := fixtures.CreateUser(t, queries)
+	var decks [2]*domain.Deck
+	for i := range decks {
+		deck, err := domain.NewDeck(user.ID.Bytes, "JLTP N5")
+		if err != nil {
+			t.Fatalf("failed to build deck: %v", err)
+		}
+		if err := repo.Create(ctx, deck); err != nil {
+			t.Fatalf("failed to create deck: %v", err)
+		}
+		decks[i] = deck
+	}
+	target, other := decks[0], decks[1]
+
+	if err := target.Rename("JLPT N5"); err != nil {
+		t.Fatalf("failed to rename deck: %v", err)
+	}
+	if found, err := repo.Update(ctx, target); err != nil || !found {
+		t.Fatalf("expected the deck to be updated, got %v, %v", found, err)
+	}
+	if got, err := repo.GetByID(ctx, target.ID); err != nil || got == nil || got.Name != "JLPT N5" || got.OwnerID != target.OwnerID {
+		t.Fatalf("expected the renamed deck, got %+v, %v", got, err)
+	}
+	if got, err := repo.GetByID(ctx, other.ID); err != nil || got == nil || got.Name != "JLTP N5" {
+		t.Fatalf("expected the other deck to stay the same, got %+v, %v", got, err)
+	}
+
+	missing, err := domain.NewDeck(user.ID.Bytes, "never stored")
+	if err != nil {
+		t.Fatalf("failed to build deck: %v", err)
+	}
+	if found, err := repo.Update(ctx, missing); err != nil || found {
+		t.Fatalf("expected updating a missing deck to find nothing, got %v, %v", found, err)
+	}
+}

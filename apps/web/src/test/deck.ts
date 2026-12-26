@@ -13,12 +13,12 @@ export const bird = { id: 'c3', front: '鳥', back: 'bird' }
 // deckApi is a small server: it keeps the cards, and every change works. With
 // `reply`, a test answers a change itself; undefined lets the server do it.
 export function deckApi(cards: Card[], reply: (op: Operation) => Reply | Promise<Reply> | undefined = () => undefined) {
-  const server = { cards, sent: [] as Operation[] }
+  const server = { cards, name: 'Animals', sent: [] as Operation[] }
   let added = 0
   server.sent = mockApi((op) => {
     if (op.name === 'Cards') return { data: { cards: server.cards } }
     if (op.name === 'Decks') {
-      return { data: { decks: [{ id: 'd1', name: 'Animals', cardCount: server.cards.length }] } }
+      return { data: { decks: [{ id: 'd1', name: server.name, cardCount: server.cards.length }] } }
     }
     if (op.name === 'StudyStats') return studyStats(1)
     return reply(op) ?? change(op)
@@ -35,6 +35,10 @@ export function deckApi(cards: Card[], reply: (op: Operation) => Reply | Promise
       const card = { id: input.cardId, front: input.front, back: input.back }
       server.cards = server.cards.map((c) => (c.id === card.id ? card : c))
       return { data: { updateCard: card } }
+    }
+    if (name === 'RenameDeck') {
+      server.name = (variables.input as { name: string }).name
+      return { data: { renameDeck: { id: 'd1', name: server.name, cardCount: server.cards.length } } }
     }
     server.cards = server.cards.filter((c) => c.id !== variables.cardId)
     return { data: { deleteCard: variables.cardId } }
