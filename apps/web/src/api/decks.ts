@@ -1,7 +1,7 @@
 import { useMutation, useQuery, type QueryClient } from '@tanstack/react-query'
 import { gql } from './generated'
 import type { DecksQuery } from './generated/graphql'
-import { graphql } from './graphql'
+import { giveUp, graphql } from './graphql'
 import { refresh } from './queryClient'
 
 const DECKS = gql(`
@@ -13,6 +13,12 @@ const DECKS = gql(`
 const CREATE_DECK = gql(`
   mutation CreateDeck($input: CreateDeckInput!) {
     createDeck(input: $input) { id name cardCount }
+  }
+`)
+
+const RENAME_DECK = gql(`
+  mutation RenameDeck($input: RenameDeckInput!) {
+    renameDeck(input: $input) { id name cardCount }
   }
 `)
 
@@ -33,6 +39,19 @@ export function useCreateDeck() {
     onSuccess: (deck, _name, _result, { client }) => {
       addDeck(client, deck)
       // Not returned: the form would stay busy until the refresh ends.
+      void refresh(client, decksKey)
+    },
+  })
+}
+
+// Every page takes a deck's name from the list, so this is the only place to
+// change it.
+export function useRenameDeck() {
+  return useMutation({
+    mutationFn: async (input: { deckId: string; name: string }) =>
+      (await graphql(RENAME_DECK, { input }, giveUp())).renameDeck,
+    onSuccess: (deck, _input, _result, { client }) => {
+      client.setQueryData<Deck[]>(decksKey, (decks) => decks?.map((d) => (d.id === deck.id ? deck : d)))
       void refresh(client, decksKey)
     },
   })

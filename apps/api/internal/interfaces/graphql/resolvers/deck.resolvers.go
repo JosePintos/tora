@@ -87,6 +87,30 @@ func (r *mutationResolver) CreateDeck(ctx context.Context, input model.CreateDec
 	return mapper.ToGraphQLDeck(deck), nil
 }
 
+// RenameDeck is the resolver for the renameDeck field.
+func (r *mutationResolver) RenameDeck(ctx context.Context, input model.RenameDeckInput) (*model.Deck, error) {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
+		return nil, auth.ErrUnauthenticated
+	}
+
+	deckID, err := mapper.ParseID(input.DeckID)
+	if err != nil {
+		return nil, err
+	}
+
+	deck, err := r.Container.DeckService.Rename(ctx, commands.RenameDeckCommand{
+		UserID: userID,
+		DeckID: deckID,
+		Name:   input.Name,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToGraphQLDeck(deck), nil
+}
+
 // Decks is the resolver for the decks field.
 func (r *queryResolver) Decks(ctx context.Context) ([]*model.Deck, error) {
 	userID, ok := auth.UserIDFromContext(ctx)

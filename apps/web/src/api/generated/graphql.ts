@@ -54,6 +54,11 @@ export type RegisterInput = {
   username: string;
 };
 
+export type RenameDeckInput = {
+  deckId: string;
+  name: string;
+};
+
 export type UpdateCardInput = {
   back: string;
   cardId: string;
@@ -99,6 +104,13 @@ export type CreateDeckMutationVariables = Exact<{
 
 
 export type CreateDeckMutation = { createDeck: { id: string, name: string, cardCount: number } };
+
+export type RenameDeckMutationVariables = Exact<{
+  input: RenameDeckInput;
+}>;
+
+
+export type RenameDeckMutation = { renameDeck: { id: string, name: string, cardCount: number } };
 
 export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -215,6 +227,15 @@ export const CreateDeckDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<CreateDeckMutation, CreateDeckMutationVariables>;
+export const RenameDeckDocument = new TypedDocumentString(`
+    mutation RenameDeck($input: RenameDeckInput!) {
+  renameDeck(input: $input) {
+    id
+    name
+    cardCount
+  }
+}
+    `) as unknown as TypedDocumentString<RenameDeckMutation, RenameDeckMutationVariables>;
 export const StudyStatsDocument = new TypedDocumentString(`
     query StudyStats {
   studyStats {

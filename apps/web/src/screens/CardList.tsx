@@ -11,7 +11,7 @@ import styles from './CardList.module.css'
 import { CardRow } from './CardRow'
 import { matches, searchKey, type SearchWord } from './cardSearch'
 import { DeleteCardDialog } from './DeleteCardDialog'
-import type { Notice } from './DeckNotice'
+import type { CardNotice, Notice } from './DeckNotice'
 import { MAX_SEARCH_LENGTH, type Search } from './useSearchText'
 
 // Drawing many rows is slow. Searching them isn't, so the search covers all.
@@ -191,7 +191,7 @@ export function CardList({ deckId, cards, search, onNotice, focusTitle }: Props)
   }
 
   // With the search and the limit as they are now, not when you pressed Save.
-  function whyHidden(card: Card): Notice['reason'] {
+  function whyHidden(card: Card): CardNotice['reason'] {
     const { newestFirst, words, limit } = latest.current
     if (!matches(keysOf(card), words)) return 'no-match'
     const position = newestFirst

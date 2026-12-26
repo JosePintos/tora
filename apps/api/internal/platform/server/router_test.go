@@ -35,6 +35,7 @@ type mockDeckRepository struct {
 	GetByIDFn     func(ctx context.Context, id uuid.UUID) (*deckdomain.Deck, error)
 	ListByIDsFn   func(ctx context.Context, ids []uuid.UUID) ([]*deckdomain.Deck, error)
 	ListByOwnerFn func(ctx context.Context, ownerID uuid.UUID) ([]*deckdomain.Deck, error)
+	UpdateFn      func(ctx context.Context, deck *deckdomain.Deck) (bool, error)
 }
 
 func (m *mockDeckRepository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*deckdomain.Deck, error) {
@@ -65,7 +66,12 @@ func (m *mockDeckRepository) ListByOwner(ctx context.Context, ownerID uuid.UUID)
 	return nil, nil
 }
 
-func (m *mockDeckRepository) Update(context.Context, *deckdomain.Deck) error { return nil }
+func (m *mockDeckRepository) Update(ctx context.Context, deck *deckdomain.Deck) (bool, error) {
+	if m.UpdateFn != nil {
+		return m.UpdateFn(ctx, deck)
+	}
+	return true, nil
+}
 
 func (m *mockDeckRepository) Delete(context.Context, uuid.UUID) error { return nil }
 
@@ -631,6 +637,60 @@ func TestRouter_UpdateThenDeleteCard(t *testing.T) {
 
 	if code := doQuery(t, router, "valid", remove).Errors[0].Extensions["code"]; code != "NOT_FOUND" {
 		t.Fatalf("second delete: code = %v, want NOT_FOUND", code)
+	}
+}
+
+func TestRouter_RenameDeck(t *testing.T) {
+	caller := uuid.New()
+	own := deckdomain.Deck{ID: uuid.New(), OwnerID: caller, Name: "JLTP N5"}
+	strangers := deckdomain.Deck{ID: uuid.New(), OwnerID: uuid.New(), Name: "Private"}
+	var saved []string
+	container := newCardTestContainer(caller, nil, &mockCardRepository{})
+	container.DeckService = deckservices.NewDeckService(&mockDeckRepository{
+		GetByIDFn: func(_ context.Context, id uuid.UUID) (*deckdomain.Deck, error) {
+			for _, deck := range []deckdomain.Deck{own, strangers} {
+				if deck.ID == id {
+					return &deck, nil
+				}
+			}
+			return nil, nil
+		},
+		UpdateFn: func(_ context.Context, deck *deckdomain.Deck) (bool, error) {
+			saved = append(saved, deck.ID.String()+" "+deck.Name)
+			return true, nil
+		},
+	})
+	router := NewRouter(resolvers.New(container), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), RouterOptions{})
+	rename := func(deckID, name string) string {
+		return `mutation { renameDeck(input: { deckId: "` + deckID + `", name: "` + name + `" }) { id name } }`
+	}
+
+	for _, tt := range []struct{ name, token, query, wantCode, wantMessage string }{
+		{"without token", "", rename(own.ID.String(), "x"), "UNAUTHENTICATED", "unauthenticated"},
+		{"malformed id", "valid", rename("not-a-uuid", "x"), "BAD_USER_INPUT", "invalid id"},
+		{"blank name", "valid", rename(own.ID.String(), " "), "BAD_USER_INPUT", "deck name cannot be empty"},
+		{"name too long", "valid", rename(own.ID.String(), strings.Repeat("漢", 101)), "BAD_USER_INPUT", "deck name cannot exceed 100 characters"},
+		{"another user's deck", "valid", rename(strangers.ID.String(), "x"), "NOT_FOUND", "deck not found"},
+		{"a missing deck looks the same", "valid", rename(uuid.NewString(), "x"), "NOT_FOUND", "deck not found"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := doQuery(t, router, tt.token, tt.query).Errors[0]
+			if got.Extensions["code"] != tt.wantCode || got.Message != tt.wantMessage {
+				t.Errorf("got %v %q, want %s %q", got.Extensions["code"], got.Message, tt.wantCode, tt.wantMessage)
+			}
+			if len(saved) != 0 {
+				t.Errorf("expected nothing to be saved, got %v", saved)
+			}
+		})
+	}
+
+	var renamed struct{ RenameDeck struct{ ID, Name string } }
+	postData(t, router, rename(own.ID.String(), "JLPT N5"), &renamed)
+	if got := renamed.RenameDeck; got.ID != own.ID.String() || got.Name != "JLPT N5" {
+		t.Errorf("unexpected renamed deck: %+v", got)
+	}
+	if want := own.ID.String() + " JLPT N5"; len(saved) != 1 || saved[0] != want {
+		t.Errorf("saved = %v, want [%s]", saved, want)
 	}
 }
 

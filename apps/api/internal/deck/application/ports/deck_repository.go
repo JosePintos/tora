@@ -14,6 +14,7 @@ type DeckRepository interface {
 	// Missing IDs are simply absent from the result.
 	ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Deck, error)
 	ListByOwner(ctx context.Context, ownerID uuid.UUID) ([]*domain.Deck, error)
-	Update(ctx context.Context, deck *domain.Deck) error
+	// Update stores the deck's name. It returns false if the deck doesn't exist.
+	Update(ctx context.Context, deck *domain.Deck) (bool, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }

@@ -38,6 +38,34 @@ func (s *DeckService) Create(ctx context.Context, cmd commands.CreateDeckCommand
 	return deck, nil
 }
 
+// Rename changes the name of a deck the user owns. It returns ErrDeckNotFound if
+// the deck is missing or not the user's.
+func (s *DeckService) Rename(ctx context.Context, cmd commands.RenameDeckCommand) (*domain.Deck, error) {
+	// Reject a bad name before touching anything else.
+	if err := domain.ValidateDeckName(cmd.Name); err != nil {
+		return nil, err
+	}
+
+	deck, err := s.GetOwned(ctx, cmd.UserID, cmd.DeckID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := deck.Rename(cmd.Name); err != nil {
+		return nil, err
+	}
+
+	found, err := s.deckRepository.Update(ctx, deck)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		// Gone between the check and the update.
+		return nil, ErrDeckNotFound
+	}
+	return deck, nil
+}
+
 // GetOwned returns the deck with deckID if ownerID owns it, or ErrDeckNotFound.
 func (s *DeckService) GetOwned(ctx context.Context, ownerID, deckID uuid.UUID) (*domain.Deck, error) {
 	deck, err := s.deckRepository.GetByID(ctx, deckID)

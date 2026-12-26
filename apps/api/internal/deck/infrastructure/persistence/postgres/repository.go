@@ -71,8 +71,12 @@ func (r *Repository) ListByOwner(ctx context.Context, ownerID uuid.UUID) ([]*dom
 	return result, nil
 }
 
-func (r *Repository) Update(ctx context.Context, deck *domain.Deck) error {
-	panic("not implemented")
+func (r *Repository) Update(ctx context.Context, deck *domain.Deck) (bool, error) {
+	updated, err := r.queries.UpdateDeck(ctx, sqlc.UpdateDeckParams{
+		ID:   pgtype.UUID{Bytes: deck.ID, Valid: true},
+		Name: deck.Name,
+	})
+	return updated > 0, err
 }
 
 func (r *Repository) Delete(ctx context.Context, id uuid.UUID) error {

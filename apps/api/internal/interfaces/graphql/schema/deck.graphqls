@@ -13,8 +13,15 @@ input CreateDeckInput {
     name: String!
 }
 
+input RenameDeckInput {
+    deckId: ID!
+    name: String!
+}
+
 extend type Mutation {
     createDeck(input: CreateDeckInput!): Deck!
+    "Changes the name of one of the authenticated user's decks. The name follows the same rules as in createDeck."
+    renameDeck(input: RenameDeckInput!): Deck!
 }
 
 extend type Query {

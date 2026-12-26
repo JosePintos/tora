@@ -131,3 +131,22 @@ func (q *Queries) ListDecksByOwner(ctx context.Context, ownerID pgtype.UUID) ([]
 	}
 	return items, nil
 }
+
+const updateDeck = `-- name: UpdateDeck :execrows
+UPDATE decks
+SET name = $1
+WHERE id = $2
+`
+
+type UpdateDeckParams struct {
+	Name string
+	ID   pgtype.UUID
+}
+
+func (q *Queries) UpdateDeck(ctx context.Context, arg UpdateDeckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateDeck, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

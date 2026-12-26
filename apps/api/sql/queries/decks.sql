@@ -13,6 +13,11 @@ VALUES (
 )
 RETURNING *;
 
+-- name: UpdateDeck :execrows
+UPDATE decks
+SET name = @name
+WHERE id = @id;
+
 -- name: GetDeckByID :one
 SELECT *
 FROM decks

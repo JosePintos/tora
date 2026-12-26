@@ -97,6 +97,11 @@ type RegisterInput struct {
 	Password string `json:"password"`
 }
 
+type RenameDeckInput struct {
+	DeckID string `json:"deckId"`
+	Name   string `json:"name"`
+}
+
 // A card together with the authenticated user's schedule for it.
 type ScheduledCard struct {
 	Card     *Card         `json:"card"`

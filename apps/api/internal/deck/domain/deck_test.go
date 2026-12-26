@@ -106,3 +106,50 @@ func TestDeck_IsOwnedBy(t *testing.T) {
 		t.Fatal("expected another user not to own the deck")
 	}
 }
+
+func TestDeck_RenameChangesOnlyTheName(t *testing.T) {
+	deck, err := NewDeck(uuid.New(), "JLTP N5")
+	if err != nil {
+		t.Fatalf("failed to build deck: %v", err)
+	}
+	// 100 kanji = 300 bytes: the longest name allowed, counted in characters.
+	name := strings.Repeat("漢", 100)
+	want := *deck
+	want.Name = name
+
+	if err := deck.Rename(name); err != nil {
+		t.Fatalf("expected a 100-character name to be valid, got %v", err)
+	}
+	if *deck != want {
+		t.Fatalf("expected only the name to change, got %+v, want %+v", *deck, want)
+	}
+}
+
+func TestDeck_RejectedRenameLeavesTheDeckUnchanged(t *testing.T) {
+	tests := []struct {
+		name    string
+		newName string
+		wantErr error
+	}{
+		{"empty", "", ErrEmptyDeckName},
+		{"only spaces", " \t\n", ErrEmptyDeckName},
+		{"only a Japanese full-width space", "\u3000", ErrEmptyDeckName},
+		{"101 characters", strings.Repeat("漢", 101), ErrDeckNameTooLong},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			deck, err := NewDeck(uuid.New(), "JLPT N5")
+			if err != nil {
+				t.Fatalf("failed to build deck: %v", err)
+			}
+			want := *deck
+
+			if err := deck.Rename(tt.newName); !errors.Is(err, tt.wantErr) {
+				t.Errorf("expected %v, got %v", tt.wantErr, err)
+			}
+			if *deck != want {
+				t.Errorf("expected the deck to stay the same, got %+v, want %+v", *deck, want)
+			}
+		})
+	}
+}
