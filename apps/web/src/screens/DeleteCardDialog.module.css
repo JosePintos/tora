@@ -26,6 +26,7 @@
 
 /* A long card must not push the buttons off the screen. */
 .front,
+.reading,
 .back {
   display: -webkit-box;
   overflow: hidden;
@@ -36,6 +37,11 @@
 
 .front {
   font-size: 1.25rem;
+}
+
+.reading {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
 .warning {

@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import type { Sides } from '../api/cards'
-import { errorMessage } from '../api/graphql'
+import type { Card, CardInput } from '../api/cards'
+import { errorMessage, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
 import fields from '../components/Field.module.css'
 import { focusIsFree } from '../focusIsFree'
@@ -16,7 +16,7 @@ type Props = {
   title: string
   // An edit form is inside the list, so its heading is one level lower.
   headingLevel?: 2 | 3
-  initial: Sides
+  initial: Pick<Card, 'front' | 'back' | 'reading'>
   submitLabel: string
   submittingLabel: string
   // For the one main action of the page.
@@ -24,7 +24,7 @@ type Props = {
   autoFocus?: boolean
   // Sends the card to the API. If it rejects, the form shows the error and
   // keeps what you typed; if it resolves, the form goes back to `initial`.
-  onSubmit: (sides: Sides) => Promise<void>
+  onSubmit: (input: CardInput) => Promise<void>
   onCancel?: () => void
 }
 
@@ -41,6 +41,12 @@ export function CardForm({
 }: Props) {
   const [front, setFront] = useState(initial.front)
   const [back, setBack] = useState(initial.back)
+  // As it was when the form opened. `initial` follows each refresh of the list.
+  const [firstReading] = useState(initial.reading ?? '')
+  const [reading, setReading] = useState(firstReading)
+  // A failed save may still have stored the reading, with only its reply lost.
+  // Not one that the API refused: it checks the texts before it stores anything.
+  const mayBeStored = useRef(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -48,6 +54,8 @@ export function CardForm({
   // The field where Enter went down to add a line, until you let go.
   const addingLines = useRef<EventTarget | null>(null)
   const frontId = useId()
+  const readingId = useId()
+  const readingHintId = useId()
   const backId = useId()
   const Heading = `h${headingLevel}` as const
 
@@ -56,18 +64,24 @@ export function CardForm({
     if (submitting) return
     setSubmitting(true)
     setError(null)
+    // Only a reading that you changed. Sending the old one could undo a change
+    // you made on another device while this form was open.
+    const sendsReading = reading !== firstReading || mayBeStored.current
     try {
-      await onSubmit({ front, back })
+      await onSubmit(sendsReading ? { front, back, reading } : { front, back })
     } catch (err) {
+      if (sendsReading && !hasCode(err, 'BAD_USER_INPUT')) mayBeStored.current = true
       setError(errorMessage(err))
       setSubmitting(false)
       return
     }
     // An edit form is gone by now, and the list has moved focus.
     if (!formRef.current) return
+    mayBeStored.current = false
     const free = focusIsFree(formRef.current)
     flushSync(() => {
       setFront(initial.front)
+      setReading(firstReading)
       setBack(initial.back)
       setSubmitting(false)
     })
@@ -124,6 +138,26 @@ export function CardForm({
           onChange={(e) => setFront(e.target.value)}
           onKeyDown={handleKey}
         />
+      </div>
+      {/* The API checks that it is kana, and its message shows below. */}
+      <div className={fields.field}>
+        <label htmlFor={readingId}>Reading (optional)</label>
+        <textarea
+          id={readingId}
+          aria-describedby={readingHintId}
+          lang="ja"
+          rows={1}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          readOnly={submitting}
+          value={reading}
+          onChange={(e) => setReading(e.target.value)}
+          onKeyDown={handleKey}
+        />
+        <p id={readingHintId} className={styles.hint}>
+          In kana, such as <span lang="ja">ねこ</span>.
+        </p>
       </div>
       <div className={fields.field}>
         <label htmlFor={backId}>Back</label>

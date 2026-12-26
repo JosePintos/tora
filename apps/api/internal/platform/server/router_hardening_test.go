@@ -156,7 +156,7 @@ func TestRouter_StudyStatsComplexity(t *testing.T) {
 func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
 	for _, query := range []string{
 		`{ decks { id name cardCount } }`,
-		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back } }`,
+		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back reading } }`,
 		`{ studyStats { dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } } }`,
 	} {
 		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)

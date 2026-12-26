@@ -12,9 +12,11 @@ type CardRepository interface {
 	// was already created with this requestID, it stores nothing and returns that
 	// card, as it is now. A nil requestID always creates a card.
 	Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error)
-	// Update stores the card's front and back. It returns false if the card
-	// doesn't exist.
-	Update(ctx context.Context, card *domain.Card) (bool, error)
+	// Update stores the card's front, back and reading, and returns the card as
+	// stored, or (nil, nil) if it doesn't exist. With keepReading it ignores
+	// card.Reading and keeps the reading that is stored at that moment, which can
+	// be newer than the one in card.
+	Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error)
 	// Delete removes the card for good, along with everything stored about it:
 	// every user's schedule and reviews. It returns false if the card doesn't
 	// exist.

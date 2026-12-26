@@ -8,11 +8,17 @@ import (
 )
 
 func ToGraphQLCard(card *domain.Card) *model.Card {
+	// The only place that turns "no reading" into null.
+	var reading *string
+	if card.Reading != "" {
+		reading = &card.Reading
+	}
 	return &model.Card{
 		ID:        card.ID.String(),
 		DeckID:    card.DeckID.String(),
 		Front:     card.Front,
 		Back:      card.Back,
+		Reading:   reading,
 		CreatedAt: card.CreatedAt.Format(time.RFC3339),
 	}
 }

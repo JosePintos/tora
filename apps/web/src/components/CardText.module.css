@@ -4,7 +4,12 @@
   overflow-wrap: anywhere;
 }
 
-.front {
+.front,
+.reading {
   font-family: var(--font-japanese);
   font-weight: 400;
+}
+
+.reading {
+  color: var(--color-muted);
 }

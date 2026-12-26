@@ -643,7 +643,7 @@ func TestRouter_CardListErrors(t *testing.T) {
 // in one operation doesn't, so the page size can't be multiplied with aliases.
 func TestRouter_PaginatedComplexity(t *testing.T) {
 	const fullPage = `dueCards(first: 50) {
-		edges { cursor node { card { id deckId front back createdAt } schedule { cardId state due reps lapses lastReview } } }
+		edges { cursor node { card { id deckId front back reading createdAt } schedule { cardId state due reps lapses lastReview } } }
 		pageInfo { hasNextPage endCursor } }`
 	router := newReviewTestRouter(uuid.New(), map[uuid.UUID]uuid.UUID{}, &mockCardRepository{},
 		&mockReviewRepository{schedules: map[uuid.UUID]reviewdomain.Schedule{}})

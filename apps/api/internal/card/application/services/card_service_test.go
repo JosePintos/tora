@@ -18,7 +18,7 @@ type MockCardRepository struct {
 	ListByDecksFn  func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	ListByIDsFn    func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	CountByDecksFn func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
-	UpdateFn       func(context.Context, *domain.Card) (bool, error)
+	UpdateFn       func(context.Context, *domain.Card, bool) (*domain.Card, error)
 	DeleteFn       func(context.Context, uuid.UUID) (bool, error)
 	CreateCalls    int
 	ListCalls      int
@@ -26,12 +26,12 @@ type MockCardRepository struct {
 	DeleteCalls    int
 }
 
-func (m *MockCardRepository) Update(ctx context.Context, card *domain.Card) (bool, error) {
+func (m *MockCardRepository) Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
 	m.UpdateCalls++
 	if m.UpdateFn != nil {
-		return m.UpdateFn(ctx, card)
+		return m.UpdateFn(ctx, card, keepReading)
 	}
-	return true, nil
+	return card, nil
 }
 
 func (m *MockCardRepository) Delete(ctx context.Context, id uuid.UUID) (bool, error) {
@@ -584,9 +584,9 @@ func TestUpdateCard_Success(t *testing.T) {
 	owner, deckID := uuid.New(), uuid.New()
 	stored, repo := storedCard(t, deckID)
 	var saved *domain.Card
-	repo.UpdateFn = func(_ context.Context, card *domain.Card) (bool, error) {
+	repo.UpdateFn = func(_ context.Context, card *domain.Card, _ bool) (*domain.Card, error) {
 		saved = card
-		return true, nil
+		return card, nil
 	}
 
 	card, err := NewCardService(repo, ownedBy(owner, deckID)).Update(context.Background(), commands.UpdateCardCommand{
@@ -643,7 +643,12 @@ func TestUpdateAndDeleteCard_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			card, repo := storedCard(t, deckID)
-			repo.UpdateFn = func(context.Context, *domain.Card) (bool, error) { return tt.found, tt.writeErr }
+			repo.UpdateFn = func(_ context.Context, card *domain.Card, _ bool) (*domain.Card, error) {
+				if !tt.found {
+					return nil, tt.writeErr
+				}
+				return card, tt.writeErr
+			}
 			repo.DeleteFn = func(context.Context, uuid.UUID) (bool, error) { return tt.found, tt.writeErr }
 			service := NewCardService(repo, ownedBy(owner, deckID))
 			cardID := card.ID
@@ -664,6 +669,110 @@ func TestUpdateAndDeleteCard_Errors(t *testing.T) {
 				t.Errorf("expected %d writes each, got %d updates and %d deletes", tt.wantWrites, repo.UpdateCalls, repo.DeleteCalls)
 			}
 		})
+	}
+}
+
+// covers: spec 0007 AC-2, AC-5
+func TestCreateCard_Reading(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	tests := []struct {
+		name    string
+		reading *string
+		want    string
+	}{
+		{"left out", nil, ""},
+		{"empty", new(""), ""},
+		{"only spaces", new(" 　"), ""},
+		{"kana", new(" ねこ "), "ねこ"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, err := NewCardService(&MockCardRepository{}, ownedBy(owner, deckID)).Create(context.Background(), commands.CreateCardCommand{
+				UserID: owner, DeckID: deckID, Front: "猫", Back: "cat", Reading: tt.reading,
+			})
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if card.Reading != tt.want {
+				t.Fatalf("expected reading %q, got %q", tt.want, card.Reading)
+			}
+		})
+	}
+}
+
+// covers: spec 0007 AC-3, AC-10. The repository decides what is kept, so the
+// service must say whether the client sent a reading, and answer with the card
+// that is stored.
+func TestUpdateCard_Reading(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	tests := []struct {
+		name     string
+		reading  *string
+		wantKeep bool
+		wantSent string // only when the reading isn't kept
+	}{
+		{"left out", nil, true, ""},
+		{"empty", new(""), false, ""},
+		{"only spaces", new(" 　"), false, ""},
+		{"kana", new(" いぬ "), false, "いぬ"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			loaded, repo := storedCard(t, deckID)
+			if err := loaded.SetReading("ねこ"); err != nil {
+				t.Fatalf("failed to set reading: %v", err)
+			}
+			// Another request changed the reading after the card was loaded.
+			inDatabase := *loaded
+			inDatabase.Reading = "にゃんこ"
+
+			repo.UpdateFn = func(_ context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
+				if keepReading != tt.wantKeep {
+					t.Errorf("keepReading = %v, want %v", keepReading, tt.wantKeep)
+				}
+				if !keepReading && card.Reading != tt.wantSent {
+					t.Errorf("sent reading %q, want %q", card.Reading, tt.wantSent)
+				}
+				return &inDatabase, nil
+			}
+
+			card, err := NewCardService(repo, ownedBy(owner, deckID)).Update(context.Background(), commands.UpdateCardCommand{
+				UserID: owner, CardID: loaded.ID, Front: "犬", Back: "dog", Reading: tt.reading,
+			})
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if card != &inDatabase {
+				t.Fatalf("expected the stored card, got %+v", card)
+			}
+		})
+	}
+}
+
+// covers: spec 0007 AC-4
+func TestCard_BadReadingIsRejectedBeforeAnythingElse(t *testing.T) {
+	access := &MockDeckAccess{EnsureOwnsDeckFn: func(context.Context, uuid.UUID, uuid.UUID) error {
+		t.Error("ownership must not be checked for invalid input")
+		return nil
+	}}
+	repo := &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+		t.Error("the card must not be loaded for invalid input")
+		return nil, nil
+	}}
+	service := NewCardService(repo, access)
+
+	if _, err := service.Create(context.Background(), commands.CreateCardCommand{
+		UserID: uuid.New(), DeckID: uuid.New(), Front: "猫", Back: "cat", Reading: new("neko"),
+	}); !errors.Is(err, domain.ErrCardReadingNotKana) {
+		t.Errorf("create: expected ErrCardReadingNotKana, got %v", err)
+	}
+	if _, err := service.Update(context.Background(), commands.UpdateCardCommand{
+		UserID: uuid.New(), CardID: uuid.New(), Front: "猫", Back: "cat", Reading: new("neko"),
+	}); !errors.Is(err, domain.ErrCardReadingNotKana) {
+		t.Errorf("update: expected ErrCardReadingNotKana, got %v", err)
+	}
+	if repo.CreateCalls != 0 || repo.UpdateCalls != 0 {
+		t.Errorf("expected nothing to be saved, got %d creates and %d updates", repo.CreateCalls, repo.UpdateCalls)
 	}
 }
 

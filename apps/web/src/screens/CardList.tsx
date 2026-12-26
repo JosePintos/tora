@@ -9,7 +9,7 @@ import hidden from '../styles/visuallyHidden.module.css'
 import { useLatest } from '../useLatest'
 import styles from './CardList.module.css'
 import { CardRow } from './CardRow'
-import { matches, searchKey, type SearchWord } from './cardSearch'
+import { cardKeys, matches, type SearchWord } from './cardSearch'
 import { DeleteCardDialog } from './DeleteCardDialog'
 import type { CardNotice, Notice } from './DeckNotice'
 import { MAX_SEARCH_LENGTH, type Search } from './useSearchText'
@@ -38,8 +38,6 @@ function withOpenEdits(cards: Card[], openEdits: OpenEdit[]): Card[] {
   }
   return rows
 }
-
-const keysOf = ({ front, back }: Card) => [front, back].map(searchKey)
 
 const sameWords = (a: SearchWord[], b: SearchWord[]) =>
   a.length === b.length && a.every((word, index) => word.typed === b[index].typed)
@@ -95,7 +93,7 @@ export function CardList({ deckId, cards, search, onNotice, focusTitle }: Props)
     if (!sameWords(words, lastWords)) setLimit(PAGE_SIZE)
   }
 
-  const keys = useMemo(() => new Map(newestFirst.map((card) => [card, keysOf(card)])), [newestFirst])
+  const keys = useMemo(() => new Map(newestFirst.map((card) => [card, cardKeys(card)])), [newestFirst])
   const matching = useMemo(
     () => newestFirst.filter((card) => matches(keys.get(card)!, words)),
     [newestFirst, keys, words],
@@ -193,9 +191,9 @@ export function CardList({ deckId, cards, search, onNotice, focusTitle }: Props)
   // With the search and the limit as they are now, not when you pressed Save.
   function whyHidden(card: Card): CardNotice['reason'] {
     const { newestFirst, words, limit } = latest.current
-    if (!matches(keysOf(card), words)) return 'no-match'
+    if (!matches(cardKeys(card), words)) return 'no-match'
     const position = newestFirst
-      .filter((other) => other.id === card.id || matches(keysOf(other), words))
+      .filter((other) => other.id === card.id || matches(cardKeys(other), words))
       .findIndex((other) => other.id === card.id)
     return position >= limit ? 'further-down' : undefined
   }

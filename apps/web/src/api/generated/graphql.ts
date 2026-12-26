@@ -21,9 +21,14 @@ export type CreateCardInput = {
   deckId: string;
   front: string;
   /**
+   * How the front is read: kana, with spaces and punctuation if you need them.
+   * Left out, null, empty or only spaces: the card has no reading.
+   */
+  reading?: string | null | undefined;
+  /**
    * A UUID you make up for this card, so that sending it again after a lost reply is safe.
    * If a card in this deck was already created with it, createCard adds nothing: it returns
-   * that card as it is now, and ignores the front and back you sent.
+   * that card as it is now, and ignores the text you sent.
    * Without it, every call adds a card.
    */
   requestId?: string | null | undefined;
@@ -63,6 +68,12 @@ export type UpdateCardInput = {
   back: string;
   cardId: string;
   front: string;
+  /**
+   * How the front is read: kana, with spaces and punctuation if you need them.
+   * Left out or null keeps the stored reading, so null does not remove it.
+   * An empty text, or only spaces, removes it.
+   */
+  reading?: string | null | undefined;
 };
 
 export type CardsQueryVariables = Exact<{
@@ -70,21 +81,21 @@ export type CardsQueryVariables = Exact<{
 }>;
 
 
-export type CardsQuery = { cards: Array<{ id: string, front: string, back: string }> };
+export type CardsQuery = { cards: Array<{ id: string, front: string, back: string, reading: string | null }> };
 
 export type CreateCardMutationVariables = Exact<{
   input: CreateCardInput;
 }>;
 
 
-export type CreateCardMutation = { createCard: { id: string, front: string, back: string } };
+export type CreateCardMutation = { createCard: { id: string, front: string, back: string, reading: string | null } };
 
 export type UpdateCardMutationVariables = Exact<{
   input: UpdateCardInput;
 }>;
 
 
-export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string } };
+export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string, reading: string | null } };
 
 export type DeleteCardMutationVariables = Exact<{
   cardId: string;
@@ -122,9 +133,9 @@ export type StudyQueueQueryVariables = Exact<{
 }>;
 
 
-export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string }, schedule: { state: CardState } } }> } };
+export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null }, schedule: { state: CardState } } }> } };
 
-export type StudyFragment = { card: { id: string, front: string, back: string }, schedule: { state: CardState } };
+export type StudyFragment = { card: { id: string, front: string, back: string, reading: string | null }, schedule: { state: CardState } };
 
 export type AnswerCardMutationVariables = Exact<{
   input: AnswerCardInput;
@@ -171,6 +182,7 @@ export const StudyFragmentDoc = new TypedDocumentString(`
     id
     front
     back
+    reading
   }
   schedule {
     state
@@ -183,6 +195,7 @@ export const CardsDocument = new TypedDocumentString(`
     id
     front
     back
+    reading
   }
 }
     `) as unknown as TypedDocumentString<CardsQuery, CardsQueryVariables>;
@@ -192,6 +205,7 @@ export const CreateCardDocument = new TypedDocumentString(`
     id
     front
     back
+    reading
   }
 }
     `) as unknown as TypedDocumentString<CreateCardMutation, CreateCardMutationVariables>;
@@ -201,6 +215,7 @@ export const UpdateCardDocument = new TypedDocumentString(`
     id
     front
     back
+    reading
   }
 }
     `) as unknown as TypedDocumentString<UpdateCardMutation, UpdateCardMutationVariables>;
@@ -278,6 +293,7 @@ export const StudyQueueDocument = new TypedDocumentString(`
     id
     front
     back
+    reading
   }
   schedule {
     state

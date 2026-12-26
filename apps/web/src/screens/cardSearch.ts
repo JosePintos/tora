@@ -1,4 +1,5 @@
 import { toHiragana } from 'wanakana'
+import type { Card } from '../api/cards'
 
 // The pure rules of the card search. Both the cards and what you typed become
 // search keys, so different ways to write the same word compare as equal.
@@ -21,6 +22,12 @@ export function searchKey(text: string): string {
       // Katakana to hiragana. The long vowel mark ー stays as it is.
       .replace(/[\u30a1-\u30f6\u30fd\u30fe]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) - 0x60))
   )
+}
+
+// cardKeys is the search key of each text that a search covers. The only place
+// that lists them.
+export function cardKeys({ front, back, reading }: Pick<Card, 'front' | 'back' | 'reading'>): string[] {
+  return (reading ? [front, back, reading] : [front, back]).map(searchKey)
 }
 
 // searchWords splits what you typed. Without any word, there is no search.

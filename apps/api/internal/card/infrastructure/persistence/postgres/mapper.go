@@ -13,6 +13,7 @@ func toDomain(card sqlc.Card) *domain.Card {
 		DeckID:    card.DeckID.Bytes,
 		Front:     card.Front,
 		Back:      card.Back,
+		Reading:   card.Reading,
 		CreatedAt: card.CreatedAt.Time,
 	}
 }
@@ -23,6 +24,7 @@ func toDB(card *domain.Card, requestID *uuid.UUID) sqlc.CreateCardParams {
 		DeckID:    pgtype.UUID{Bytes: card.DeckID, Valid: true},
 		Front:     card.Front,
 		Back:      card.Back,
+		Reading:   card.Reading,
 		CreatedAt: pgtype.Timestamptz{Time: card.CreatedAt, Valid: true},
 	}
 	if requestID != nil {

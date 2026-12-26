@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useUpdateCard, type Card, type Sides } from '../api/cards'
+import { useUpdateCard, type Card, type CardInput } from '../api/cards'
 import { GraphQLError, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
@@ -31,11 +31,11 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
   const updateCard = useUpdateCard(deckId)
   const [gone, setGone] = useState(false)
 
-  async function save(sides: Sides) {
+  async function save(input: CardInput) {
     onSending()
     let saved: Card
     try {
-      saved = await updateCard.mutateAsync({ cardId: card.id, ...sides })
+      saved = await updateCard.mutateAsync({ cardId: card.id, ...input })
     } catch (err) {
       if (!hasCode(err, 'NOT_FOUND')) throw err
       // Keep the form open, so the text you typed isn't lost with the card.
@@ -65,8 +65,15 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
   return (
     <li className={styles.row} data-card={card.id}>
       <div className={styles.sides}>
-        <div className={styles.front}>
-          <CardText side="front" text={card.front} />
+        <div>
+          <div className={styles.front}>
+            <CardText side="front" text={card.front} />
+          </div>
+          {card.reading && (
+            <div>
+              <CardText side="reading" text={card.reading} />
+            </div>
+          )}
         </div>
         <div>
           <CardText side="back" text={card.back} />

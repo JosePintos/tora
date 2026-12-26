@@ -6,7 +6,7 @@ export type Learner = { username: string; password: string }
 // createLearner makes a new user with one deck, through the site's /query.
 export async function createLearner(
   request: APIRequestContext,
-  deck: { name: string; cards: { front: string; back: string }[] },
+  deck: { name: string; cards: { front: string; back: string; reading?: string }[] },
 ): Promise<Learner> {
   const learner = { username: `browser-${randomUUID()}`, password: randomUUID() }
 

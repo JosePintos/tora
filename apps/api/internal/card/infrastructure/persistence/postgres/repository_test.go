@@ -171,8 +171,8 @@ func TestCreate_RequestID(t *testing.T) {
 		if err := card.Edit("子猫", "kitten"); err != nil {
 			t.Fatalf("failed to edit card: %v", err)
 		}
-		if found, err := repo.Update(ctx, card); err != nil || !found {
-			t.Fatalf("failed to update card: %v, %v", found, err)
+		if stored, err := repo.Update(ctx, card, false); err != nil || stored == nil {
+			t.Fatalf("failed to update card: %v, %v", stored, err)
 		}
 		if repeat := create(t, deckID, "猫", &requestID); repeat.ID != card.ID || repeat.Front != "子猫" || repeat.Back != "kitten" {
 			t.Fatalf("expected the edited card, got %+v", repeat)
@@ -413,10 +413,15 @@ func TestUpdateAndDeleteCard(t *testing.T) {
 	if err := target.Edit("犬", "dog"); err != nil {
 		t.Fatalf("failed to edit card: %v", err)
 	}
-	if found, err := repo.Update(ctx, target); err != nil || !found {
-		t.Fatalf("expected the card to be updated, got %v, %v", found, err)
+	if err := target.SetReading("いぬ"); err != nil {
+		t.Fatalf("failed to set reading: %v", err)
 	}
-	if got, err := repo.GetByID(ctx, target.ID); err != nil || got == nil || got.Front != "犬" || got.Back != "dog" || got.DeckID != deckID {
+	stored, err := repo.Update(ctx, target, false)
+	if err != nil || stored == nil {
+		t.Fatalf("expected the card to be updated, got %v, %v", stored, err)
+	}
+	if got, err := repo.GetByID(ctx, target.ID); err != nil || got == nil || *got != *stored ||
+		got.Front != "犬" || got.Back != "dog" || got.Reading != "いぬ" || got.DeckID != deckID {
 		t.Fatalf("expected the edited card, got %+v, %v", got, err)
 	}
 	if got, err := repo.GetByID(ctx, other.ID); err != nil || got == nil || got.Front != "猫" {
@@ -442,7 +447,117 @@ func TestUpdateAndDeleteCard(t *testing.T) {
 	if found, err := repo.Delete(ctx, target.ID); err != nil || found {
 		t.Fatalf("expected a second delete to find nothing, got %v, %v", found, err)
 	}
-	if found, err := repo.Update(ctx, target); err != nil || found {
-		t.Fatalf("expected updating a deleted card to find nothing, got %v, %v", found, err)
+	if stored, err := repo.Update(ctx, target, false); err != nil || stored != nil {
+		t.Fatalf("expected updating a deleted card to find nothing, got %v, %v", stored, err)
+	}
+}
+
+// covers: spec 0007 AC-3, AC-10
+func TestUpdate_Reading(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(queries)
+	ctx := context.Background()
+	deckID := createDeck(t, queries)
+
+	// create stores a card with the reading ねこ, and returns it as loaded.
+	create := func(t *testing.T) *domain.Card {
+		t.Helper()
+		card, err := domain.NewCard(deckID, "猫", "cat")
+		if err != nil {
+			t.Fatalf("failed to build card: %v", err)
+		}
+		if err := card.SetReading("ねこ"); err != nil {
+			t.Fatalf("failed to set reading: %v", err)
+		}
+		stored, err := repo.Create(ctx, card, nil)
+		if err != nil {
+			t.Fatalf("failed to create card: %v", err)
+		}
+		if stored.Reading != "ねこ" {
+			t.Fatalf("expected the reading to be stored, got %q", stored.Reading)
+		}
+		return stored
+	}
+	update := func(t *testing.T, card *domain.Card, keepReading bool, want string) {
+		t.Helper()
+		stored, err := repo.Update(ctx, card, keepReading)
+		if err != nil || stored == nil {
+			t.Fatalf("failed to update card: %v, %v", stored, err)
+		}
+		if stored.Reading != want {
+			t.Errorf("returned reading %q, want %q", stored.Reading, want)
+		}
+		if got, err := repo.GetByID(ctx, card.ID); err != nil || got == nil || got.Reading != want {
+			t.Errorf("stored card %+v, %v, want reading %q", got, err, want)
+		}
+	}
+
+	t.Run("a reading changed since the card was loaded is kept", func(t *testing.T) {
+		loaded := create(t)
+		newer := *loaded
+		newer.Reading = "にゃんこ"
+		update(t, &newer, false, "にゃんこ")
+
+		update(t, loaded, true, "にゃんこ")
+	})
+
+	t.Run("keeping the reading still stores the new sides", func(t *testing.T) {
+		card := create(t)
+		if err := card.Edit("子猫", "kitten"); err != nil {
+			t.Fatalf("failed to edit card: %v", err)
+		}
+		update(t, card, true, "ねこ")
+		if got, err := repo.GetByID(ctx, card.ID); err != nil || got == nil || *got != *card {
+			t.Errorf("stored card %+v, %v, want %+v", got, err, card)
+		}
+	})
+
+	// covers: spec 0007 AC-12
+	t.Run("a repeated create ignores its own reading", func(t *testing.T) {
+		requestID := uuid.New()
+		var replies []*domain.Card
+		for _, reading := range []string{"ねこ", "にゃんこ", ""} {
+			card, err := domain.NewCard(deckID, "猫", "cat")
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			if err := card.SetReading(reading); err != nil {
+				t.Fatalf("failed to set reading: %v", err)
+			}
+			stored, err := repo.Create(ctx, card, &requestID)
+			if err != nil {
+				t.Fatalf("failed to create card: %v", err)
+			}
+			replies = append(replies, stored)
+		}
+		for _, reply := range replies {
+			if *reply != *replies[0] || reply.Reading != "ねこ" {
+				t.Errorf("expected the first card, with the reading ねこ, got %+v", reply)
+			}
+		}
+	})
+
+	t.Run("an empty reading removes it", func(t *testing.T) {
+		card := create(t)
+		card.Reading = ""
+		update(t, card, false, "")
+	})
+}
+
+// covers: spec 0007 AC-11. This is what the API version before the column does,
+// and what the migration did to the cards that existed.
+func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	ctx := context.Background()
+	id := uuid.New()
+
+	if _, err := db.Exec(ctx, `INSERT INTO cards (id, deck_id, front, back, created_at) VALUES ($1, $2, '猫', 'cat', now())`,
+		pgtype.UUID{Bytes: id, Valid: true}, pgtype.UUID{Bytes: createDeck(t, queries), Valid: true}); err != nil {
+		t.Fatalf("failed to insert card: %v", err)
+	}
+	if got, err := New(queries).GetByID(ctx, id); err != nil || got == nil || got.Reading != "" {
+		t.Fatalf("expected a card without a reading, got %+v, %v", got, err)
 	}
 }

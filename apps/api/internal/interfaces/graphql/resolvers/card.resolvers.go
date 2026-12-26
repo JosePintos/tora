@@ -41,6 +41,7 @@ func (r *mutationResolver) CreateCard(ctx context.Context, input model.CreateCar
 		DeckID:    deckID,
 		Front:     input.Front,
 		Back:      input.Back,
+		Reading:   input.Reading,
 		RequestID: requestID,
 	})
 	if err != nil {
@@ -63,10 +64,11 @@ func (r *mutationResolver) UpdateCard(ctx context.Context, input model.UpdateCar
 	}
 
 	card, err := r.Container.CardService.Update(ctx, commands.UpdateCardCommand{
-		UserID: userID,
-		CardID: cardID,
-		Front:  input.Front,
-		Back:   input.Back,
+		UserID:  userID,
+		CardID:  cardID,
+		Front:   input.Front,
+		Back:    input.Back,
+		Reading: input.Reading,
 	})
 	if err != nil {
 		return nil, err

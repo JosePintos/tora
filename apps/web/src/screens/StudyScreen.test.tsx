@@ -6,7 +6,7 @@ import { apiError, count, deferred, mockApi, studyStats, type Operation, type Re
 import { renderApp } from '../test/app'
 
 function scheduled(id: string, state: CardState = 'NEW'): ScheduledCard {
-  return { card: { id, front: `front ${id}`, back: `back ${id}` }, schedule: { state } }
+  return { card: { id, front: `front ${id}`, back: `back ${id}`, reading: null }, schedule: { state } }
 }
 
 function queue(due: ScheduledCard[], fresh: ScheduledCard[], moreDue = false): Reply {
@@ -108,6 +108,29 @@ describe('StudyScreen', () => {
       renderStudy()
 
       expect(await screen.findByText('front a')).toHaveAttribute('lang', 'ja')
+    })
+
+    // covers: spec 0007 AC-9
+    it('shows the reading only with the answer, in an element of its own', async () => {
+      const user = setup()
+      const withReading = scheduled('a')
+      withReading.card.reading = 'ねこ'
+      api({ queue: [queue([withReading, scheduled('b')], [])] })
+      renderStudy()
+
+      await screen.findByRole('heading', { name: 'front a' })
+      expect(document.body.innerHTML).not.toContain('ねこ')
+      await user.click(screen.getByRole('button', { name: 'Show answer' }))
+
+      const answer = document.activeElement!
+      expect([...answer.children].map((line) => line.textContent)).toEqual(['ねこ', 'back a'])
+      expect(screen.getByRole('heading', { name: 'front a' })).toBeInTheDocument()
+
+      await pass(300)
+      await user.click(screen.getByRole('button', { name: 'Good' }))
+      await screen.findByRole('heading', { name: 'front b' })
+      await user.click(screen.getByRole('button', { name: 'Show answer' }))
+      expect([...document.activeElement!.children].map((line) => line.textContent)).toEqual(['back b'])
     })
 
     it('studies due cards before new cards', async () => {

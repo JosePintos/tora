@@ -19,11 +19,13 @@ type AuthPayload struct {
 }
 
 type Card struct {
-	ID        string `json:"id"`
-	DeckID    string `json:"deckId"`
-	Front     string `json:"front"`
-	Back      string `json:"back"`
-	CreatedAt string `json:"createdAt"`
+	ID     string `json:"id"`
+	DeckID string `json:"deckId"`
+	Front  string `json:"front"`
+	Back   string `json:"back"`
+	// How the front is read, in kana. Null when the card has no reading.
+	Reading   *string `json:"reading,omitempty"`
+	CreatedAt string  `json:"createdAt"`
 }
 
 // One user's progress on one card, and when to review it next.
@@ -53,9 +55,12 @@ type CreateCardInput struct {
 	DeckID string `json:"deckId"`
 	Front  string `json:"front"`
 	Back   string `json:"back"`
+	// How the front is read: kana, with spaces and punctuation if you need them.
+	// Left out, null, empty or only spaces: the card has no reading.
+	Reading *string `json:"reading,omitempty"`
 	// A UUID you make up for this card, so that sending it again after a lost reply is safe.
 	// If a card in this deck was already created with it, createCard adds nothing: it returns
-	// that card as it is now, and ignores the front and back you sent.
+	// that card as it is now, and ignores the text you sent.
 	// Without it, every call adds a card.
 	RequestID *string `json:"requestId,omitempty"`
 }
@@ -143,6 +148,10 @@ type UpdateCardInput struct {
 	CardID string `json:"cardId"`
 	Front  string `json:"front"`
 	Back   string `json:"back"`
+	// How the front is read: kana, with spaces and punctuation if you need them.
+	// Left out or null keeps the stored reading, so null does not remove it.
+	// An empty text, or only spaces, removes it.
+	Reading *string `json:"reading,omitempty"`
 }
 
 type User struct {

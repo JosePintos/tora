@@ -3,6 +3,8 @@ type Card {
     deckId: ID!
     front: String!
     back: String!
+    "How the front is read, in kana. Null when the card has no reading."
+    reading: String
     createdAt: String!
 }
 
@@ -11,9 +13,14 @@ input CreateCardInput {
     front: String!
     back: String!
     """
+    How the front is read: kana, with spaces and punctuation if you need them.
+    Left out, null, empty or only spaces: the card has no reading.
+    """
+    reading: String
+    """
     A UUID you make up for this card, so that sending it again after a lost reply is safe.
     If a card in this deck was already created with it, createCard adds nothing: it returns
-    that card as it is now, and ignores the front and back you sent.
+    that card as it is now, and ignores the text you sent.
     Without it, every call adds a card.
     """
     requestId: ID
@@ -23,12 +30,21 @@ input UpdateCardInput {
     cardId: ID!
     front: String!
     back: String!
+    """
+    How the front is read: kana, with spaces and punctuation if you need them.
+    Left out or null keeps the stored reading, so null does not remove it.
+    An empty text, or only spaces, removes it.
+    """
+    reading: String
 }
 
 extend type Mutation {
     "Adds a card to one of the authenticated user's decks."
     createCard(input: CreateCardInput!): Card!
-    "Replaces the front and back of one of the authenticated user's cards. The card keeps its schedule."
+    """
+    Replaces the front and back of one of the authenticated user's cards, and its reading if you
+    send one. The card keeps its schedule.
+    """
     updateCard(input: UpdateCardInput!): Card!
     """
     Permanently deletes one of the authenticated user's cards, with its schedule and review history.

@@ -1,14 +1,14 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Card } from '../api/cards'
+import type { Card, CardInput } from '../api/cards'
 import { mockApi, studyStats, type Operation, type Reply } from './api'
 import { renderApp } from './app'
 
 // Helpers for tests of the deck page.
 
-export const cat = { id: 'c1', front: '猫', back: 'cat' }
-export const dog = { id: 'c2', front: '犬', back: 'dog' }
-export const bird = { id: 'c3', front: '鳥', back: 'bird' }
+export const cat: Card = { id: 'c1', front: '猫', back: 'cat', reading: null }
+export const dog: Card = { id: 'c2', front: '犬', back: 'dog', reading: null }
+export const bird: Card = { id: 'c3', front: '鳥', back: 'bird', reading: null }
 
 // deckApi is a small server: it keeps the cards, and every change works. With
 // `reply`, a test answers a change itself; undefined lets the server do it.
@@ -25,14 +25,17 @@ export function deckApi(cards: Card[], reply: (op: Operation) => Reply | Promise
   })
 
   function change({ name, variables }: Operation): Reply {
-    const input = variables.input as { cardId: string; front: string; back: string }
+    const input = variables.input as { cardId: string } & CardInput
     if (name === 'CreateCard') {
-      const card = { id: `new-${++added}`, front: input.front, back: input.back }
+      const card = { id: `new-${++added}`, front: input.front, back: input.back, reading: input.reading || null }
       server.cards = [...server.cards, card]
       return { data: { createCard: card } }
     }
     if (name === 'UpdateCard') {
-      const card = { id: input.cardId, front: input.front, back: input.back }
+      // Like the API: a reading that is left out stays, and an empty one removes it.
+      const stored = server.cards.find((c) => c.id === input.cardId)?.reading ?? null
+      const reading = input.reading === undefined ? stored : input.reading || null
+      const card = { id: input.cardId, front: input.front, back: input.back, reading }
       server.cards = server.cards.map((c) => (c.id === card.id ? card : c))
       return { data: { updateCard: card } }
     }
@@ -59,8 +62,11 @@ export async function openDeck(search = '') {
 
 // The New card form is above the list, and has the same labels as an edit form.
 export const newFront = () => screen.getAllByLabelText('Front')[0]
+export const newReading = () => screen.getAllByLabelText('Reading (optional)')[0]
 export const newBack = () => screen.getAllByLabelText('Back')[0]
 export const editFront = () => screen.getAllByLabelText('Front').at(-1)!
+export const editReading = () => screen.getAllByLabelText('Reading (optional)').at(-1)!
+export const editBack = () => screen.getAllByLabelText('Back').at(-1)!
 
 export const searchField = () => screen.getByRole('searchbox', { name: 'Search cards' })
 export const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -79,4 +85,9 @@ export const fronts = () =>
   )
 
 export const manyCards = (length: number): Card[] =>
-  Array.from({ length }, (_, index) => ({ id: `m${index + 1}`, front: `カード${index + 1}`, back: `number ${index + 1}` }))
+  Array.from({ length }, (_, index) => ({
+    id: `m${index + 1}`,
+    front: `カード${index + 1}`,
+    back: `number ${index + 1}`,
+    reading: null,
+  }))
