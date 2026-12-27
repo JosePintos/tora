@@ -33,7 +33,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 14 | Card management | Web slice 4 | done |
 | 15 | Rename a deck | Web slice 4 | done |
 | 16 | Reading on cards | Web slice 4 | done |
-| 17 | Look up and save a word | Word slice 1 | planned |
+| 17 | Look up and save a word | Word slice 1 | in-progress |
 | 18 | Dictionary updates | Word slice 1 | planned |
 | 19 | Kanji before words | Word slice 2 | planned |
 | 20 | Write your stories | Word slice 3 | planned |
@@ -216,10 +216,17 @@ Features 17 to 23 turn Tora from a general flashcard app into one made for Japan
 
 ## Word slice 1: From a word to a card
 
-### 17. Look up and save a word · needs a decision
-Type a word you met, pick the right entry and meaning, and save it as a card without typing the rest. This is the first thread through every layer, with a new read only `dictionary` context. Already decided: the data comes from JMdict and KANJIDIC2, lives in its own tables in your Postgres, and leaves out the SKIP codes, which have their own licence terms.
-**Done when:** you can find a word by kanji, kana or romaji; you choose the entry and the meaning, and can edit the text before you save; a word that is not in the dictionary can still be added by hand; every screen that shows dictionary data credits EDRDG; the size of the data and the speed of a search are measured on the production database.
-- [ ] Design it (spec): `/architect look up and save a word`
+### 17. Look up and save a word · in-progress
+Type a word you met, pick the right entry and meaning, and save it as a card without typing the rest. This is the first thread through every layer, with a new read only `dictionary` context. Already decided: the data comes from JMdict and lives in its own tables in your Postgres. KANJIDIC2, without the SKIP codes, which have their own licence terms, loads with feature 19, the first one that shows it.
+**Done when:** you can find a word by kanji, kana or romaji; you choose the entry and the meaning, and can edit the text before you save; a word that is not in the dictionary can still be added by hand; every screen that shows dictionary data credits EDRDG; the size of the data and the speed of a search are measured on the production database. spec [0008](../../specs/_root/0008-look-up-and-save-word/index.md)
+- [x] Design it (spec): `/architect look up and save a word`
+- [ ] Build it: `/develop look up and save a word`
+  - [ ] Find a word and save it as a card, from the dictionary file to the form (AC-1 to AC-4, AC-7 to AC-9, AC-11, AC-13, AC-15, AC-16, AC-18, AC-19)
+  - [ ] Choose the writing and meanings, undo, see words you already have, and add many in a row (AC-5, AC-6, AC-8 to AC-14)
+  - [ ] Make a load safe, the data read only and credited, and prove it in the browser test (AC-16 to AC-19, AC-21, AC-22)
+  - [ ] Load the full dictionary in production, and measure it (AC-16, AC-17, AC-19, AC-20)
+- [ ] Verify it: `/check verify look up and save a word`
+- [ ] Test it: `/test look up and save a word`
 
 ### 18. Dictionary updates · needs a decision
 Keep the dictionary current. The EDRDG licence asks for a regular update, at least once a month for a web dictionary, so this ships together with feature 17 in production.
@@ -275,6 +282,7 @@ Out of scope for the current build pass, kept so the plan stays honest.
 - **Weak kanji and readings**: find what you forget, from the review history. Wait until enough linked cards have reviews · needs a decision
 - **Locked learning path**: hold a word back until you have learned its kanji · needs a decision
 - **Look up words inside a text**: paste a text and tap a word to save it · needs a decision
+- **Find a word by its changed form**: search `食べました` and get `食べる`. Only if you often search for words as you met them · needs a decision · from spec 0008
 - **Grammar**: patterns with reliable explanations and exercises · needs a decision
 - **Dependabot for npm packages**: weekly update pull requests for the web client, which gains its first libraries beyond React · from spec 0002
 - **Exact return time after a reload**: a new API field, such as the next due time in `studyStats` · from spec 0003
