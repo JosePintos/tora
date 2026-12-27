@@ -151,6 +151,9 @@ func TestReplace_Sample(t *testing.T) {
 			t.Errorf("replaced = %+v", replaced)
 		}
 	}
+	if size, err := repository.Size(ctx); err != nil || size == 0 {
+		t.Errorf("Size() = %d, %v", size, err)
+	}
 
 	for _, key := range []string{"食べる", "たべる"} {
 		found, err := repository.Search(ctx, key, 21)

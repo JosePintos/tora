@@ -21,6 +21,11 @@ output "deploy_secrets" {
   ])
 }
 
+output "dictionary_bucket" {
+  description = "Bucket for the dictionary files that the operator loads"
+  value       = aws_s3_bucket.dictionary.bucket
+}
+
 output "distribution_id" {
   description = "CloudFront distribution, to clear index.html from its cache"
   value       = aws_cloudfront_distribution.main.id

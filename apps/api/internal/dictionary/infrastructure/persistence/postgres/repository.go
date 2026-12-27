@@ -80,6 +80,10 @@ func (r *Repository) EntryExists(ctx context.Context, id int32) (bool, error) {
 	return r.queries.DictionaryEntryExists(ctx, id)
 }
 
+func (r *Repository) Size(ctx context.Context) (int64, error) {
+	return r.queries.GetDictionarySize(ctx)
+}
+
 // Replace deletes the old rows instead of using TRUNCATE, which would block every
 // search until the load ends. Searches read the old rows until the commit.
 func (r *Repository) Replace(ctx context.Context, source ports.EntrySource, loadedAt time.Time, accept ports.Accept) (ports.Replaced, error) {
@@ -207,6 +211,7 @@ func copyEntries(ctx context.Context, queries *sqlc.Queries, source ports.EntryS
 var (
 	_ ports.DictionaryRepository = (*Repository)(nil)
 	_ ports.DictionaryStore      = (*Repository)(nil)
+	_ ports.DictionarySize       = (*Repository)(nil)
 )
 
 func termsToDB(entryID int32, terms []domain.Term) []sqlc.CopyDictionaryTermsParams {

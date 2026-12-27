@@ -69,6 +69,12 @@ type Replaced struct {
 	Warning error
 }
 
+// DictionarySize tells how much disk the dictionary takes.
+type DictionarySize interface {
+	// Size returns the bytes of the dictionary's tables, with their indexes.
+	Size(ctx context.Context) (int64, error)
+}
+
 // Clock tells the current time.
 type Clock interface {
 	Now() time.Time

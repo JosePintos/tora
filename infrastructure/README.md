@@ -1,11 +1,11 @@
 # Tora on AWS
 
-Terraform for the production site: CloudFront, a private bucket for the web files, API Gateway, three Lambda functions and a private Postgres database, all in `us-east-1`. The design and its cost (about $14 a month) are in [spec 0001](../docs/specs/_root/0001-deploy-to-aws/index.md).
+Terraform for the production site: CloudFront, a private bucket for the web files, another for the dictionary files, API Gateway, three Lambda functions and a private Postgres database, all in `us-east-1`. The design and its cost (about $14 a month) are in [spec 0001](../docs/specs/_root/0001-deploy-to-aws/index.md).
 
 - `bootstrap/`: the bucket for the Terraform state and the two image repositories. Its own state stays on your laptop, so keep the folder.
 - `production/`: everything else, with its state in that bucket.
 
-To start from nothing, follow **First setup**, **Connect GitHub**, **Deploy** and **Create your account**, in that order. The rest is for later: [alerts](#alerts), [registration](#open-or-close-registration), [secrets](#change-a-secret), [a failed migration](#fix-a-failed-migration), [backups](#restore-a-backup) and [tearing it down](#tear-everything-down).
+To start from nothing, follow **First setup**, **Connect GitHub**, **Deploy** and **Create your account**, in that order. The rest is for later: [the dictionary](#load-the-dictionary), [alerts](#alerts), [registration](#open-or-close-registration), [secrets](#change-a-secret), [a failed migration](#fix-a-failed-migration), [backups](#restore-a-backup) and [tearing it down](#tear-everything-down).
 
 ## Before you start
 
@@ -204,17 +204,58 @@ done
 
 ## Use the operator function
 
-The private commands (`status`, `force`, `verify`, `create_user`) live in one function that only you can call. The sections below use this helper. Paste it once in each terminal:
+The private commands (`status`, `force`, `verify`, `create_user`, `load_dictionary`, `measure_dictionary`) live in one function that only you can call. The sections below use this helper. Paste it once in each terminal. It waits as long as the function needs: by default the AWS CLI gives up after 60 seconds, and then sends the command again.
 
 ```bash
 operator() {
   aws lambda invoke --function-name tora-production-operator --cli-binary-format raw-in-base64-out \
-    --payload "$1" reply.json >/dev/null && cat reply.json; echo; rm -f reply.json
+    --cli-read-timeout 0 --payload "$1" reply.json >/dev/null && cat reply.json; echo; rm -f reply.json
 }
 operator '{"action":"status"}'   # {"version":8,"dirty":false}
 ```
 
 An `errorMessage` in the reply means it failed. Don't create users this way: the password would stay in your history.
+
+## Load the dictionary
+
+"Find a word" searches JMdict in your own database. Until the first load, the page says that no dictionary is loaded. Its licence asks for regular updates, so repeat this about once a month. Your cards never change.
+
+**The first time**, run `terraform -chdir=infrastructure/production apply`, and then deploy. The apply adds the bucket, the private route to it and the operator's rights. The deploy brings the tables and the new commands.
+
+1. **Download `JMdict_e.gz`** (about 11 MB) from the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project).
+2. **Upload it**, with the day in its name. Write the path as `C:/Users/...`: with the setting from [Before you start](#before-you-start), `/c/Users/...` doesn't work.
+
+   ```bash
+   read -rp 'Path to JMdict_e.gz: ' FILE
+   NAME="JMdict_e-$(date +%F).gz"
+   aws s3 cp "$FILE" "s3://$(terraform -chdir=infrastructure/production output -raw dictionary_bucket)/$NAME"
+   ```
+
+3. **Load it**, with the helper from [above](#use-the-operator-function). It may take a few minutes. Searches keep working with the old words until it ends.
+
+   ```bash
+   operator "{\"action\":\"load_dictionary\",\"file\":\"$NAME\"}"
+   ```
+
+   The reply has the date of the data, how many entries and search terms it stored, and the size of the tables in bytes. `skipped` counts what no search could ever find. A `warning` means that the new words are there, but cleaning up after the old ones failed: load the same file again.
+
+4. **Measure it.** This runs 1,000 searches, and gives the time that 50 and 95 of 100 stay within. `p95Ms` should be under 100.
+
+   ```bash
+   operator '{"action":"measure_dictionary"}'
+   ```
+
+An `errorMessage` means that nothing changed, and the old words are still there:
+
+| Message | What to do |
+|---|---|
+| `check that a file with this name is there` | Compare the name with `aws s3 ls` of the bucket. S3 says "Access Denied" for a missing file, so it is rarely about rights |
+| `the file is older than the dictionary you have now` | You probably chose an old file. To load it anyway, add `"allowOlder":true` |
+| `the file has fewer than 90% of the words you have now` | The file may be damaged, so download it again. If it really shrank, add `"allowSmaller":true` |
+| `a load is already running` | Wait for the other one. If you closed the terminal, it still goes on |
+| `Task timed out` | The load took more than 15 minutes, the most that Lambda allows. Nothing was saved. Raise `memory_size` in `functions.tf`, which also gives it more CPU |
+
+A load needs free disk for a second copy of the words, about 200 MB. The [disk alert](#alerts) warns you long before that is a problem.
 
 ## Open or close registration
 
@@ -331,12 +372,13 @@ The copy takes over the name `tora-production`, and with it the address, so no s
 
 This deletes the site and its data. Run it step by step and read each plan.
 
-1. **Turn off the database's deletion protection and empty the web bucket**, or Terraform can't delete them.
+1. **Turn off the database's deletion protection and empty both buckets**, or Terraform can't delete them.
 
    ```bash
    aws rds modify-db-instance --db-instance-identifier tora-production --no-deletion-protection \
      --apply-immediately --query DBInstance.DBInstanceStatus
    aws s3 rm "s3://$(terraform -chdir=infrastructure/production output -raw web_bucket)" --recursive
+   aws s3 rm "s3://$(terraform -chdir=infrastructure/production output -raw dictionary_bucket)" --recursive
    ```
 
 2. **Delete production.** It can take 45 minutes, because AWS is slow to release the functions' network. The database leaves one last snapshot, `tora-production-final`. If one with that name exists from an earlier time, delete it first.

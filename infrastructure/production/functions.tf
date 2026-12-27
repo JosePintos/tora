@@ -15,8 +15,8 @@ data "aws_iam_policy_document" "lambda_assume" {
   }
 }
 
-# One role for the three functions: each only writes logs and joins the network.
-# What sets them apart, the database user, comes from their settings.
+# One role for api and migrate: each only writes logs and joins the network. What
+# sets them apart, the database user, comes from their settings.
 resource "aws_iam_role" "functions" {
   name               = "${local.name}-functions"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
@@ -25,6 +25,31 @@ resource "aws_iam_role" "functions" {
 resource "aws_iam_role_policy_attachment" "functions" {
   role       = aws_iam_role.functions.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
+# The operator has its own role, because only it may read the dictionary files.
+resource "aws_iam_role" "operator" {
+  name               = "${local.name}-operator"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
+resource "aws_iam_role_policy_attachment" "operator" {
+  role       = aws_iam_role.operator.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
+data "aws_iam_policy_document" "operator" {
+  statement {
+    sid       = "ReadDictionaryFiles"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.dictionary.arn}/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "operator" {
+  name   = "read-dictionary"
+  role   = aws_iam_role.operator.id
+  policy = data.aws_iam_policy_document.operator.json
 }
 
 # Created here, because Lambda would otherwise create them and keep logs forever.
@@ -94,22 +119,30 @@ resource "aws_lambda_function" "database_task" {
   for_each = {
     migrate = {
       description = "Applies the Tora database migrations"
+      role        = aws_iam_role.functions.arn
+      timeout     = 300
       environment = { APP_DB_PASSWORD = local.secrets["db-app-password"] }
     }
     operator = {
-      description = "Private Tora commands: status, force, verify, create_user"
-      environment = { OPERATOR_ACTIONS = "true" }
+      description = "Private Tora commands, listed in infrastructure/README.md"
+      role        = aws_iam_role.operator.arn
+      # The longest that Lambda allows, for loading the dictionary.
+      timeout = 900
+      environment = {
+        OPERATOR_ACTIONS  = "true"
+        DICTIONARY_BUCKET = aws_s3_bucket.dictionary.bucket
+      }
     }
   }
 
   function_name = local.functions[each.key]
   description   = each.value.description
-  role          = aws_iam_role.functions.arn
+  role          = each.value.role
   package_type  = "Image"
   image_uri     = "${data.aws_ecr_repository.main["migrate"].repository_url}:${var.image_tag}"
   architectures = ["arm64"]
   memory_size   = 512
-  timeout       = 300
+  timeout       = each.value.timeout
 
   environment {
     variables = merge(each.value.environment, { DATABASE_URL = local.owner_database_url })
@@ -122,7 +155,9 @@ resource "aws_lambda_function" "database_task" {
 
   depends_on = [
     aws_cloudwatch_log_group.functions,
+    aws_iam_role_policy.operator,
     aws_iam_role_policy_attachment.functions,
+    aws_iam_role_policy_attachment.operator,
   ]
 
   lifecycle {

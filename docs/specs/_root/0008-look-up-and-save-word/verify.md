@@ -1,5 +1,5 @@
 # Verify: Look up and save a word · spec 0008 · updated 2026-12-27
-_Steps derived from spec 0008 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. They cover slices 1 to 3. Load the full dictionary first (`apps/api/README.md`, step 6)._
+_Steps derived from spec 0008 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. They cover all four slices. Load the full dictionary first (`apps/api/README.md`, step 6)._
 
 ## UI / manual
 
@@ -87,6 +87,32 @@ Commands
 - [ ] `go test -p 1 ./internal/platform/dbadmin ./internal/dictionary/...`, from `apps/api` → passes. It signs in as `tora_app`, which reads the dictionary but can't change it → AC-16, AC-17, AC-19
 - [ ] `pnpm --filter web e2e` → passes, with a word found by romaji, saved with the keyboard, and "You have this word" → AC-18, AC-21, AC-22
 
-## Left for later slices
+## Slice 4: production (build plan tasks 14 to 16)
 
-The load in production, and its times (AC-20).
+Run these around the release, from the root of the repository. The commands are in `infrastructure/README.md`, "Load the dictionary".
+
+Before the release
+- [ ] `terraform -chdir=infrastructure/production plan` → it adds the bucket, the endpoint, the outgoing rule and the operator's role, changes the operator in place, and destroys nothing → AC-16, AC-19
+- [ ] `go list -deps ./cmd/server`, from `apps/api` → nothing from `aws-sdk-go-v2`, so the API has no S3 library → AC-19
+
+After the apply and the deploy
+- [ ] Search a word before the first load → "No dictionary is loaded yet" → AC-6
+- [ ] Upload the file and run `load_dictionary` → `sourceDate` is the date after "JMdict created" in the file, `entries` is about 219,000, and there is no `warning` → AC-16
+- [ ] Run it again while you search on the site → searches keep working, and your cards are unchanged → AC-16
+- [ ] Run it with a name that doesn't exist, and without a `file` → each fails with a message that says what to check, and searches still work → AC-17
+- [ ] Start two loads at once, in two terminals → the second says "a load is already running" → AC-17
+- [ ] Send `{"action":"load_dictionary","file":"x"}` to `tora-production-migrate` → refused, because only the operator has the private commands → AC-19
+- [ ] Open the file's address in the bucket in a private browser window → "Access Denied" → AC-19
+- [ ] In IAM, open the role `tora-production-functions` → it has no S3 right. `tora-production-operator` has only `s3:GetObject` on this bucket → AC-19
+- [ ] Run `measure_dictionary` → `searches` is 1000 and `p95Ms` is under 100. Write the reply in the table below → AC-20
+- [ ] On the site, time 10 searches from Enter in the browser's performance tools, once the API is awake → at least 9 show results within 1 second → AC-20
+
+| Measured in production | Value |
+|---|---|
+| Date of the data, entries and terms | |
+| Seconds that the load took | |
+| Size of the tables, in bytes | |
+| p50, p95 and slowest search, in ms | |
+| Browser searches within 1 second, of 10 | |
+
+For comparison, on a laptop with the full dictionary (2026-12-27): p50 2.1 ms, p95 7.4 ms, slowest 129 ms for `し`, 418 MB after several loads.
