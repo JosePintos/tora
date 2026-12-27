@@ -1,4 +1,5 @@
-// Gives the browser test an empty database and a fresh build of the API.
+// Gives the browser test a new database, with only the sample dictionary, and a
+// fresh build of the API.
 //
 // Playwright starts its servers before any setup code of its own, so this runs
 // first, in the `e2e` script.

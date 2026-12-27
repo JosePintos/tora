@@ -63,6 +63,10 @@ type CreateCardInput struct {
 	// that card as it is now, and ignores the text you sent.
 	// Without it, every call adds a card.
 	RequestID *string `json:"requestId,omitempty"`
+	// The number of the dictionary entry the card is made from, as searchDictionary returns it.
+	// Left out or null: the card was typed by hand. An entry that doesn't exist is a
+	// BAD_USER_INPUT error.
+	DictionaryEntryID *string `json:"dictionaryEntryId,omitempty"`
 }
 
 type CreateDeckInput struct {
@@ -78,6 +82,39 @@ type Deck struct {
 	Cards []*Card `json:"cards"`
 	// How many cards the deck has, without loading them. Batched across decks by a DataLoader.
 	CardCount int32 `json:"cardCount"`
+}
+
+type DictionaryEntry struct {
+	ID string `json:"id"`
+	// The ways to write the word on a card, best first for this search.
+	Forms    []*DictionaryForm    `json:"forms"`
+	Meanings []*DictionaryMeaning `json:"meanings"`
+	// The authenticated user's decks that already have a card for this word.
+	SavedInDeckIds []string `json:"savedInDeckIds"`
+}
+
+type DictionaryForm struct {
+	Front string `json:"front"`
+	// In kana. Null when the front is kana.
+	Reading *string  `json:"reading,omitempty"`
+	Common  bool     `json:"common"`
+	Notes   []string `json:"notes"`
+}
+
+type DictionaryMeaning struct {
+	WordTypes []string `json:"wordTypes"`
+	Notes     []string `json:"notes"`
+	Glosses   []string `json:"glosses"`
+	// The writings or readings this meaning is limited to. Empty: it fits all of them.
+	OnlyFor []string `json:"onlyFor"`
+}
+
+type DictionarySearch struct {
+	// The date of the dictionary data (YYYY-MM-DD). Null when no dictionary is loaded.
+	SourceDate *string `json:"sourceDate,omitempty"`
+	// Whether more entries match than the 20 returned.
+	HasMore bool               `json:"hasMore"`
+	Entries []*DictionaryEntry `json:"entries"`
 }
 
 type LoginInput struct {

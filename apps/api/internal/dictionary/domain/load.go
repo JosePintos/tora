@@ -1,0 +1,38 @@
+package domain
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Why a load is refused. Only the owner's private commands show these.
+var (
+	ErrNoEntries = errors.New("the file has no words")
+	ErrTooSmall  = errors.New("the file has fewer than 90% of the words you have now")
+	ErrOlder     = errors.New("the file is older than the dictionary you have now")
+)
+
+// CheckSize refuses a new version of the dictionary that lost too many entries,
+// which more likely means a bad file than a real change. before is 0 when there
+// is no dictionary yet.
+func CheckSize(before, after int) error {
+	if after == 0 {
+		return ErrNoEntries
+	}
+	// Whole numbers, so exactly 90% passes.
+	if after*10 < before*9 {
+		return fmt.Errorf("%w: %d, and you have %d", ErrTooSmall, after, before)
+	}
+	return nil
+}
+
+// CheckDate refuses a version that is older than the one from before. The same
+// date passes, so a load can be repeated.
+func CheckDate(before, after time.Time) error {
+	if after.Before(before) {
+		return fmt.Errorf("%w: %s, and you have %s", ErrOlder,
+			after.Format(time.DateOnly), before.Format(time.DateOnly))
+	}
+	return nil
+}

@@ -24,6 +24,12 @@ input CreateCardInput {
     Without it, every call adds a card.
     """
     requestId: ID
+    """
+    The number of the dictionary entry the card is made from, as searchDictionary returns it.
+    Left out or null: the card was typed by hand. An entry that doesn't exist is a
+    BAD_USER_INPUT error.
+    """
+    dictionaryEntryId: ID
 }
 
 input UpdateCardInput {

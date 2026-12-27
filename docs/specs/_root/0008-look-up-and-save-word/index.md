@@ -1,7 +1,7 @@
 # 0008. Look up a word and save it as a card
 
 **Date**: 2026-12-26
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -444,30 +444,30 @@ Browser test: romaji, the keyboard path, "You have this word", the credit, the A
 The order follows Tracer Bullet: one word from the file to a saved card first, on the sample data. Then the choices, the safety of the load, and production.
 
 **Slice 1: one word from the dictionary to a card**
-1. [ ] Prove that Go reads the real `JMdict_e.gz` piece by piece, with its codes and its date. Then pick about 30 real entries for the sample, with the licence note, satisfies **AC-16**, **AC-18**
-2. [ ] Add migration `000011`, the `Entry` type, `SearchKey`, the JMdict reader, and `LoadService` with its single transaction. Add `cmd/dictionary`, satisfies **AC-2**, **AC-8**, **AC-16**
-3. [ ] Add the search query, `Forms`, `DictionaryService` and `searchDictionary` with its cost, without `savedInDeckIds`, satisfies **AC-2**, **AC-3**, **AC-4**, **AC-9**, **AC-19**
-4. [ ] Add migration `000012`, the link on `Card`, the `DictionaryAccess` port, and `dictionaryEntryId` on `createCard`, satisfies **AC-13**, **AC-15**
-5. [ ] Add the search box and the results with the suggested writing and the first meaning, and **Use this word**, which fills the form and links the card. Show the credit under the results, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-7**, **AC-11**, **AC-13**, **AC-15**, **AC-18**
+1. [x] Prove that Go reads the real `JMdict_e.gz` piece by piece, with its codes and its date. Then pick about 30 real entries for the sample, with the licence note, satisfies **AC-16**, **AC-18**
+2. [x] Add migration `000011`, the `Entry` type, `SearchKey`, the JMdict reader, and `LoadService` with its single transaction. Add `cmd/dictionary`, satisfies **AC-2**, **AC-8**, **AC-16**
+3. [x] Add the search query, `Forms`, `DictionaryService` and `searchDictionary` with its cost, without `savedInDeckIds`, satisfies **AC-2**, **AC-3**, **AC-4**, **AC-9**, **AC-19**
+4. [x] Add migration `000012`, the link on `Card`, the `DictionaryAccess` port, and `dictionaryEntryId` on `createCard`, satisfies **AC-13**, **AC-15**
+5. [x] Add the search box and the results with the suggested writing and the first meaning, and **Use this word**, which fills the form and links the card. Show the credit under the results, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-7**, **AC-11**, **AC-13**, **AC-15**, **AC-18**
 
 **Slice 2: choose well and add many**
 
-6. [ ] Let the learner choose the writing and the meanings, satisfies **AC-8**, **AC-9**, **AC-11**
-7. [ ] Add Undo, **Remove link**, and the focus after saving, satisfies **AC-12**, **AC-13**, **AC-14**
-8. [ ] Add the messages for nothing found, no dictionary and a failed search, with **Add it by hand**, satisfies **AC-5**, **AC-6**
-9. [ ] Add `FindSavedWords` and `savedInDeckIds`, and show "You have this word", satisfies **AC-10**
+6. [x] Let the learner choose the writing and the meanings, satisfies **AC-8**, **AC-9**, **AC-11**
+7. [x] Add Undo, **Remove link**, and the focus after saving, satisfies **AC-12**, **AC-13**, **AC-14**
+8. [x] Add the messages for nothing found, no dictionary and a failed search, with **Add it by hand**, satisfies **AC-5**, **AC-6**
+9. [x] Add `FindSavedWords` and `savedInDeckIds`, and show "You have this word", satisfies **AC-10**
 
 **Slice 3: safe to load, and credited**
 
-10. [ ] Add the size and date rules, the lock and the vacuum to the load, with their tests, satisfies **AC-16**, **AC-17**
-11. [ ] Make the dictionary tables read only for `tora_app`, satisfies **AC-19**
-12. [ ] Add the About page and the footer, satisfies **AC-18**, **AC-21**
-13. [ ] Load the sample in `cmd/browserdb`, and add the word to the browser test, satisfies **AC-18**, **AC-21**, **AC-22**
+10. [x] Add the size and date rules, the lock and the vacuum to the load, with their tests, satisfies **AC-16**, **AC-17**
+11. [x] Make the dictionary tables read only for `tora_app`, satisfies **AC-19**
+12. [x] Add the About page and the footer, satisfies **AC-18**, **AC-21**
+13. [x] Load the sample in `cmd/browserdb`, and add the word to the browser test, satisfies **AC-18**, **AC-21**, **AC-22**
 
 **Slice 4: production**
 
-14. [ ] Add the bucket, the private route, the operator's role and its timeout to Terraform, satisfies **AC-16**, **AC-19**
-15. [ ] Add `load_dictionary` and `measure_dictionary` to the operator, and explain both in `infrastructure/README.md`, satisfies **AC-16**, **AC-17**, **AC-20**
+14. [x] Add the bucket, the private route, the operator's role and its timeout to Terraform, satisfies **AC-16**, **AC-19**
+15. [x] Add `load_dictionary` and `measure_dictionary` to the operator, and explain both in `infrastructure/README.md`, satisfies **AC-16**, **AC-17**, **AC-20**
 16. [ ] Release, load the full dictionary, and write the measured sizes and times in `verify.md`, satisfies **AC-20**
 
 ## Consequences

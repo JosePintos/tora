@@ -1,0 +1,56 @@
+.section {
+  margin-bottom: calc(2 * var(--space-m));
+  padding-bottom: var(--space-m);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  margin: 0 0 var(--space-s);
+  font-size: 1.25rem;
+}
+
+/* The field with its button next to it. */
+.box {
+  flex-direction: row;
+  gap: var(--space-s);
+  max-width: 32rem;
+}
+
+.box input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hint,
+.news {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+.hint {
+  font-size: 0.875rem;
+}
+
+.news:not(:empty) {
+  margin-top: var(--space-m);
+}
+
+.news + button,
+.problem {
+  margin-top: var(--space-s);
+}
+
+.problem p {
+  margin-bottom: var(--space-s);
+}
+
+.problem + button {
+  margin-top: var(--space-s);
+}
+
+.results {
+  margin: var(--space-s) 0 var(--space-m);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}

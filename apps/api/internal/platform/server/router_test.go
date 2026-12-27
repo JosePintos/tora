@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +17,10 @@ import (
 	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/deckaccess"
+	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/dictionaryaccess"
 	deckservices "github.com/JosePintos/tora/apps/api/internal/deck/application/services"
 	deckdomain "github.com/JosePintos/tora/apps/api/internal/deck/domain"
+	dictionaryservices "github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
 	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
@@ -321,6 +324,19 @@ type mockCardRepository struct {
 	listByDecksCalls int
 	listByIDsCalls   int
 	countCalls       int
+	forWordsCalls    int
+}
+
+func (m *mockCardRepository) ListForWords(_ context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*carddomain.Card, error) {
+	m.forWordsCalls++
+	var result []*carddomain.Card
+	for _, card := range m.created {
+		linked := card.DictionaryEntryID != nil && slices.Contains(entryIDs, *card.DictionaryEntryID)
+		if slices.Contains(deckIDs, card.DeckID) && (linked || slices.Contains(fronts, card.Front)) {
+			result = append(result, card)
+		}
+	}
+	return result, nil
 }
 
 func (m *mockCardRepository) CountByDecks(_ context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
@@ -449,11 +465,13 @@ func newCardTestContainer(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards
 	tokens := mockTokenProvider{userID: caller}
 
 	deckService := deckservices.NewDeckService(deckRepo)
+	dictionaryService := dictionaryservices.NewDictionaryService(&mockDictionaryRepository{})
 	return &bootstrap.Container{
-		UserService:   userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, &mockLoginAttempts{}, clock.System{}, true),
-		DeckService:   deckService,
-		CardService:   cardservices.NewCardService(cards, deckaccess.New(deckService)),
-		TokenProvider: tokens,
+		UserService:       userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, &mockLoginAttempts{}, clock.System{}, true),
+		DeckService:       deckService,
+		CardService:       cardservices.NewCardService(cards, deckaccess.New(deckService), dictionaryaccess.New(dictionaryService)),
+		DictionaryService: dictionaryService,
+		TokenProvider:     tokens,
 	}
 }
 
@@ -464,6 +482,10 @@ func TestRouter_CardErrors(t *testing.T) {
 
 	createCard := func(deckID string) string {
 		return `mutation { createCard(input: { deckId: "` + deckID + `", front: "猫", back: "cat" }) { id } }`
+	}
+
+	createFromEntry := func(deckID uuid.UUID, entryID string) string {
+		return `mutation { createCard(input: { deckId: "` + deckID.String() + `", front: "猫", back: "cat", dictionaryEntryId: ` + entryID + ` }) { id } }`
 	}
 
 	createWithRequestID := func(deckID uuid.UUID, requestID string) string {
@@ -487,6 +509,11 @@ func TestRouter_CardErrors(t *testing.T) {
 		{"create with front over the length limit", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "` + strings.Repeat("語", carddomain.MaxCardSideLength+1) + `", back: "cat" }) { id } }`, "BAD_USER_INPUT", "card front cannot exceed 1000 characters"},
 		{"create with a reading in romaji", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", reading: "neko" }) { id } }`, "BAD_USER_INPUT", "card reading must be in kana, with spaces and punctuation if you need them"},
 		{"create with a reading over the length limit", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", reading: "` + strings.Repeat("ね", carddomain.MaxCardSideLength+1) + `" }) { id } }`, "BAD_USER_INPUT", "card reading cannot exceed 1000 characters"},
+		{"create from an unknown entry", "valid", createFromEntry(ownDeck, `"5"`), "BAD_USER_INPUT", "this word is no longer in the dictionary, search for it again or remove the link"},
+		{"create from entry 0", "valid", createFromEntry(ownDeck, `"0"`), "BAD_USER_INPUT", "invalid id"},
+		{"create from an entry that isn't a number", "valid", createFromEntry(ownDeck, `"abc"`), "BAD_USER_INPUT", "invalid id"},
+		{"create from an entry number that is too large", "valid", createFromEntry(ownDeck, "2147483648"), "BAD_USER_INPUT", "invalid id"},
+		{"create in another user's deck from an unknown entry", "valid", createFromEntry(strangersDeck, `"5"`), "NOT_FOUND", "deck not found"},
 		{"list another user's deck", "valid", `{ cards(deckId: "` + strangersDeck.String() + `") { id } }`, "NOT_FOUND", "deck not found"},
 	}
 

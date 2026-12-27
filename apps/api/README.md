@@ -1,6 +1,6 @@
 # Tora API
 
-Go backend for Tora: a modular monolith that exposes a single GraphQL endpoint. It is organised as DDD bounded contexts (`internal/user`, `internal/deck`, `internal/card`, `internal/review`) using hexagonal architecture. Background and decisions live in [`docs/`](../../docs), and contributor and agent conventions in [`CLAUDE.md`](../../CLAUDE.md).
+Go backend for Tora: a modular monolith that exposes a single GraphQL endpoint. It is organised as DDD bounded contexts (`internal/user`, `internal/deck`, `internal/card`, `internal/dictionary`, `internal/review`) using hexagonal architecture. Background and decisions live in [`docs/`](../../docs), and contributor and agent conventions in [`CLAUDE.md`](../../CLAUDE.md).
 
 ## Stack
 
@@ -54,6 +54,16 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
    ```
 
    It refuses to run unless `APP_ENV=development` and the database is on this machine.
+
+6. Optional: load the dictionary, so "Find a word" has words to find. Download `JMdict_e.gz` (about 11 MB) from the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), and keep it outside the repo.
+
+   ```bash
+   go run ./cmd/dictionary <path to JMdict_e.gz>
+   ```
+
+   It takes about half a minute and 200 MB of disk. Run it again to replace the dictionary with a newer file; your cards don't change. It has the same two limits as the seed.
+
+   It also refuses a file that is older than the data you have, or that holds fewer than 90% of its words. To load one anyway, put `-allow-older` or `-allow-smaller` before the path.
 
 GraphQL is served at `POST http://localhost:8080/query`. To call authenticated operations, send `Authorization: Bearer <token>` with the token returned by the `login` mutation.
 

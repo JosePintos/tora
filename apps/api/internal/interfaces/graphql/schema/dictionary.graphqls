@@ -1,0 +1,40 @@
+type DictionarySearch {
+    "The date of the dictionary data (YYYY-MM-DD). Null when no dictionary is loaded."
+    sourceDate: String
+    "Whether more entries match than the 20 returned."
+    hasMore: Boolean!
+    entries: [DictionaryEntry!]!
+}
+
+type DictionaryEntry {
+    id: ID!
+    "The ways to write the word on a card, best first for this search."
+    forms: [DictionaryForm!]!
+    meanings: [DictionaryMeaning!]!
+    "The authenticated user's decks that already have a card for this word."
+    savedInDeckIds: [ID!]!
+}
+
+type DictionaryForm {
+    front: String!
+    "In kana. Null when the front is kana."
+    reading: String
+    common: Boolean!
+    notes: [String!]!
+}
+
+type DictionaryMeaning {
+    wordTypes: [String!]!
+    notes: [String!]!
+    glosses: [String!]!
+    "The writings or readings this meaning is limited to. Empty: it fits all of them."
+    onlyFor: [String!]!
+}
+
+extend type Query {
+    """
+    Words that are, or start with, the text: kanji or kana, 1 to 100 characters.
+    Exact matches come first, then common words, then shorter ones.
+    """
+    searchDictionary(text: String!): DictionarySearch!
+}

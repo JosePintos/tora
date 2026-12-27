@@ -1,5 +1,6 @@
-# A private network with no way in or out: no internet gateway, no NAT gateway.
-# The functions are called through the Lambda service, not over this network.
+# A private network with no internet: no internet gateway, no NAT gateway. The one
+# way out is the route to the dictionary bucket, below. The functions are called
+# through the Lambda service, not over this network.
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
@@ -51,4 +52,41 @@ resource "aws_vpc_security_group_ingress_rule" "database_from_functions" {
   ip_protocol                  = "tcp"
   from_port                    = 5432
   to_port                      = 5432
+}
+
+# --- The route to the dictionary bucket ---
+
+# This route lets nothing else through, whatever rights a function has.
+data "aws_iam_policy_document" "s3_endpoint" {
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.dictionary.arn}/*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+  }
+}
+
+# A gateway endpoint is free, unlike the other kind (interface).
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.us-east-1.s3"
+  vpc_endpoint_type = "Gateway"
+  # The subnets have no route table of their own, so they use the main one.
+  route_table_ids = [aws_vpc.main.main_route_table_id]
+  policy          = data.aws_iam_policy_document.s3_endpoint.json
+
+  tags = { Name = "${local.name}-s3" }
+}
+
+# The three functions share this group, but only the operator's role may read.
+resource "aws_vpc_security_group_egress_rule" "functions_to_s3" {
+  security_group_id = aws_security_group.functions.id
+  description       = "S3, through the gateway endpoint"
+  prefix_list_id    = aws_vpc_endpoint.s3.prefix_list_id
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
 }

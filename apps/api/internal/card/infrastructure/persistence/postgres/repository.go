@@ -118,6 +118,28 @@ func (r *Repository) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map
 	return result, nil
 }
 
+func (r *Repository) ListForWords(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error) {
+	pgIDs := make([]pgtype.UUID, len(deckIDs))
+	for i, id := range deckIDs {
+		pgIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
+	}
+
+	cards, err := r.queries.ListCardsForWords(ctx, sqlc.ListCardsForWordsParams{
+		DeckIds:  pgIDs,
+		EntryIds: entryIDs,
+		Fronts:   fronts,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]*domain.Card, 0, len(cards))
+	for _, card := range cards {
+		result = append(result, toDomain(card))
+	}
+	return result, nil
+}
+
 var _ ports.CardRepository = (*Repository)(nil)
 
 func (r *Repository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error) {

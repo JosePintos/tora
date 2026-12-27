@@ -1,0 +1,81 @@
+// Package ports holds what the dictionary's use cases need from outside.
+package ports
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
+)
+
+// DictionaryRepository reads the dictionary.
+type DictionaryRepository interface {
+	// Search returns up to limit entries with a term that starts with key: exact
+	// matches first, then common words, then shorter ones. The entries and the
+	// date come from one version of the dictionary, also while a load runs.
+	Search(ctx context.Context, key string, limit int) (Found, error)
+	EntryExists(ctx context.Context, id int32) (bool, error)
+}
+
+// Found is the result of a search.
+type Found struct {
+	// SourceDate is the date of the data. Nil when no dictionary is loaded.
+	SourceDate *time.Time
+	Entries    []*domain.Entry
+}
+
+// EntrySource is a dictionary file that is being read.
+type EntrySource interface {
+	// Date is the day that this version of the dictionary was made.
+	Date() time.Time
+	// Next returns the next entry, or io.EOF after the last one. Any other error
+	// means that the file can't be trusted.
+	Next() (*domain.Entry, error)
+}
+
+// ErrLoadRunning is returned by Replace while another load runs.
+var ErrLoadRunning = errors.New("a load is already running")
+
+// DictionaryStore changes the dictionary.
+type DictionaryStore interface {
+	// Replace swaps the whole dictionary for the one in source, in one
+	// transaction, if accept agrees. After any error the old data is still there,
+	// unchanged. Only one load runs at a time: a second one gets ErrLoadRunning.
+	Replace(ctx context.Context, source EntrySource, loadedAt time.Time, accept Accept) (Replaced, error)
+}
+
+// Accept decides whether a new version may replace the one from before. The
+// store calls both functions inside its transaction, and an error from either
+// undoes the load.
+type Accept struct {
+	// Date is called before the file is read, unless there is no dictionary yet.
+	Date func(before, after time.Time) error
+	// Size is called with the number of entries, once the whole file is read.
+	Size func(before, after int) error
+}
+
+// Replaced says what a load stored.
+type Replaced struct {
+	Entries int
+	Terms   int
+	// Skipped counts the terms that can't become a search key, and the entries
+	// left without any term.
+	Skipped int
+	// Bytes is the size of the dictionary's tables, with their indexes.
+	Bytes int64
+	// Warning says what went wrong after the new data was saved. The load still
+	// counts. Nil when nothing did.
+	Warning error
+}
+
+// DictionarySize tells how much disk the dictionary takes.
+type DictionarySize interface {
+	// Size returns the bytes of the dictionary's tables, with their indexes.
+	Size(ctx context.Context) (int64, error)
+}
+
+// Clock tells the current time.
+type Clock interface {
+	Now() time.Time
+}

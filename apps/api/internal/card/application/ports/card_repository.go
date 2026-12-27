@@ -30,6 +30,10 @@ type CardRepository interface {
 	// CountByDecks returns how many cards each of the given decks has, in one
 	// query. Decks without cards are left out.
 	CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error)
+	// ListForWords returns the cards in the given decks that are linked to one of
+	// the dictionary entries, or have exactly one of the fronts, in no particular
+	// order.
+	ListForWords(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
 	// ListByIDs returns the cards with the given IDs that exist, in no particular
 	// order. Missing IDs are left out, not reported as errors.
 	ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error)

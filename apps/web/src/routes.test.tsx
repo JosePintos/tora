@@ -54,6 +54,7 @@ describe('addresses', () => {
     ['/decks', 'Your decks'],
     ['/decks/d1', 'Kana'],
     ['/study', 'Study'],
+    ['/about', 'About'],
     ['/nowhere', 'Page not found'],
     ['/decks/d1/more', 'Page not found'],
   ])('%s opens "%s", with its title and one h1', async (address, heading) => {
@@ -64,6 +65,27 @@ describe('addresses', () => {
     expect(document.title).toBe(`${heading} · Tora`)
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  // covers: spec 0008 AC-18
+  it.each(['/', '/decks', '/decks/d1', '/study', '/nowhere'])('%s leads to About, which credits EDRDG', async (address) => {
+    const user = userEvent.setup()
+    api()
+    renderApp(address)
+
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'About' }))
+    expect(await title('About')).toHaveFocus()
+
+    const page = screen.getByRole('main')
+    expect(page).toHaveTextContent(
+      "Tora uses the JMdict dictionary file. It is the property of the Electronic Dictionary Research and Development Group (EDRDG), and is used in conformance with the Group's licence.",
+    )
+    const link = (name: string) => within(page).getByRole('link', { name })
+    expect(link('JMdict')).toHaveAttribute(
+      'href',
+      'https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project',
+    )
+    expect(link('licence')).toHaveAttribute('href', 'https://www.edrdg.org/edrdg/licence.html')
   })
 
   it('follows links, and goes back and forward', async () => {

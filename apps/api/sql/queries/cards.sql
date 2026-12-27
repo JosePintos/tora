@@ -2,8 +2,8 @@
 -- A repeat of a request returns the card that the first one created. One
 -- statement, because two repeats at the same moment would both pass a check
 -- first. The update changes nothing: DO NOTHING would return no row.
-INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
 RETURNING *;
 
@@ -46,6 +46,15 @@ SELECT deck_id, COUNT(*)::int AS card_count
 FROM cards
 WHERE deck_id = ANY(@deck_ids::uuid[])
 GROUP BY deck_id;
+
+-- name: ListCardsForWords :many
+-- The cards in these decks that are linked to one of the dictionary entries, or
+-- have one of the fronts. The deck index limits what it reads, so the two other
+-- conditions need no index of their own.
+SELECT *
+FROM cards
+WHERE deck_id = ANY(@deck_ids::uuid[])
+  AND (dictionary_entry_id = ANY(@entry_ids::int[]) OR front = ANY(@fronts::text[]));
 
 -- name: GetCardByID :one
 SELECT *

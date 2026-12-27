@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { decksKey } from './decks'
+import { dictionaryKey } from './dictionary'
 import { gql } from './generated'
 import type { CardsQuery } from './generated/graphql'
 import { giveUp, graphql, hasCode } from './graphql'
@@ -35,8 +36,9 @@ export type Sides = Pick<Card, 'front' | 'back'>
 // What a form sends. Without `reading`, a new card has none and an existing card
 // keeps the one it has. An empty text removes it.
 export type CardInput = Sides & { reading?: string }
-// Two requests with the same requestId create one card.
-export type NewCard = CardInput & { requestId: string }
+// Two requests with the same requestId create one card. dictionaryEntryId is the
+// word it was made from, if it came from the dictionary.
+export type NewCard = CardInput & { requestId: string; dictionaryEntryId?: string }
 
 const cardsKey = (deckId: string) => ['cards', deckId] as const
 
@@ -75,6 +77,7 @@ export function useUpdateCard(deckId: string) {
     onSuccess: (card, _input, _result, { client }) => {
       writeCards(client, deckId, (cards) => cards.map((c) => (c.id === card.id ? card : c)))
       void refresh(client, cardsKey(deckId))
+      refreshWordSearch(client)
     },
   })
 }
@@ -108,6 +111,13 @@ function dropCard(client: QueryClient, deckId: string, cardId: string) {
 // Not awaited by the callers: a form would stay busy until the refresh ends.
 function refreshAfterCardCountChange(client: QueryClient, deckId: string) {
   void refresh(client, cardsKey(deckId), decksKey, studyStatsKey)
+  refreshWordSearch(client)
+}
+
+// The words on the screen say which decks have them. Not with `refresh`, which
+// matches only a whole key.
+function refreshWordSearch(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: dictionaryKey })
 }
 
 // Writes only into a list that is already cached.

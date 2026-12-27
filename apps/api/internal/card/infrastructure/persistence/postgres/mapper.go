@@ -8,7 +8,7 @@ import (
 )
 
 func toDomain(card sqlc.Card) *domain.Card {
-	return &domain.Card{
+	result := &domain.Card{
 		ID:        card.ID.Bytes,
 		DeckID:    card.DeckID.Bytes,
 		Front:     card.Front,
@@ -16,6 +16,10 @@ func toDomain(card sqlc.Card) *domain.Card {
 		Reading:   card.Reading,
 		CreatedAt: card.CreatedAt.Time,
 	}
+	if card.DictionaryEntryID.Valid {
+		result.DictionaryEntryID = &card.DictionaryEntryID.Int32
+	}
+	return result
 }
 
 func toDB(card *domain.Card, requestID *uuid.UUID) sqlc.CreateCardParams {
@@ -29,6 +33,9 @@ func toDB(card *domain.Card, requestID *uuid.UUID) sqlc.CreateCardParams {
 	}
 	if requestID != nil {
 		params.RequestID = pgtype.UUID{Bytes: *requestID, Valid: true}
+	}
+	if card.DictionaryEntryID != nil {
+		params.DictionaryEntryID = pgtype.Int4{Int32: *card.DictionaryEntryID, Valid: true}
 	}
 	return params
 }

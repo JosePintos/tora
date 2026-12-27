@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { checkAccessibility } from './accessibility.ts'
 import { collectProblems, type Problems } from './browserProblems.ts'
 import { createLearner, type Learner } from './learner.ts'
@@ -268,12 +268,95 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
   })
 })
 
+// covers: spec 0008 AC-18, AC-21, AC-22
+test('a learner finds a word by typing romaji and saves it with the keyboard, on a phone', async ({
+  page,
+  request,
+}) => {
+  const learner = await createLearner(request, { name: 'Reading list', cards: [] })
+  await page.setViewportSize({ width: 375, height: 667 })
+
+  await test.step('open the deck', async () => {
+    await page.goto('/decks')
+    await page.getByLabel('Username').fill(learner.username)
+    await page.getByLabel('Password').fill(learner.password)
+    await page.getByLabel('Password').press('Enter')
+    await page.getByRole('link', { name: 'Reading list' }).click()
+    await expect(page.getByRole('heading', { name: 'Reading list' })).toBeFocused()
+  })
+
+  const search = page.getByRole('textbox', { name: 'Find a word' })
+  const words = page.getByRole('list', { name: 'Words found' }).getByRole('listitem')
+  const word = words.filter({ has: page.getByRole('heading', { name: '世界 せかい', exact: true }) })
+  await test.step('find a word by typing romaji', async () => {
+    await search.focus()
+    await page.keyboard.type('sekai')
+    await page.keyboard.press('Enter')
+
+    // Exact matches first: 世界的 also starts with it.
+    await expect(words.first().getByRole('heading')).toHaveText('世界 せかい')
+    await expect(page.getByText('2 words found.', { exact: true })).toBeVisible()
+    await expect(page.getByText('You have this word')).toHaveCount(0)
+    // The date of the sample.
+    await expect(page.getByText('Data: JMdict by EDRDG, CC BY-SA 4.0, 2026-12-26.')).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'the words found, on a phone')
+  })
+
+  await test.step('use it, and add the card', async () => {
+    await tabTo(page, word.getByRole('button', { name: 'Use this word' }))
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByRole('button', { name: 'Add card' })).toBeFocused()
+    await expect(page.getByLabel('Front')).toHaveValue('世界')
+    await expect(page.getByLabel('Reading')).toHaveValue('せかい')
+    await expect(page.getByLabel('Back')).toHaveValue(/^the world; /)
+    await expect(page.getByText('From the dictionary: 世界')).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'a card filled from the dictionary, on a phone')
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Added 世界.').first()).toBeVisible()
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('')
+    await expect(words).toHaveCount(0)
+  })
+
+  await test.step('search again: you have it', async () => {
+    await page.keyboard.type('sekai')
+    await page.keyboard.press('Enter')
+    await expect(word.getByText('You have this word, in Reading list.')).toBeVisible()
+    await expect(page.getByText('You have this word')).toHaveCount(1)
+    await checkAccessibility(page, 'a word you have, on a phone')
+  })
+
+  await test.step('the About page has the full credit', async () => {
+    await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click()
+    await expect(page.getByRole('heading', { name: 'About' })).toBeFocused()
+    await expect(page.getByText('Tora uses the JMdict dictionary file.')).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'about, on a phone')
+  })
+})
+
+// tabTo presses Tab until target has focus, as someone without a mouse does.
+async function tabTo(page: Page, target: Locator) {
+  for (let presses = 0; presses < 30; presses++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  throw new Error('Tab never reached it')
+}
+
 async function expectFitsPhone(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scrolling').toBe(375)
-  for (const control of await page.locator(':is(header :is(a, button), main :is(input, textarea, button))').all()) {
+  // A box or circle to tick is small, but its whole label takes the tap.
+  const tick = ':is([type=checkbox], [type=radio])'
+  const controls = `:is(header :is(a, button), footer a, main :is(input:not(${tick}), label:has(${tick}), textarea, button))`
+  for (const control of await page.locator(controls).all()) {
     expect((await control.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
   }
-  for (const input of await page.locator('main :is(input, textarea)').all()) {
+  for (const input of await page.locator(`main :is(input:not(${tick}), textarea)`).all()) {
     const size = await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
     expect(size, 'iPhones zoom in on smaller text').toBeGreaterThanOrEqual(16)
   }

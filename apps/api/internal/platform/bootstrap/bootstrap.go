@@ -3,9 +3,13 @@ package bootstrap
 import (
 	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/deckaccess"
+	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/dictionaryaccess"
 	cardpostgres "github.com/JosePintos/tora/apps/api/internal/card/infrastructure/persistence/postgres"
 	deckservices "github.com/JosePintos/tora/apps/api/internal/deck/application/services"
 	deckpostgres "github.com/JosePintos/tora/apps/api/internal/deck/infrastructure/persistence/postgres"
+	dictionaryports "github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
+	dictionaryservices "github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
+	dictionarypostgres "github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/persistence/postgres"
 	"github.com/JosePintos/tora/apps/api/internal/platform/config"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
 	reviewports "github.com/JosePintos/tora/apps/api/internal/review/application/ports"
@@ -21,11 +25,25 @@ import (
 )
 
 type Container struct {
-	UserService   *userservices.UserService
-	DeckService   *deckservices.DeckService
-	CardService   *cardservices.CardService
-	ReviewService *reviewservices.ReviewService
-	TokenProvider ports.TokenProvider
+	UserService       *userservices.UserService
+	DeckService       *deckservices.DeckService
+	CardService       *cardservices.CardService
+	DictionaryService *dictionaryservices.DictionaryService
+	ReviewService     *reviewservices.ReviewService
+	TokenProvider     ports.TokenProvider
+}
+
+// NewDictionaryLoader wires the use case that replaces the dictionary. It is
+// apart from Container because the API never loads one: only private commands do.
+func NewDictionaryLoader(db *pgxpool.Pool, clock dictionaryports.Clock) *dictionaryservices.LoadService {
+	return dictionaryservices.NewLoadService(dictionarypostgres.New(db), clock)
+}
+
+// NewDictionaryMeter wires the use case that times searches, for the same private
+// commands.
+func NewDictionaryMeter(db *pgxpool.Pool, clock dictionaryports.Clock) *dictionaryservices.MeasureService {
+	repository := dictionarypostgres.New(db)
+	return dictionaryservices.NewMeasureService(dictionaryservices.NewDictionaryService(repository), repository, clock)
 }
 
 // the bootstrap needs the config because it is responsible for wiring concrete infrastructure, and the JWT adapter needs the secret from configuration.
@@ -52,9 +70,16 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 	deckRepository := deckpostgres.New(queries)
 	deckService := deckservices.NewDeckService(deckRepository)
 
-	// The card context reaches decks only through its DeckAccess port.
+	dictionaryService := dictionaryservices.NewDictionaryService(dictionarypostgres.New(db))
+
+	// The card context reaches decks and the dictionary only through its
+	// DeckAccess and DictionaryAccess ports.
 	cardRepository := cardpostgres.New(queries)
-	cardService := cardservices.NewCardService(cardRepository, deckaccess.New(deckService))
+	cardService := cardservices.NewCardService(
+		cardRepository,
+		deckaccess.New(deckService),
+		dictionaryaccess.New(dictionaryService),
+	)
 
 	// The review context reaches cards only through its CardAccess port. Its
 	// repository takes the pool, not the shared queries, because saving a
@@ -67,10 +92,11 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 	)
 
 	return &Container{
-		UserService:   userService,
-		DeckService:   deckService,
-		CardService:   cardService,
-		ReviewService: reviewService,
-		TokenProvider: tokenProvider,
+		UserService:       userService,
+		DeckService:       deckService,
+		CardService:       cardService,
+		DictionaryService: dictionaryService,
+		ReviewService:     reviewService,
+		TokenProvider:     tokenProvider,
 	}
 }

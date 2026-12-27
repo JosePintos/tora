@@ -1,10 +1,20 @@
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { flushSync } from 'react-dom'
 import type { Card, CardInput } from '../api/cards'
 import { errorMessage, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
 import fields from '../components/Field.module.css'
 import { focusIsFree } from '../focusIsFree'
+import { ignoreHeldEnter } from '../ignoreHeldEnter'
 import styles from './CardForm.module.css'
 
 // Both keys work everywhere. The hint shows the one people expect on the device.
@@ -12,8 +22,20 @@ const SEND_KEYS = 'Control+Enter Meta+Enter'
 const isApple = /Mac OS X/.test(navigator.userAgent) // iPhones and iPads say it too
 const SEND_KEYS_TEXT = isApple ? '⌘ Enter' : 'Ctrl+Enter'
 
+// The texts in the boxes. An empty reading means none.
+export type CardTexts = { front: string; reading: string; back: string }
+
+export type CardFormHandle = {
+  // Replaces all three texts, moves focus, and returns the texts it replaced.
+  fill: (texts: CardTexts, focus: 'front' | 'submit') => CardTexts
+  focusFront: () => void
+}
+
 type Props = {
+  ref?: Ref<CardFormHandle>
   title: string
+  // Shown below the title.
+  note?: ReactNode
   // An edit form is inside the list, so its heading is one level lower.
   headingLevel?: 2 | 3
   initial: Pick<Card, 'front' | 'back' | 'reading'>
@@ -25,11 +47,18 @@ type Props = {
   // Sends the card to the API. If it rejects, the form shows the error and
   // keeps what you typed; if it resolves, the form goes back to `initial`.
   onSubmit: (input: CardInput) => Promise<void>
+  // Called when you type in a field, not when the form fills or empties it.
+  onEdit?: (texts: CardTexts) => void
+  // Moves focus after a save, if you haven't moved it elsewhere. Without it,
+  // focus goes to Front.
+  focusAfterSave?: () => void
   onCancel?: () => void
 }
 
 export function CardForm({
+  ref,
   title,
+  note,
   headingLevel = 2,
   initial,
   submitLabel,
@@ -37,6 +66,8 @@ export function CardForm({
   primary = false,
   autoFocus,
   onSubmit,
+  onEdit,
+  focusAfterSave,
   onCancel,
 }: Props) {
   const [front, setFront] = useState(initial.front)
@@ -51,6 +82,7 @@ export function CardForm({
   const [error, setError] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const frontRef = useRef<HTMLTextAreaElement>(null)
+  const submitRef = useRef<HTMLButtonElement>(null)
   // The field where Enter went down to add a line, until you let go.
   const addingLines = useRef<EventTarget | null>(null)
   const frontId = useId()
@@ -58,6 +90,21 @@ export function CardForm({
   const readingHintId = useId()
   const backId = useId()
   const Heading = `h${headingLevel}` as const
+
+  useImperativeHandle(ref, () => ({
+    // Not through `initial`: the form goes back to that after a save, and sends
+    // a reading only when it differs from it.
+    fill(texts, focus) {
+      setFront(texts.front)
+      setReading(texts.reading)
+      setBack(texts.back)
+      setError(null)
+      if (focus === 'front') frontRef.current?.focus()
+      else submitRef.current?.focus()
+      return { front, reading, back }
+    },
+    focusFront: () => frontRef.current?.focus(),
+  }))
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -85,7 +132,9 @@ export function CardForm({
       setBack(initial.back)
       setSubmitting(false)
     })
-    if (free) frontRef.current?.focus()
+    if (!free) return
+    if (focusAfterSave) focusAfterSave()
+    else frontRef.current?.focus()
   }
 
   // Enter alone adds a line, as in any text area.
@@ -102,6 +151,8 @@ export function CardForm({
   // A held Enter keeps adding lines only in the field where you pressed it. One
   // that pressed a button or sent the form would add them where focus goes next.
   function handleHeldEnter(event: KeyboardEvent<HTMLFormElement>) {
+    // Nor can it press a button here that got focus from the one you pressed.
+    ignoreHeldEnter(event)
     if (event.key !== 'Enter') return
     if (!event.repeat) {
       addingLines.current = event.ctrlKey || event.metaKey ? null : event.target
@@ -122,6 +173,7 @@ export function CardForm({
       aria-busy={submitting}
     >
       <Heading className={styles.title}>{title}</Heading>
+      {note}
       {/* Read only and not disabled while it saves: a disabled field or button
           can lose focus. */}
       <div className={fields.field}>
@@ -135,7 +187,10 @@ export function CardForm({
           autoFocus={autoFocus}
           readOnly={submitting}
           value={front}
-          onChange={(e) => setFront(e.target.value)}
+          onChange={(e) => {
+            setFront(e.target.value)
+            onEdit?.({ front: e.target.value, reading, back })
+          }}
           onKeyDown={handleKey}
         />
       </div>
@@ -152,7 +207,10 @@ export function CardForm({
           spellCheck={false}
           readOnly={submitting}
           value={reading}
-          onChange={(e) => setReading(e.target.value)}
+          onChange={(e) => {
+            setReading(e.target.value)
+            onEdit?.({ front, reading: e.target.value, back })
+          }}
           onKeyDown={handleKey}
         />
         <p id={readingHintId} className={styles.hint}>
@@ -167,7 +225,10 @@ export function CardForm({
           rows={2}
           readOnly={submitting}
           value={back}
-          onChange={(e) => setBack(e.target.value)}
+          onChange={(e) => {
+            setBack(e.target.value)
+            onEdit?.({ front, reading, back: e.target.value })
+          }}
           onKeyDown={handleKey}
         />
       </div>
@@ -178,6 +239,7 @@ export function CardForm({
       )}
       <div className={styles.actions}>
         <Button
+          ref={submitRef}
           type="submit"
           variant={primary ? 'primary' : 'plain'}
           keyHint={SEND_KEYS}

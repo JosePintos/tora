@@ -13,7 +13,7 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | File | Owns |
 |---|---|
 | `src/routes.tsx` | The route table, the signed in and signed out views, and focus when the page changes |
-| `src/layout/` | `Header` (navigation, sign out, and the number of ready cards from `ReadyCount`, except on Today and Study) and `Page` (`<main>`, the `h1` and the browser title) |
+| `src/layout/` | `Header` (navigation, sign out, and the number of ready cards from `ReadyCount`, except on Today and Study), `Footer` (the About link) and `Page` (`<main>`, the `h1` and the browser title) |
 | `src/api/graphql.ts` | The only place that calls `fetch`; error codes and messages |
 | `src/api/session.ts` | The current token and why the last session ended. The only module that reads or writes the stored token |
 | `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
@@ -65,7 +65,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Open a page with `renderApp('/decks')`. It signs you in unless you pass `token: null`.
 - Name every GraphQL operation, because `mockApi` routes replies by that name.
 - Find elements by role or visible text, and use `userEvent` for interaction.
-- The browser test in `e2e/` studies two cards in Chromium, and checks Today, the deck page, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
+- The browser test in `e2e/` studies two cards in Chromium, finds a word in the sample dictionary and saves it, and checks Today, the deck page, About, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
 - The browser test allows no exceptions: no retries, no ignored console errors, no excluded accessibility rules. Fix the cause instead.
 - It finds elements by their labels and text, so update it when you change the words on the sign in, Today, decks or study pages.
 - It reads the security headers and address rules from `infrastructure/production/web.tf`. Never copy them into the test. A form that `e2e/webTf.ts` doesn't know stops the run, so teach it the new form.

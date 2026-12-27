@@ -50,7 +50,7 @@ export function deckApi(cards: Card[], reply: (op: Operation) => Reply | Promise
 }
 
 export const mutations = (sent: Operation[]) =>
-  sent.filter((op) => !['Cards', 'Decks', 'StudyStats'].includes(op.name))
+  sent.filter((op) => !['Cards', 'Decks', 'StudyStats', 'SearchDictionary'].includes(op.name))
 
 export async function openDeck(search = '') {
   const user = userEvent.setup()
@@ -73,10 +73,10 @@ export const button = (name: string | RegExp) => screen.getByRole('button', { na
 export const dialog = () => within(screen.getByRole('dialog', { name: 'Delete this card?' }))
 
 // The success message has a copy for screen readers, right after the visible one.
-// The other status, which reads the number of matches, is inside the list.
+// The word search has a status too, and so does the list, for its matches.
 export const announcedNotice = () => screen.getAllByRole('status')[0]
 export const notice = () => announcedNotice().previousElementSibling as HTMLElement
-export const matchNews = () => screen.getAllByRole('status')[1]
+export const matchNews = () => screen.getAllByRole('status')[2]
 
 // What each row shows: the front, or the text in its form.
 export const fronts = () =>

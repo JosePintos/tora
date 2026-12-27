@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -559,5 +560,110 @@ func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
 	}
 	if got, err := New(queries).GetByID(ctx, id); err != nil || got == nil || got.Reading != "" {
 		t.Fatalf("expected a card without a reading, got %+v, %v", got, err)
+	}
+}
+
+// covers: spec 0008 AC-13, AC-15, AC-16. The entry isn't in the dictionary, like
+// after a load that removed it.
+func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
+	ctx := context.Background()
+	queries := sqlc.New(testdb.New(t))
+	repo := New(queries)
+	deckID, requestID, entryID := createDeck(t, queries), uuid.New(), int32(1373970)
+
+	card, err := domain.NewCard(deckID, "世間", "world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card.DictionaryEntryID = &entryID
+	check := func(name string, got *domain.Card, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got.ID != card.ID || got.DictionaryEntryID == nil || *got.DictionaryEntryID != entryID {
+			t.Errorf("%s: got card %v with entry %v", name, got.ID, got.DictionaryEntryID)
+		}
+	}
+
+	got, err := repo.Create(ctx, card, &requestID)
+	check("create", got, err)
+
+	repeat, err := domain.NewCard(deckID, "世間", "world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeat.DictionaryEntryID = &entryID
+	got, err = repo.Create(ctx, repeat, &requestID)
+	check("the same request again", got, err)
+
+	// As the service does: the card it loaded, with new texts.
+	card.Back = "society"
+	got, err = repo.Update(ctx, card, true)
+	check("update", got, err)
+
+	cards, err := repo.ListByDeck(ctx, deckID)
+	if len(cards) != 1 {
+		t.Fatalf("got %d cards, %v, want 1", len(cards), err)
+	}
+	check("list", cards[0], err)
+
+	if deleted, err := repo.Delete(ctx, card.ID); err != nil || !deleted {
+		t.Errorf("Delete() = %v, %v", deleted, err)
+	}
+}
+
+// covers: spec 0008 AC-10
+func TestListForWords(t *testing.T) {
+	ctx := context.Background()
+	queries := sqlc.New(testdb.New(t))
+	repo := New(queries)
+	deckID, secondDeckID, othersDeckID := createDeck(t, queries), createDeck(t, queries), createDeck(t, queries)
+	wanted, other := int32(1373970), int32(5)
+
+	for _, c := range []struct {
+		deckID  uuid.UUID
+		front   string
+		entryID *int32
+	}{
+		{deckID, "linked", &wanted},
+		{deckID, "世間", nil},
+		{secondDeckID, "世間", &other},
+		{deckID, "世間話", &other},
+		{deckID, "せけん", nil},
+		{othersDeckID, "世間", &wanted},
+	} {
+		card, err := domain.NewCard(c.deckID, c.front, "back")
+		if err != nil {
+			t.Fatal(err)
+		}
+		card.DictionaryEntryID = c.entryID
+		if _, err := repo.Create(ctx, card, nil); err != nil {
+			t.Fatalf("failed to create card: %v", err)
+		}
+	}
+
+	find := func(entryIDs []int32, fronts []string) []string {
+		t.Helper()
+		cards, err := repo.ListForWords(ctx, []uuid.UUID{deckID, secondDeckID}, entryIDs, fronts)
+		if err != nil {
+			t.Fatalf("failed to list cards: %v", err)
+		}
+		found := []string{}
+		for _, card := range cards {
+			if card.DeckID == othersDeckID {
+				t.Error("found a card in a deck that wasn't asked for")
+			}
+			found = append(found, card.Front)
+		}
+		slices.Sort(found)
+		return found
+	}
+
+	if got, want := find([]int32{wanted}, []string{"世間"}), []string{"linked", "世間", "世間"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got := find([]int32{wanted}, nil); !slices.Equal(got, []string{"linked"}) {
+		t.Errorf("without fronts: got %v, want only the linked card", got)
 	}
 }

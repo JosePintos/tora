@@ -15,11 +15,12 @@ import (
 )
 
 // DeckOwnership is the part of the deck service this adapter uses. Depending on
-// a one-method interface instead of *deckservices.DeckService keeps the adapter
+// a small interface instead of *deckservices.DeckService keeps the adapter
 // easy to test.
 type DeckOwnership interface {
 	GetOwned(ctx context.Context, ownerID, deckID uuid.UUID) (*domain.Deck, error)
 	GetOwnedMany(ctx context.Context, ownerID uuid.UUID, deckIDs []uuid.UUID) ([]*domain.Deck, error)
+	ListByOwner(ctx context.Context, ownerID uuid.UUID) ([]*domain.Deck, error)
 }
 
 type Adapter struct {
@@ -44,6 +45,18 @@ func (a *Adapter) EnsureOwnsDecks(ctx context.Context, userID uuid.UUID, deckIDs
 		return ports.ErrDeckNotFound
 	}
 	return err
+}
+
+func (a *Adapter) OwnedDeckIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	decks, err := a.decks.ListByOwner(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(decks))
+	for i, deck := range decks {
+		ids[i] = deck.ID
+	}
+	return ids, nil
 }
 
 var _ ports.DeckAccess = (*Adapter)(nil)

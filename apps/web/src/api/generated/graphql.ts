@@ -19,6 +19,12 @@ export type CardState =
 export type CreateCardInput = {
   back: string;
   deckId: string;
+  /**
+   * The number of the dictionary entry the card is made from, as searchDictionary returns it.
+   * Left out or null: the card was typed by hand. An entry that doesn't exist is a
+   * BAD_USER_INPUT error.
+   */
+  dictionaryEntryId?: string | null | undefined;
   front: string;
   /**
    * How the front is read: kana, with spaces and punctuation if you need them.
@@ -122,6 +128,13 @@ export type RenameDeckMutationVariables = Exact<{
 
 
 export type RenameDeckMutation = { renameDeck: { id: string, name: string, cardCount: number } };
+
+export type SearchDictionaryQueryVariables = Exact<{
+  text: string;
+}>;
+
+
+export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, entries: Array<{ id: string, savedInDeckIds: Array<string>, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string> }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
 
 export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -251,6 +264,30 @@ export const RenameDeckDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<RenameDeckMutation, RenameDeckMutationVariables>;
+export const SearchDictionaryDocument = new TypedDocumentString(`
+    query SearchDictionary($text: String!) {
+  searchDictionary(text: $text) {
+    sourceDate
+    hasMore
+    entries {
+      id
+      forms {
+        front
+        reading
+        common
+        notes
+      }
+      meanings {
+        wordTypes
+        notes
+        glosses
+        onlyFor
+      }
+      savedInDeckIds
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<SearchDictionaryQuery, SearchDictionaryQueryVariables>;
 export const StudyStatsDocument = new TypedDocumentString(`
     query StudyStats {
   studyStats {
