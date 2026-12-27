@@ -117,3 +117,20 @@ func TestFindSavedWords_SkipsQueries(t *testing.T) {
 		})
 	}
 }
+
+// covers: spec 0008 AC-10. "You don't have this word" would be a wrong answer.
+func TestFindSavedWords_CardFailureIsPassedThrough(t *testing.T) {
+	errDatabase := errors.New("connection refused")
+	decks := &MockDeckAccess{OwnedDeckIDsFn: func(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+		return []uuid.UUID{uuid.New()}, nil
+	}}
+	repo := &MockCardRepository{ListForWordsFn: func(context.Context, []uuid.UUID, []int32, []string) ([]*domain.Card, error) {
+		return nil, errDatabase
+	}}
+
+	got, err := newCardService(repo, decks).FindSavedWords(context.Background(), uuid.New(), []DictionaryWord{{EntryID: 1}})
+
+	if got != nil || !errors.Is(err, errDatabase) {
+		t.Errorf("got %v, %v, want nothing and %v", got, err, errDatabase)
+	}
+}

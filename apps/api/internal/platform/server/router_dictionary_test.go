@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -12,7 +13,10 @@ import (
 	"testing"
 	"time"
 
+	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
+	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/deckaccess"
+	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/dictionaryaccess"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 	dictionaryservices "github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	dictionarydomain "github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
@@ -64,6 +68,50 @@ func TestRouter_SearchDictionaryErrors(t *testing.T) {
 
 			if got.Extensions["code"] != tt.wantCode || got.Message != tt.wantMessage {
 				t.Errorf("got %v %q, want %s %q", got.Extensions["code"], got.Message, tt.wantCode, tt.wantMessage)
+			}
+		})
+	}
+}
+
+var errDatabaseDown = errors.New("connect to 10.0.0.5: connection refused")
+
+// failingDictionary and failingCards stand for a database that is down.
+type failingDictionary struct{ mockDictionaryRepository }
+
+func (*failingDictionary) Search(context.Context, string, int) (ports.Found, error) {
+	return ports.Found{}, errDatabaseDown
+}
+
+type failingCards struct{ mockCardRepository }
+
+func (*failingCards) ListForWords(context.Context, []uuid.UUID, []int32, []string) ([]*carddomain.Card, error) {
+	return nil, errDatabaseDown
+}
+
+// covers: spec 0008 AC-6. The page can offer Try again, and learns nothing about
+// the database.
+func TestRouter_SearchDictionaryHidesFailures(t *testing.T) {
+	caller := uuid.New()
+	decks := map[uuid.UUID]uuid.UUID{uuid.New(): caller}
+
+	noWords := newCardTestContainer(caller, decks, &mockCardRepository{})
+	noWords.DictionaryService = dictionaryservices.NewDictionaryService(&failingDictionary{})
+
+	noCards := newCardTestContainer(caller, decks, &mockCardRepository{})
+	noCards.CardService = cardservices.NewCardService(&failingCards{}, deckaccess.New(noCards.DeckService), dictionaryaccess.New(noCards.DictionaryService))
+	noCards.DictionaryService = newDictionaryService(func(string) ports.Found {
+		return ports.Found{Entries: []*dictionarydomain.Entry{{ID: 1, Readings: []dictionarydomain.Reading{{Text: "ねこ"}}}}}
+	})
+
+	for name, container := range map[string]*bootstrap.Container{
+		"the dictionary fails":         noWords,
+		"the cards for the words fail": noCards,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := doQuery(t, routerFor(container), "valid", searchQuery("ねこ")).Errors[0]
+
+			if got.Extensions["code"] != "INTERNAL_SERVER_ERROR" || strings.Contains(got.Message, "10.0.0.5") {
+				t.Errorf("got %v %q, want a hidden INTERNAL_SERVER_ERROR", got.Extensions["code"], got.Message)
 			}
 		})
 	}

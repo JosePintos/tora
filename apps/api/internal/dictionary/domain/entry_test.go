@@ -129,3 +129,19 @@ func TestForms_NotesAndLimit(t *testing.T) {
 		t.Errorf("got %d forms, want %d", got, MaxForms)
 	}
 }
+
+// covers: spec 0008 AC-9. A misspelled reading finds the word, but must never end
+// up on a card, alone or next to a writing.
+func TestForms_NeverOffersASearchOnlyReading(t *testing.T) {
+	entry := &Entry{
+		Writings: []Writing{{Text: "雰囲気", Common: true}},
+		Readings: []Reading{{Text: "ふんいき", Common: true}, {Text: "ふいんき", SearchOnly: true}},
+		Meanings: []Meaning{{}},
+	}
+
+	got := fronts(entry.Forms("ふいんき"))
+
+	if want := []string{"雰囲気/ふんいき", "ふんいき"}; !slices.Equal(got, want) {
+		t.Errorf("Forms() = %v, want %v", got, want)
+	}
+}

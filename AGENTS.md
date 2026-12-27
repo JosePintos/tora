@@ -48,13 +48,13 @@ This project exists so the owner grows as an engineer and does well in job inter
 
 ## Architecture (`apps/api`)
 
-DDD bounded contexts under `internal/` (`user`, `deck`, `card`, `review`), each with `domain/`, `application/{commands,ports,services}` and `infrastructure/`. Dependencies point inward:
+DDD bounded contexts under `internal/` (`user`, `deck`, `card`, `dictionary`, `review`), each with `domain/`, `application/{commands,ports,services}` and `infrastructure/`. Dependencies point inward:
 
 - `domain/` holds entities, invariants and behaviour. It imports no other layer and knows nothing about GraphQL, PostgreSQL, sqlc or HTTP.
 - `application/services` holds use cases. Services depend on the domain and on interfaces in `application/ports`, never on concrete adapters.
 - `infrastructure/` adapters implement ports.
 - `internal/interfaces/graphql` is the inbound adapter. Resolvers convert input to a command, call a service and map the result; they hold no business rules.
-- `internal/platform/bootstrap` is the only composition root.
+- `internal/platform/bootstrap` is the only composition root. One exception: the private commands in `cmd/` open the dictionary file themselves. `bootstrap` must not import `s3file`, or the API image gets the S3 library.
 
 Rules:
 
@@ -145,6 +145,10 @@ This file is stable instructions, not a changelog or status report. Before editi
   - acknowledged problems go in `docs/known-gaps.md`;
   - setup goes in `apps/api/README.md`.
 - Keep this file under 200 lines.
+
+## Agent skills
+
+- Declined: Agent Skills and MCP servers for the AWS SDK for Go
 
 ## Context files
 
