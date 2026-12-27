@@ -21,7 +21,7 @@ The MVP is complete and deployed. Public registration is closed, so to try Tora,
 
 ## Architecture
 
-The backend is one deployable modular monolith, split into four bounded contexts: `user`, `deck`, `card` and `review`. Each one uses hexagonal architecture, so its business rules know nothing about GraphQL or PostgreSQL.
+The backend is one deployable modular monolith, split into five bounded contexts: `user`, `deck`, `card`, `dictionary` and `review`. Each one uses hexagonal architecture, so its business rules know nothing about GraphQL or PostgreSQL.
 
 ```mermaid
 flowchart LR

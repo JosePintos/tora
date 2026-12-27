@@ -1,7 +1,7 @@
 # 0008. Look up a word and save it as a card
 
 **Date**: 2026-12-26
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -468,7 +468,7 @@ The order follows Tracer Bullet: one word from the file to a saved card first, o
 
 14. [x] Add the bucket, the private route, the operator's role and its timeout to Terraform, satisfies **AC-16**, **AC-19**
 15. [x] Add `load_dictionary` and `measure_dictionary` to the operator, and explain both in `infrastructure/README.md`, satisfies **AC-16**, **AC-17**, **AC-20**
-16. [ ] Release, load the full dictionary, and write the measured sizes and times in `verify.md`, satisfies **AC-20**
+16. [x] Release, load the full dictionary, and write the measured sizes and times in `verify.md`, satisfies **AC-20**
 
 ## Consequences
 

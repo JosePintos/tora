@@ -17,9 +17,9 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | `src/api/graphql.ts` | The only place that calls `fetch`; error codes and messages |
 | `src/api/session.ts` | The current token and why the last session ended. The only module that reads or writes the stored token |
 | `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
-| `src/api/decks.ts`, `cards.ts`, `study.ts` | Queries, mutations, and what each change refreshes |
+| `src/api/decks.ts`, `cards.ts`, `study.ts`, `dictionary.ts` | Queries, mutations, and what each change refreshes |
 | `src/api/generated/` | Generated types. Never edit them by hand |
-| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers |
+| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers. `wordChoice.ts` has the pure rules of the dictionary search: what to send, and what goes on the card |
 | `src/components/` | Shared pieces: `Button`, `ButtonLink` (a link that looks like a button), and `CardText` for the front, reading or back of a card |
 | `src/styles/tokens.css` | The Paper style's CSS variables, for light and dark |
 | `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
@@ -48,6 +48,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Load data with the hooks in `src/api/`, not in effects. Don't use route loaders, actions, `Form` or `useFetcher`: TanStack Query owns the data.
 - Each session gets its own `QueryClient` (`key={token}` in `routes.tsx`). Never share one between sessions, or save the cache to storage.
 - A new mutation states what it refreshes, in its `useMutation` options in `src/api/`. Callbacks passed to `mutate()` don't run once the screen is gone. Use `refresh`, which cancels running requests first, and don't return its promise from `onSuccess`, or the form stays busy.
+- A change to a card also refreshes the dictionary searches, because they say which decks have the word. Use `refreshWordSearch` in `cards.ts` for that: `refresh` matches only a whole key.
 - Never let the app repeat a save or send it later: keep `networkMode: 'always'` and mutation `retry: false`.
 - Write queries with `gql(...)`. After changing one, or the schema, run `pnpm codegen` and commit the result. CI fails if they differ.
 - Wrap each page in `Page`, also while it loads, so it has one `h1` and a title. Change page with `Link`, not a button.
