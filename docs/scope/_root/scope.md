@@ -9,7 +9,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## At a glance
 
-Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are the next milestone: a web client as capable as the API and comfortable to use every day, on a phone or with only a keyboard.
+Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are the milestone after it: a web client as capable as the API and comfortable to use every day, on a phone or with only a keyboard. Features 17 to 23 are the milestone after that: one word, properly understood.
 
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
@@ -33,6 +33,13 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 14 | Card management | Web slice 4 | done |
 | 15 | Rename a deck | Web slice 4 | done |
 | 16 | Reading on cards | Web slice 4 | done |
+| 17 | Look up and save a word | Word slice 1 | planned |
+| 18 | Dictionary updates | Word slice 1 | planned |
+| 19 | Kanji before words | Word slice 2 | planned |
+| 20 | Write your stories | Word slice 3 | planned |
+| 21 | Stories while you study | Word slice 3 | planned |
+| 22 | Words that share a kanji | Word slice 4 | planned |
+| 23 | The sentence where you met it | Word slice 4 | planned |
 
 ## Already built
 
@@ -203,6 +210,53 @@ Give a card an optional reading in kana, so a search for "neko" finds a card tha
 - [x] Verify it: `/check verify reading on cards`
 - [x] Test it: `/test reading on cards`
 
+## Milestone: One word, properly understood
+
+Features 17 to 23 turn Tora from a general flashcard app into one made for Japanese. Already decided for all of them: `docs/domain.md` describes the concepts and the learning path; the review context, its schedules and its history stay as they are; cards without a dictionary link keep working as today. The milestone worked if you add your next 50 words in Tora and not in Anki.
+
+## Word slice 1: From a word to a card
+
+### 17. Look up and save a word · needs a decision
+Type a word you met, pick the right entry and meaning, and save it as a card without typing the rest. This is the first thread through every layer, with a new read only `dictionary` context. Already decided: the data comes from JMdict and KANJIDIC2, lives in its own tables in your Postgres, and leaves out the SKIP codes, which have their own licence terms.
+**Done when:** you can find a word by kanji, kana or romaji; you choose the entry and the meaning, and can edit the text before you save; a word that is not in the dictionary can still be added by hand; every screen that shows dictionary data credits EDRDG; the size of the data and the speed of a search are measured on the production database.
+- [ ] Design it (spec): `/architect look up and save a word`
+
+### 18. Dictionary updates · needs a decision
+Keep the dictionary current. The EDRDG licence asks for a regular update, at least once a month for a web dictionary, so this ships together with feature 17 in production.
+**Done when:** a new version of the data can be loaded at least once a month with a repeatable step; a failed update leaves the old data working; your cards keep their text, and a card whose entry was merged or removed still works.
+- [ ] Design it (spec): `/architect dictionary updates`
+
+## Word slice 2: The learning path
+
+### 19. Kanji before words · needs a decision
+Learn the parts, then the word. Saving a word offers cards for its kanji, placed just before it. Already decided: one card for each kanji, no locked words, and you can skip a kanji you know. Tora also suggests which reading each kanji has in the word, and you can correct it. The source for those suggestions is open, and so is how changed sounds are matched, such as `かみ` in `手紙` (`てがみ`). One effect to know about: a word with two new kanji uses 3 of your 20 new cards for the day. Builds on feature 17.
+**Done when:** saving `世間` adds `世`, `間` and `世間`, and Study offers them in that order; saving `世界` later does not add `世` again; a skipped kanji counts as known and is not offered again; a kanji card asks for its meaning and for the reading in the word that brought it in.
+- [ ] Design it (spec): `/architect kanji before words`
+
+## Word slice 3: Your stories
+
+### 20. Write your stories · needs a decision
+Write mnemonics where they belong: the meaning of a kanji, one reading of a kanji, or a whole word. Builds on feature 19.
+**Done when:** `間` can hold different stories for `けん`, `かん` and `あいだ`, and each word uses the right one; `食べる` uses the story for `食` as `た`; `今日` works with only a story for the word; every story is optional, and only you can see yours.
+- [ ] Design it (spec): `/architect write your stories`
+
+### 21. Stories while you study · needs a decision
+Show the right story at the right moment, so a kanji you know does not get in the way. Already decided: a kanji counts as learned when its schedule is in the `Review` state. Builds on feature 20.
+**Done when:** no story ever shows before the answer; a word shows its own story first; the stories of a kanji show until you have learned it, then hide behind one tap or key press, and show again if you forget it; a word without a story looks tidy.
+- [ ] Design it (spec): `/architect stories while you study`
+
+## Word slice 4: Connections
+
+### 22. Words that share a kanji · needs a decision
+Open a kanji and see its meanings, its readings, your stories, and which of your own words use it. Builds on feature 20.
+**Done when:** `間` lists your words `世間` and `時間` with the reading it has in each; the list holds only your own words.
+- [ ] Design it (spec): `/architect words that share a kanji`
+
+### 23. The sentence where you met it · needs a decision
+Keep the context: an optional sentence on a word's card. Builds on feature 17.
+**Done when:** you can add, change and remove a sentence; Study shows it only with the answer; cards without one work as before.
+- [ ] Design it (spec): `/architect the sentence where you met it`
+
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
 - **Account deletion**: let a user remove their account and data. Fine to skip while only you use the app, but build it before you invite anyone · needs a decision
@@ -214,7 +268,14 @@ Out of scope for the current build pass, kept so the plan stays honest.
 - **Streaks and history**: progress beyond today · needs a decision
 - **Undo the last answer**: take back a wrong rating · needs a decision
 - **Import cards from CSV**: add many cards at once · needs a decision
-- **Richer card types**: vocabulary fields, or studying a card in both directions · needs a decision
+- **Study a word in both directions**: also recall the word from its meaning, as a second card · needs a decision
+- **Pitch accent**: show it on a word. Check first where the Kanjium data comes from · needs a decision
+- **Audio**: hear a word. The hard part is a source with clear rights and correct pitch · needs a decision
+- **Import from Anki**: bring your deck with its progress. It needs pagination and a place for media first · needs a decision
+- **Weak kanji and readings**: find what you forget, from the review history. Wait until enough linked cards have reviews · needs a decision
+- **Locked learning path**: hold a word back until you have learned its kanji · needs a decision
+- **Look up words inside a text**: paste a text and tap a word to save it · needs a decision
+- **Grammar**: patterns with reliable explanations and exercises · needs a decision
 - **Dependabot for npm packages**: weekly update pull requests for the web client, which gains its first libraries beyond React · from spec 0002
 - **Exact return time after a reload**: a new API field, such as the next due time in `studyStats` · from spec 0003
 - **Make an answer safe to repeat**: a lost reply to `answerCard` can record a second review, so the web client never repeats it. Use the request ID idea from card management · needs a decision · from spec 0006

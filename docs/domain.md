@@ -17,31 +17,35 @@ Deck
 - name
 - description
 
-Card (abstract) → specialization: VocabularyCard, KanjiCard, GrammarCard
+Card
 
-- question
-- answer
-- Type
+- front, back and reading: what it asks and what it answers
+- an optional link to the word or kanji it practises
 - tags
 
-Vocabulary
+There is one kind of card. A word and a kanji differ in what the card links to, not in the card (see "What you learn and how you practise it").
 
-- pronounciation/pitch
-- example sentence
-- JLPT level
-- tags
+Word (dictionary)
 
-GrammarPoint
+- writing and reading
+- meanings
+- pitch
+- its kanji, and the reading that each one has in this word
+
+Kanji (dictionary)
+
+- meanings
+- readings, on'yomi and kun'yomi
+
+GrammarPoint (later)
 
 - example sentence
 - patterns
 - JLPT level
 
-Kanji
+Story
 
-- mnemonic
-- furigana
-- example sentence
+- a mnemonic that the learner writes, about a kanji's meaning, one reading of a kanji, or a whole word
 
 StudySession
 
@@ -74,7 +78,38 @@ Report
 - Reviews
 - Progress
 
-### Initial Database Model
+## What you learn and how you practise it
+
+Planned for the milestone in [the scope](scope/_root/scope.md), and not built yet. These are four separate concepts, because they change for different reasons:
+
+| Concept | Example | Belongs to | Changes when |
+|---|---|---|---|
+| Dictionary content | 世間, its meanings and its kanji | Everyone, read-only | The source is updated |
+| The learner's knowledge | Their stories, and the sentence where they met a word | One learner | They edit it |
+| Exercise (a card) | "See 世間, recall its reading and meaning" | One learner | They choose what to practise |
+| Memory (a schedule and its reviews) | Due in 12 days | One learner | They answer |
+
+- **One schedule for each thing you can forget separately.** A kanji and a word that uses it are two cards. The same question in another layout is still one.
+- **One card for each kanji**, not one for each reading. It asks for the meaning, and for the reading in the word that brought it in. The words teach the other readings.
+- **A card copies what it asks and answers**, and looks up the rest. A dictionary update never changes a card's text.
+
+### Stories
+
+All three are optional:
+
+- **A kanji's meaning:** 間 is an interval.
+- **One reading of a kanji:** 間 as けん has its own story, apart from 間 as かん or あいだ.
+- **A whole word:** why 世 and 間 together make 世間.
+
+A story belongs to the exact reading, not to "on'yomi" or "kun'yomi", because 間 has two common on'yomi. A word made only of kanji doesn't always use on'yomi either: 手紙 (てがみ) uses kun'yomi, and 場所 (ばしょ) mixes both. Some words, such as 今日 (きょう), can't be split by kanji, so they have only a story for the word. The app suggests the reading of each kanji, and the learner can correct it.
+
+### The learning path
+
+- Kanji come first. Saving 世間 offers cards for 世 and 間, placed before it. The learner can skip a kanji they know.
+- Nothing is locked. The word can be studied before its kanji are learned.
+- The answer of a word shows the word's story first. The story of a kanji shows too until that kanji is learned (its schedule is in the `Review` state). After that it is hidden, and one tap shows it. If the learner forgets the kanji, its story shows again.
+
+## Initial Database Model
 
 Entities: users, decks, cards, reviews, study_sessions, reports. Next, how do they relate to each other?
 
