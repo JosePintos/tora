@@ -34,7 +34,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 15 | Rename a deck | Web slice 4 | done |
 | 16 | Reading on cards | Web slice 4 | done |
 | 17 | Look up and save a word | Word slice 1 | done |
-| 18 | Dictionary updates | Word slice 1 | planned |
+| 18 | Dictionary updates | Word slice 1 | in-progress |
 | 19 | Kanji before words | Word slice 2 | planned |
 | 20 | Write your stories | Word slice 3 | planned |
 | 21 | Stories while you study | Word slice 3 | planned |
@@ -228,10 +228,16 @@ Type a word you met, pick the right entry and meaning, and save it as a card wit
 - [x] Verify it: `/check verify look up and save a word`
 - [x] Test it: `/test look up and save a word`
 
-### 18. Dictionary updates · needs a decision
+### 18. Dictionary updates · in-progress
 Keep the dictionary current. The EDRDG licence asks for a regular update, at least once a month for a web dictionary, so this ships together with feature 17 in production.
-**Done when:** a new version of the data can be loaded at least once a month with a repeatable step; a failed update leaves the old data working; your cards keep their text, and a card whose entry was merged or removed still works.
-- [ ] Design it (spec): `/architect dictionary updates`
+**Done when:** a new version of the data can be loaded at least once a month with a repeatable step; a failed update leaves the old data working; your cards keep their text, and a card whose entry was merged or removed still works. spec [0009](../../specs/_root/0009-dictionary-updates/index.md)
+- [x] Design it (spec): `/architect dictionary updates`
+- [ ] Build it: `/develop dictionary updates`
+  - [ ] Download and load one file through the workflow, started by hand (AC-1, AC-2, AC-5, AC-6, AC-11, AC-13)
+  - [ ] Skip an unchanged file, try again after a failure, and count the cards whose entry is gone (AC-3 to AC-5, AC-7, AC-8)
+  - [ ] Run it every week, check the age every day, and email you when either stops working (AC-1, AC-2, AC-9 to AC-13)
+- [ ] Verify it: `/check verify dictionary updates`
+- [ ] Test it: `/test dictionary updates`
 
 ## Word slice 2: The learning path
 
