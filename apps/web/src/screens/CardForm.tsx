@@ -26,8 +26,9 @@ const SEND_KEYS_TEXT = isApple ? '⌘ Enter' : 'Ctrl+Enter'
 export type CardTexts = { front: string; reading: string; back: string }
 
 export type CardFormHandle = {
-  // Replaces all three texts and moves focus to the submit button.
-  fill: (texts: CardTexts) => void
+  // Replaces all three texts, moves focus, and returns the texts it replaced.
+  fill: (texts: CardTexts, focus: 'front' | 'submit') => CardTexts
+  focusFront: () => void
 }
 
 type Props = {
@@ -46,8 +47,11 @@ type Props = {
   // Sends the card to the API. If it rejects, the form shows the error and
   // keeps what you typed; if it resolves, the form goes back to `initial`.
   onSubmit: (input: CardInput) => Promise<void>
-  // Called when you type in Front, not when the form fills or empties it.
-  onFrontChange?: (front: string) => void
+  // Called when you type in a field, not when the form fills or empties it.
+  onEdit?: (texts: CardTexts) => void
+  // Moves focus after a save, if you haven't moved it elsewhere. Without it,
+  // focus goes to Front.
+  focusAfterSave?: () => void
   onCancel?: () => void
 }
 
@@ -62,7 +66,8 @@ export function CardForm({
   primary = false,
   autoFocus,
   onSubmit,
-  onFrontChange,
+  onEdit,
+  focusAfterSave,
   onCancel,
 }: Props) {
   const [front, setFront] = useState(initial.front)
@@ -89,13 +94,16 @@ export function CardForm({
   useImperativeHandle(ref, () => ({
     // Not through `initial`: the form goes back to that after a save, and sends
     // a reading only when it differs from it.
-    fill(texts) {
+    fill(texts, focus) {
       setFront(texts.front)
       setReading(texts.reading)
       setBack(texts.back)
       setError(null)
-      submitRef.current?.focus()
+      if (focus === 'front') frontRef.current?.focus()
+      else submitRef.current?.focus()
+      return { front, reading, back }
     },
+    focusFront: () => frontRef.current?.focus(),
   }))
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -124,7 +132,9 @@ export function CardForm({
       setBack(initial.back)
       setSubmitting(false)
     })
-    if (free) frontRef.current?.focus()
+    if (!free) return
+    if (focusAfterSave) focusAfterSave()
+    else frontRef.current?.focus()
   }
 
   // Enter alone adds a line, as in any text area.
@@ -179,7 +189,7 @@ export function CardForm({
           value={front}
           onChange={(e) => {
             setFront(e.target.value)
-            onFrontChange?.(e.target.value)
+            onEdit?.({ front: e.target.value, reading, back })
           }}
           onKeyDown={handleKey}
         />
@@ -197,7 +207,10 @@ export function CardForm({
           spellCheck={false}
           readOnly={submitting}
           value={reading}
-          onChange={(e) => setReading(e.target.value)}
+          onChange={(e) => {
+            setReading(e.target.value)
+            onEdit?.({ front, reading: e.target.value, back })
+          }}
           onKeyDown={handleKey}
         />
         <p id={readingHintId} className={styles.hint}>
@@ -212,7 +225,10 @@ export function CardForm({
           rows={2}
           readOnly={submitting}
           value={back}
-          onChange={(e) => setBack(e.target.value)}
+          onChange={(e) => {
+            setBack(e.target.value)
+            onEdit?.({ front, reading, back: e.target.value })
+          }}
           onKeyDown={handleKey}
         />
       </div>

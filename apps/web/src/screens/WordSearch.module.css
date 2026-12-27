@@ -35,6 +35,19 @@
   margin-top: var(--space-m);
 }
 
+.news + button,
+.problem {
+  margin-top: var(--space-s);
+}
+
+.problem p {
+  margin-bottom: var(--space-s);
+}
+
+.problem + button {
+  margin-top: var(--space-s);
+}
+
 .results {
   margin: var(--space-s) 0 var(--space-m);
   padding: 0;

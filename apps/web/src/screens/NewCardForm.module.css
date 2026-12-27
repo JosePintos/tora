@@ -1,4 +1,11 @@
+.origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+
 .link {
-  margin: 0;
+  margin: 0 var(--space-s) 0 0;
   color: var(--color-muted);
 }

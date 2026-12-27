@@ -222,7 +222,7 @@ Type a word you met, pick the right entry and meaning, and save it as a card wit
 - [x] Design it (spec): `/architect look up and save a word`
 - [ ] Build it: `/develop look up and save a word`
   - [x] Find a word and save it as a card, from the dictionary file to the form (AC-1 to AC-4, AC-7 to AC-9, AC-11, AC-13, AC-15, AC-16, AC-18, AC-19)
-  - [ ] Choose the writing and meanings, undo, see words you already have, and add many in a row (AC-5, AC-6, AC-8 to AC-14)
+  - [x] Choose the writing and meanings, undo, see words you already have, and add many in a row (AC-5, AC-6, AC-8 to AC-14)
   - [ ] Make a load safe, the data read only and credited, and prove it in the browser test (AC-16 to AC-19, AC-21, AC-22)
   - [ ] Load the full dictionary in production, and measure it (AC-16, AC-17, AC-19, AC-20)
 - [ ] Verify it: `/check verify look up and save a word`

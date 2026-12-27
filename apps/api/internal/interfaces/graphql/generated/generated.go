@@ -77,9 +77,10 @@ type ComplexityRoot struct {
 	}
 
 	DictionaryEntry struct {
-		Forms    func(childComplexity int) int
-		ID       func(childComplexity int) int
-		Meanings func(childComplexity int) int
+		Forms          func(childComplexity int) int
+		ID             func(childComplexity int) int
+		Meanings       func(childComplexity int) int
+		SavedInDeckIds func(childComplexity int) int
 	}
 
 	DictionaryForm struct {
@@ -369,6 +370,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.DictionaryEntry.Meanings(childComplexity), true
+	case "DictionaryEntry.savedInDeckIds":
+		if e.ComplexityRoot.DictionaryEntry.SavedInDeckIds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryEntry.SavedInDeckIds(childComplexity), true
 
 	case "DictionaryForm.common":
 		if e.ComplexityRoot.DictionaryForm.Common == nil {
@@ -912,6 +919,8 @@ type DictionaryEntry {
     "The ways to write the word on a card, best first for this search."
     forms: [DictionaryForm!]!
     meanings: [DictionaryMeaning!]!
+    "The authenticated user's decks that already have a card for this word."
+    savedInDeckIds: [ID!]!
 }
 
 type DictionaryForm {
@@ -1169,6 +1178,8 @@ func (ec *executionContext) childFields_DictionaryEntry(ctx context.Context, fie
 		return ec.fieldContext_DictionaryEntry_forms(ctx, field)
 	case "meanings":
 		return ec.fieldContext_DictionaryEntry_meanings(ctx, field)
+	case "savedInDeckIds":
+		return ec.fieldContext_DictionaryEntry_savedInDeckIds(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type DictionaryEntry", field.Name)
 }
@@ -2294,6 +2305,29 @@ func (ec *executionContext) fieldContext_DictionaryEntry_meanings(_ context.Cont
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _DictionaryEntry_savedInDeckIds(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryEntry_savedInDeckIds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SavedInDeckIds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNID2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryEntry_savedInDeckIds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryEntry", field, false, false, "ID")
 }
 
 func (ec *executionContext) _DictionaryForm_front(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryForm) (ret graphql.Marshaler) {
@@ -5436,6 +5470,11 @@ func (ec *executionContext) _DictionaryEntry(ctx context.Context, sel ast.Select
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "savedInDeckIds":
+			out.Values[i] = ec._DictionaryEntry_savedInDeckIds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -6595,6 +6634,35 @@ func (ec *executionContext) marshalNID2string(ctx context.Context, sel ast.Selec
 		graphql.AddInvalidNullFromMarshaler(ctx, "ID!")
 	}
 	return res
+}
+
+func (ec *executionContext) unmarshalNID2ᚕstringᚄ(ctx context.Context, v any) ([]string, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]string, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNID2string(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalNID2ᚕstringᚄ(ctx context.Context, sel ast.SelectionSet, v []string) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalNID2string(ctx, sel, v[i])
+	}
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalNInt2int32(ctx context.Context, v any) (int32, error) {

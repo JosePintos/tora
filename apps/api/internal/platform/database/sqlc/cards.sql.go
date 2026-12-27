@@ -240,6 +240,51 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 	return items, nil
 }
 
+const listCardsForWords = `-- name: ListCardsForWords :many
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+FROM cards
+WHERE deck_id = ANY($1::uuid[])
+  AND (dictionary_entry_id = ANY($2::int[]) OR front = ANY($3::text[]))
+`
+
+type ListCardsForWordsParams struct {
+	DeckIds  []pgtype.UUID
+	EntryIds []int32
+	Fronts   []string
+}
+
+// The cards in these decks that are linked to one of the dictionary entries, or
+// have one of the fronts. The deck index limits what it reads, so the two other
+// conditions need no index of their own.
+func (q *Queries) ListCardsForWords(ctx context.Context, arg ListCardsForWordsParams) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listCardsForWords, arg.DeckIds, arg.EntryIds, arg.Fronts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Card
+	for rows.Next() {
+		var i Card
+		if err := rows.Scan(
+			&i.ID,
+			&i.DeckID,
+			&i.Front,
+			&i.Back,
+			&i.CreatedAt,
+			&i.RequestID,
+			&i.Reading,
+			&i.DictionaryEntryID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateCard = `-- name: UpdateCard :one
 UPDATE cards
 SET front   = $1,

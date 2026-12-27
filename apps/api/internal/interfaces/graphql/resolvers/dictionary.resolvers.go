@@ -15,8 +15,8 @@ import (
 
 // SearchDictionary is the resolver for the searchDictionary field.
 func (r *queryResolver) SearchDictionary(ctx context.Context, text string) (*model.DictionarySearch, error) {
-	// The dictionary is the same for everyone, but only signed in users may search.
-	if _, ok := auth.UserIDFromContext(ctx); !ok {
+	userID, ok := auth.UserIDFromContext(ctx)
+	if !ok {
 		return nil, auth.ErrUnauthenticated
 	}
 
@@ -25,5 +25,11 @@ func (r *queryResolver) SearchDictionary(ctx context.Context, text string) (*mod
 		return nil, err
 	}
 
-	return mapper.ToGraphQLDictionarySearch(result), nil
+	// Once for the whole page, so it needs no DataLoader.
+	savedIn, err := r.Container.CardService.FindSavedWords(ctx, userID, mapper.ToDictionaryWords(result))
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToGraphQLDictionarySearch(result, savedIn), nil
 }

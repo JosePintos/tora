@@ -134,7 +134,7 @@ export type SearchDictionaryQueryVariables = Exact<{
 }>;
 
 
-export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, entries: Array<{ id: string, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string> }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
+export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, entries: Array<{ id: string, savedInDeckIds: Array<string>, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string> }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
 
 export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -283,6 +283,7 @@ export const SearchDictionaryDocument = new TypedDocumentString(`
         glosses
         onlyFor
       }
+      savedInDeckIds
     }
   }
 }

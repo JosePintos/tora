@@ -23,4 +23,8 @@ type DeckAccess interface {
 	// decks, so batch loading doesn't need one ownership query per deck. It
 	// returns ErrDeckNotFound if any deck is missing or owned by someone else.
 	EnsureOwnsDecks(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) error
+
+	// OwnedDeckIDs returns the IDs of all decks userID owns, in the order of the
+	// user's deck list.
+	OwnedDeckIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 }

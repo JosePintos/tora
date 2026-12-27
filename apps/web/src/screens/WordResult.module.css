@@ -10,21 +10,72 @@
 }
 
 .front {
-  margin-right: var(--space-s);
+  margin-right: 0.25rem;
   font-size: 1.25rem;
 }
 
-.meaning,
-.details {
+.saved {
   margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
 }
 
-.details {
+/* A fieldset is as wide as its content by default, and would not wrap. */
+.group {
+  min-width: 0;
+  margin: var(--space-s) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  padding: 0;
   font-size: 0.875rem;
   color: var(--color-muted);
 }
 
-.result button {
+.forms {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(1.5 * var(--space-m));
+}
+
+/* The whole label is the target, not only the small box in it. */
+.choice {
+  display: flex;
+  gap: var(--space-s);
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--target-size);
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.choice > span {
+  min-width: 0;
+}
+
+.details {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.result > button {
+  margin-top: var(--space-s);
+}
+
+.result > [role='alert'] {
   margin-top: var(--space-s);
 }

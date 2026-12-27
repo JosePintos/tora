@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Meaning } from '../api/dictionary'
-import { cardTexts, firstMeaning, resultNews, searchText } from './wordChoice'
+import { cardTexts, firstMeaning, resultNews, savedNews, searchText } from './wordChoice'
 
 const meaning = (gloss: string, onlyFor: string[] = []): Meaning => ({
   wordTypes: ['noun'],
@@ -39,11 +39,11 @@ describe('firstMeaning', () => {
   const onlyAsu = meaning('near future', ['あす'])
 
   it.each([
-    ['fits every form', [all, onlyAsu], form('明日', 'あす'), all],
-    ['fits by the reading', [onlyAsu, all], form('明日', 'あす'), onlyAsu],
-    ['fits by the front', [onlyAsu, all], form('あす', null), onlyAsu],
-    ['skips one for another reading', [onlyAsu, all], form('明日', 'あした'), all],
-    ['falls back to the first when none fits', [onlyAsu], form('明日', 'あした'), onlyAsu],
+    ['fits every form', [all, onlyAsu], form('明日', 'あす'), 0],
+    ['fits by the reading', [onlyAsu, all], form('明日', 'あす'), 0],
+    ['fits by the front', [onlyAsu, all], form('あす', null), 0],
+    ['skips one for another reading', [onlyAsu, all], form('明日', 'あした'), 1],
+    ['falls back to the first when none fits', [onlyAsu], form('明日', 'あした'), 0],
   ])('%s', (_name, meanings, chosen, expected) => {
     expect(firstMeaning(meanings, chosen)).toBe(expected)
   })
@@ -61,9 +61,25 @@ it('fills the card with one line for each meaning', () => {
 
 // covers: spec 0008 AC-4
 it('says how many words were found', () => {
-  const words = (length: number) => Array.from({ length }, () => ({ id: '1', forms: [], meanings: [] }))
-  expect(resultNews(words(0), false)).toBe('No words found.')
+  const words = (length: number) => Array.from({ length }, () => ({ id: '1', forms: [], meanings: [], savedInDeckIds: [] }))
   expect(resultNews(words(1), false)).toBe('1 word found.')
   expect(resultNews(words(20), false)).toBe('20 words found.')
   expect(resultNews(words(20), true)).toBe('More than 20 words found. Type more of the word to see the others.')
+})
+
+// covers: spec 0008 AC-10
+it.each([
+  [[], null],
+  [['a'], 'You have this word, in Reading list.'],
+  [['b', 'a'], 'You have this word, in Verbs and Reading list.'],
+  // One name is missing, and a partial list would seem to be all of them.
+  [['a', 'unknown'], 'You have this word.'],
+])('says which of the decks %j have the word', (savedInDeckIds, expected) => {
+  const decks = [
+    { id: 'a', name: 'Reading list', cardCount: 1 },
+    { id: 'b', name: 'Verbs', cardCount: 1 },
+  ]
+  const word = { id: '1', forms: [], meanings: [], savedInDeckIds }
+  expect(savedNews(word, decks)).toBe(expected)
+  expect(savedNews(word, undefined)).toBe(savedInDeckIds.length > 0 ? 'You have this word.' : null)
 })

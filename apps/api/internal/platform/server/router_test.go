@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -323,6 +324,19 @@ type mockCardRepository struct {
 	listByDecksCalls int
 	listByIDsCalls   int
 	countCalls       int
+	forWordsCalls    int
+}
+
+func (m *mockCardRepository) ListForWords(_ context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*carddomain.Card, error) {
+	m.forWordsCalls++
+	var result []*carddomain.Card
+	for _, card := range m.created {
+		linked := card.DictionaryEntryID != nil && slices.Contains(entryIDs, *card.DictionaryEntryID)
+		if slices.Contains(deckIDs, card.DeckID) && (linked || slices.Contains(fronts, card.Front)) {
+			result = append(result, card)
+		}
+	}
+	return result, nil
 }
 
 func (m *mockCardRepository) CountByDecks(_ context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {

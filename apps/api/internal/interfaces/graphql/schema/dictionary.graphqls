@@ -11,6 +11,8 @@ type DictionaryEntry {
     "The ways to write the word on a card, best first for this search."
     forms: [DictionaryForm!]!
     meanings: [DictionaryMeaning!]!
+    "The authenticated user's decks that already have a card for this word."
+    savedInDeckIds: [ID!]!
 }
 
 type DictionaryForm {

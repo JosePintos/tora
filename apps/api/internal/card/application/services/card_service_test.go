@@ -20,6 +20,7 @@ type MockCardRepository struct {
 	CountByDecksFn func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
 	UpdateFn       func(context.Context, *domain.Card, bool) (*domain.Card, error)
 	DeleteFn       func(context.Context, uuid.UUID) (bool, error)
+	ListForWordsFn func(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
 	CreateCalls    int
 	ListCalls      int
 	UpdateCalls    int
@@ -81,6 +82,14 @@ func (m *MockCardRepository) CountByDecks(ctx context.Context, deckIDs []uuid.UU
 	return nil, nil
 }
 
+func (m *MockCardRepository) ListForWords(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error) {
+	m.ListCalls++
+	if m.ListForWordsFn != nil {
+		return m.ListForWordsFn(ctx, deckIDs, entryIDs, fronts)
+	}
+	return nil, nil
+}
+
 func (m *MockCardRepository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error) {
 	m.ListCalls++
 	if m.ListByIDsFn != nil {
@@ -110,6 +119,14 @@ func newCardService(repository ports.CardRepository, decks ports.DeckAccess) *Ca
 type MockDeckAccess struct {
 	EnsureOwnsDeckFn  func(ctx context.Context, userID, deckID uuid.UUID) error
 	EnsureOwnsDecksFn func(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) error
+	OwnedDeckIDsFn    func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+}
+
+func (m *MockDeckAccess) OwnedDeckIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	if m.OwnedDeckIDsFn != nil {
+		return m.OwnedDeckIDsFn(ctx, userID)
+	}
+	return nil, nil
 }
 
 func (m *MockDeckAccess) EnsureOwnsDecks(ctx context.Context, userID uuid.UUID, deckIDs []uuid.UUID) error {

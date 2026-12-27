@@ -101,6 +101,29 @@ func (e *Entry) Forms(key string) []Form {
 	return forms
 }
 
+// UsualFronts returns the fronts that a card for this word most likely has: its
+// writings, and its readings only if the word is also usually written in kana.
+// Otherwise a card in kana would match every word that sounds like it.
+func (e *Entry) UsualFronts() []string {
+	var fronts []string
+	for _, writing := range e.Writings {
+		if !writing.SearchOnly {
+			fronts = append(fronts, writing.Text)
+		}
+	}
+	// Any meaning counts here, not only the first: you may have met another one.
+	usuallyKana := slices.ContainsFunc(e.Meanings, func(m Meaning) bool { return m.UsuallyKana })
+	if len(fronts) > 0 && !usuallyKana {
+		return fronts
+	}
+	for _, reading := range e.Readings {
+		if !reading.SearchOnly {
+			fronts = append(fronts, reading.Text)
+		}
+	}
+	return fronts
+}
+
 func (r Reading) fits(writing Writing) bool {
 	if r.NoWriting {
 		return false

@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 	dictionaryservices "github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	dictionarydomain "github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
@@ -20,7 +22,7 @@ import (
 )
 
 const everyDictionaryField = `sourceDate hasMore entries { id
-	forms { front reading common notes } meanings { wordTypes notes glosses onlyFor } }`
+	forms { front reading common notes } meanings { wordTypes notes glosses onlyFor } savedInDeckIds }`
 
 // mockDictionaryRepository has no dictionary, unless a test gives it an answer.
 type mockDictionaryRepository struct {
@@ -87,7 +89,7 @@ func TestRouter_SearchDictionary(t *testing.T) {
 	for text, want := range map[string]string{
 		"せけん": `{"sourceDate":"2026-12-01","hasMore":false,"entries":[{"id":"1373970",` +
 			`"forms":[{"front":"世間","reading":"せけん","common":true,"notes":[]},{"front":"せけん","reading":null,"common":true,"notes":[]}],` +
-			`"meanings":[{"wordTypes":["noun"],"notes":[],"glosses":["world","society"],"onlyFor":[]}]}]}`,
+			`"meanings":[{"wordTypes":["noun"],"notes":[],"glosses":["world","society"],"onlyFor":[]}],"savedInDeckIds":[]}]}`,
 		"ない": `{"sourceDate":null,"hasMore":false,"entries":[]}`,
 	} {
 		var data struct {
@@ -97,6 +99,65 @@ func TestRouter_SearchDictionary(t *testing.T) {
 		if got := string(data.SearchDictionary); got != want {
 			t.Errorf("%s:\n got %s\nwant %s", text, got, want)
 		}
+	}
+}
+
+// covers: spec 0008 AC-10. Both users have a card for the same words, and each
+// sees only their own decks.
+func TestRouter_SearchDictionarySavedWords(t *testing.T) {
+	learner, stranger := uuid.New(), uuid.New()
+	learnersDeck, strangersDeck := uuid.New(), uuid.New()
+	decks := map[uuid.UUID]uuid.UUID{learnersDeck: learner, strangersDeck: stranger}
+	linked := int32(1)
+	cards := []*carddomain.Card{
+		{DeckID: learnersDeck, Front: "typed by hand 2"},
+		{DeckID: strangersDeck, Front: "edited since", DictionaryEntryID: &linked},
+		{DeckID: strangersDeck, Front: "typed by hand 3"},
+	}
+	var entries []*dictionarydomain.Entry
+	for id := range int32(dictionaryservices.MaxSearchResults) {
+		entries = append(entries, &dictionarydomain.Entry{
+			ID:       id + 1,
+			Readings: []dictionarydomain.Reading{{Text: fmt.Sprint("typed by hand ", id+1)}},
+			Meanings: []dictionarydomain.Meaning{{Glosses: []string{"x"}}},
+		})
+	}
+
+	for _, tt := range []struct {
+		name string
+		user uuid.UUID
+		want map[string][]string
+	}{
+		{"learner", learner, map[string][]string{"2": {learnersDeck.String()}}},
+		{"stranger", stranger, map[string][]string{"1": {strangersDeck.String()}, "3": {strangersDeck.String()}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockCardRepository{created: cards}
+			container := newCardTestContainer(tt.user, decks, repo)
+			container.DictionaryService = newDictionaryService(func(string) ports.Found { return ports.Found{Entries: entries} })
+
+			var data struct {
+				SearchDictionary struct {
+					Entries []struct {
+						ID             string
+						SavedInDeckIDs []string `json:"savedInDeckIds"`
+					}
+				}
+			}
+			postData(t, routerFor(container), searchQuery("t"), &data)
+
+			if len(data.SearchDictionary.Entries) != len(entries) {
+				t.Fatalf("got %d words, want %d", len(data.SearchDictionary.Entries), len(entries))
+			}
+			for _, entry := range data.SearchDictionary.Entries {
+				if !slices.Equal(entry.SavedInDeckIDs, tt.want[entry.ID]) {
+					t.Errorf("word %s: got decks %v, want %v", entry.ID, entry.SavedInDeckIDs, tt.want[entry.ID])
+				}
+			}
+			if repo.forWordsCalls != 1 {
+				t.Errorf("got %d card queries for %d words, want 1", repo.forWordsCalls, len(entries))
+			}
+		})
 	}
 }
 
@@ -117,7 +178,7 @@ func TestRouter_SearchDictionaryComplexity(t *testing.T) {
 		refused bool
 	}{
 		{"two full searches", aliased(2, everyDictionaryField), false},
-		{"four full searches", aliased(4, everyDictionaryField), true},
+		{"three full searches", aliased(3, everyDictionaryField), true},
 		{"many small searches", aliased(ComplexityLimit/DictionarySearchCost, "hasMore"), true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

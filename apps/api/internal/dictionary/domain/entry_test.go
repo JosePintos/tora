@@ -81,6 +81,33 @@ func TestForms(t *testing.T) {
 	}
 }
 
+// covers: spec 0008 AC-10
+func TestUsualFronts(t *testing.T) {
+	writings := []Writing{{Text: "有り難う"}, {Text: "有難う", Demoted: true}, {Text: "有りがとう", SearchOnly: true}}
+	readings := []Reading{{Text: "ありがとう"}, {Text: "ありがと", SearchOnly: true}}
+
+	for _, tt := range []struct {
+		name  string
+		entry Entry
+		want  []string
+	}{
+		{"usually written with kanji", Entry{Writings: writings, Readings: readings, Meanings: []Meaning{{}}}, []string{"有り難う", "有難う"}},
+		{
+			"usually in kana for a later meaning",
+			Entry{Writings: writings, Readings: readings, Meanings: []Meaning{{}, {UsuallyKana: true}}},
+			[]string{"有り難う", "有難う", "ありがとう"},
+		},
+		{"no writing", Entry{Readings: readings, Meanings: []Meaning{{}}}, []string{"ありがとう"}},
+		{"only a writing for searching", Entry{Writings: writings[2:], Readings: readings, Meanings: []Meaning{{}}}, []string{"ありがとう"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.entry.UsualFronts(); !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestForms_NotesAndLimit(t *testing.T) {
 	entry := &Entry{
 		Writings: []Writing{{Text: "御前", Notes: []string{"rare kanji", "both"}}},

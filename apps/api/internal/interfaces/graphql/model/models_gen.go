@@ -89,6 +89,8 @@ type DictionaryEntry struct {
 	// The ways to write the word on a card, best first for this search.
 	Forms    []*DictionaryForm    `json:"forms"`
 	Meanings []*DictionaryMeaning `json:"meanings"`
+	// The authenticated user's decks that already have a card for this word.
+	SavedInDeckIds []string `json:"savedInDeckIds"`
 }
 
 type DictionaryForm struct {

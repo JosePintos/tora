@@ -1,5 +1,5 @@
 # Verify: Look up and save a word · spec 0008 · updated 2026-12-26
-_Steps derived from spec 0008 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. They cover slice 1 only, build plan tasks 1 to 5. Load the full dictionary first (`apps/api/README.md`, step 6)._
+_Steps derived from spec 0008 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. They cover slices 1 and 2, build plan tasks 1 to 9. Load the full dictionary first (`apps/api/README.md`, step 6)._
 
 ## UI / manual
 
@@ -36,9 +36,38 @@ Credit and quality
 
 - [ ] In the network tab, search "sekai", then "sekai です" → the first is sent as `せかい`, the second as you typed it → AC-2
 - [ ] Compare the date in the credit with `source_date` in `dictionary_source`, and with "JMdict created" in the file → the same day → AC-18
-- [ ] Empty the dictionary tables of a throwaway database, then search → "No dictionary is loaded yet.", and not that the word doesn't exist → AC-6
+- [ ] Empty the dictionary tables of a throwaway database, then search → "No dictionary is loaded yet. You can still add cards by hand.", and not that the word doesn't exist → AC-6
 - [ ] Use a word, make the save fail, remove the link by emptying Front, type the same texts and add → another `requestId` is sent → AC-15
+
+## Slice 2: choose well and add many (build plan tasks 6 to 9)
+
+Choosing
+- [ ] Search `明日` → every writing shows its reading and notes, the first writing is chosen, and the first meaning that fits it is ticked → AC-8, AC-9
+- [ ] Choose `明日` with `あす`, tick two meanings in reverse order, then **Use this word** → Reading is `あす`, and Back has one line for each meaning, in the order of the dictionary → AC-8, AC-11
+- [ ] Untick every meaning, then **Use this word** → the form stays as it was, and a message asks for at least one → AC-8
+- [ ] Search `かける` and press the button that shows more meanings → focus is on the first new one → AC-8, AC-21
+
+Changing your mind
+- [ ] Type a card by hand, use a word, then **Undo** → all three texts are back, without a link → AC-12
+- [ ] Use a word, use another, then **Undo** → the first word is back, with its link → AC-12, AC-13
+- [ ] Use a word, then edit any field → **Undo** goes away and the link stays → AC-12
+- [ ] Use a word, **Remove link**, add the card → `dictionary_entry_id` is empty, and focus goes to Front → AC-13, AC-14
+
+Adding many
+- [ ] Find, use and add a word with only the keyboard → the search box is empty and has focus, ready for the next word → AC-14
+- [ ] Add a card typed by hand while results show → the results and your choices stay, and focus goes to Front → AC-14
+
+When the search can't help
+- [ ] Search `食べました` → it suggests the dictionary form. **Add it by hand** puts `食べました` in Front, with focus there → AC-5
+- [ ] Stop the API and search → you see why, and **Add it by hand**. Start it and press **Try again** → the words show → AC-6
+- [ ] Empty the dictionary tables of a throwaway database, then search → it says that no dictionary is loaded, and you can still add by hand → AC-6
+
+Words you already have (where `savedInDeckIds` and the deck names come from)
+- [ ] Add a linked card, change its Front, and search the word again → "You have this word" still names the deck → AC-10
+- [ ] Add `世間` by hand in a second deck, then search it → both decks are named, in the order of the deck list → AC-10
+- [ ] Delete those cards, then search again → the line is gone → AC-10
+- [ ] Sign in as another user and search the same word → nothing says that you have it → AC-10
 
 ## Left for later slices
 
-Choosing the writing and the meanings (AC-8), **Add it by hand** and **Try again** (AC-5, AC-6), "You have this word" (AC-10), **Undo** (AC-12), **Remove link** (AC-13), focus after saving (AC-14), the load rules (AC-17), the read only database user (AC-19), the About page (AC-18), the production times (AC-20) and the browser test (AC-22).
+The load rules (AC-17), the read only database user (AC-19), the About page (AC-18), the production times (AC-20) and the browser test (AC-22).

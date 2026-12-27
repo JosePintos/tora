@@ -452,10 +452,10 @@ The order follows Tracer Bullet: one word from the file to a saved card first, o
 
 **Slice 2: choose well and add many**
 
-6. [ ] Let the learner choose the writing and the meanings, satisfies **AC-8**, **AC-9**, **AC-11**
-7. [ ] Add Undo, **Remove link**, and the focus after saving, satisfies **AC-12**, **AC-13**, **AC-14**
-8. [ ] Add the messages for nothing found, no dictionary and a failed search, with **Add it by hand**, satisfies **AC-5**, **AC-6**
-9. [ ] Add `FindSavedWords` and `savedInDeckIds`, and show "You have this word", satisfies **AC-10**
+6. [x] Let the learner choose the writing and the meanings, satisfies **AC-8**, **AC-9**, **AC-11**
+7. [x] Add Undo, **Remove link**, and the focus after saving, satisfies **AC-12**, **AC-13**, **AC-14**
+8. [x] Add the messages for nothing found, no dictionary and a failed search, with **Add it by hand**, satisfies **AC-5**, **AC-6**
+9. [x] Add `FindSavedWords` and `savedInDeckIds`, and show "You have this word", satisfies **AC-10**
 
 **Slice 3: safe to load, and credited**
 

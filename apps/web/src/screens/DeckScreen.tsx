@@ -15,7 +15,7 @@ import { NewCardForm, type NewCardFormHandle } from './NewCardForm'
 import { NOT_FOUND_TITLE, NotFoundMessage } from './NotFoundScreen'
 import { RenameDeck } from './RenameDeck'
 import { useSearchText } from './useSearchText'
-import { WordSearch } from './WordSearch'
+import { WordSearch, type WordSearchHandle } from './WordSearch'
 
 export function DeckScreen() {
   const { deckId = '' } = useParams()
@@ -32,6 +32,7 @@ function Deck({ deckId }: { deckId: string }) {
   const createCard = useCreateCard(deckId)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const newCardRef = useRef<NewCardFormHandle>(null)
+  const wordSearchRef = useRef<WordSearchHandle>(null)
   const search = useSearchText()
   const latestWords = useLatest(search.words)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -51,7 +52,8 @@ function Deck({ deckId }: { deckId: string }) {
     if (decks.isError) void decks.refetch()
   }
 
-  function added(card: Card) {
+  function added(card: Card, fromSearch: boolean) {
+    if (fromSearch) wordSearchRef.current?.clear()
     // With the search as it is now, not when you pressed Add card.
     const found = matches(cardKeys(card), latestWords.current)
     setNotice({ action: 'Added', front: card.front, reason: found ? undefined : 'no-match' })
@@ -95,11 +97,17 @@ function Deck({ deckId }: { deckId: string }) {
       {cards.data && (
         <>
           <WordSearch
+            ref={wordSearchRef}
+            decks={decks.data}
             busy={createCard.isPending}
             onSearch={() => setNotice(null)}
             onUse={(texts, link) => {
               setNotice(null)
               newCardRef.current?.use(texts, link)
+            }}
+            onAddByHand={(front) => {
+              setNotice(null)
+              newCardRef.current?.addByHand(front)
             }}
           />
           <NewCardForm
@@ -107,6 +115,7 @@ function Deck({ deckId }: { deckId: string }) {
             createCard={createCard}
             onSending={() => setNotice(null)}
             onAdded={added}
+            focusSearch={() => wordSearchRef.current?.focus()}
           />
           <CardList
             deckId={deckId}

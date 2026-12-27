@@ -3,6 +3,7 @@ package deckaccess
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
@@ -14,6 +15,11 @@ import (
 type mockDeckOwnership struct {
 	GetOwnedFn     func(ctx context.Context, ownerID, deckID uuid.UUID) (*domain.Deck, error)
 	GetOwnedManyFn func(ctx context.Context, ownerID uuid.UUID, deckIDs []uuid.UUID) ([]*domain.Deck, error)
+	ListByOwnerFn  func(ctx context.Context, ownerID uuid.UUID) ([]*domain.Deck, error)
+}
+
+func (m *mockDeckOwnership) ListByOwner(ctx context.Context, ownerID uuid.UUID) ([]*domain.Deck, error) {
+	return m.ListByOwnerFn(ctx, ownerID)
 }
 
 func (m *mockDeckOwnership) GetOwnedMany(ctx context.Context, ownerID uuid.UUID, deckIDs []uuid.UUID) ([]*domain.Deck, error) {
@@ -51,6 +57,25 @@ func TestEnsureOwnsDeck(t *testing.T) {
 				t.Fatalf("expected %v, got %v", tt.wantErr, err)
 			}
 		})
+	}
+}
+
+func TestOwnedDeckIDs(t *testing.T) {
+	owner, first, second := uuid.New(), uuid.New(), uuid.New()
+	errDatabase := errors.New("connection refused")
+	decks := &mockDeckOwnership{ListByOwnerFn: func(_ context.Context, ownerID uuid.UUID) ([]*domain.Deck, error) {
+		if ownerID != owner {
+			return nil, errDatabase
+		}
+		return []*domain.Deck{{ID: first}, {ID: second}}, nil
+	}}
+
+	got, err := New(decks).OwnedDeckIDs(context.Background(), owner)
+	if err != nil || !slices.Equal(got, []uuid.UUID{first, second}) {
+		t.Errorf("got %v, %v, want both decks in order", got, err)
+	}
+	if _, err := New(decks).OwnedDeckIDs(context.Background(), uuid.New()); !errors.Is(err, errDatabase) {
+		t.Errorf("expected %v, got %v", errDatabase, err)
 	}
 }
 
