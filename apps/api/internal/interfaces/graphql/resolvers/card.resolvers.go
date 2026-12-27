@@ -36,13 +36,23 @@ func (r *mutationResolver) CreateCard(ctx context.Context, input model.CreateCar
 		requestID = &parsed
 	}
 
+	var dictionaryEntryID *int32
+	if input.DictionaryEntryID != nil {
+		parsed, err := mapper.ParseEntryID(*input.DictionaryEntryID)
+		if err != nil {
+			return nil, err
+		}
+		dictionaryEntryID = &parsed
+	}
+
 	card, err := r.Container.CardService.Create(ctx, commands.CreateCardCommand{
-		UserID:    userID,
-		DeckID:    deckID,
-		Front:     input.Front,
-		Back:      input.Back,
-		Reading:   input.Reading,
-		RequestID: requestID,
+		UserID:            userID,
+		DeckID:            deckID,
+		Front:             input.Front,
+		Back:              input.Back,
+		Reading:           input.Reading,
+		DictionaryEntryID: dictionaryEntryID,
+		RequestID:         requestID,
 	})
 	if err != nil {
 		return nil, err

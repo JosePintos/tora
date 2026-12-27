@@ -76,6 +76,32 @@ type ComplexityRoot struct {
 		OwnerID   func(childComplexity int) int
 	}
 
+	DictionaryEntry struct {
+		Forms    func(childComplexity int) int
+		ID       func(childComplexity int) int
+		Meanings func(childComplexity int) int
+	}
+
+	DictionaryForm struct {
+		Common  func(childComplexity int) int
+		Front   func(childComplexity int) int
+		Notes   func(childComplexity int) int
+		Reading func(childComplexity int) int
+	}
+
+	DictionaryMeaning struct {
+		Glosses   func(childComplexity int) int
+		Notes     func(childComplexity int) int
+		OnlyFor   func(childComplexity int) int
+		WordTypes func(childComplexity int) int
+	}
+
+	DictionarySearch struct {
+		Entries    func(childComplexity int) int
+		HasMore    func(childComplexity int) int
+		SourceDate func(childComplexity int) int
+	}
+
 	Mutation struct {
 		AnswerCard func(childComplexity int, input model.AnswerCardInput) int
 		CreateCard func(childComplexity int, input model.CreateCardInput) int
@@ -93,12 +119,13 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
-		Cards      func(childComplexity int, deckID string) int
-		Decks      func(childComplexity int) int
-		DueCards   func(childComplexity int, first *int32, after *string) int
-		Health     func(childComplexity int) int
-		NewCards   func(childComplexity int, first *int32, after *string) int
-		StudyStats func(childComplexity int) int
+		Cards            func(childComplexity int, deckID string) int
+		Decks            func(childComplexity int) int
+		DueCards         func(childComplexity int, first *int32, after *string) int
+		Health           func(childComplexity int) int
+		NewCards         func(childComplexity int, first *int32, after *string) int
+		SearchDictionary func(childComplexity int, text string) int
+		StudyStats       func(childComplexity int) int
 	}
 
 	ScheduledCard struct {
@@ -154,6 +181,7 @@ type QueryResolver interface {
 	Health(ctx context.Context) (string, error)
 	Cards(ctx context.Context, deckID string) ([]*model.Card, error)
 	Decks(ctx context.Context) ([]*model.Deck, error)
+	SearchDictionary(ctx context.Context, text string) (*model.DictionarySearch, error)
 	DueCards(ctx context.Context, first *int32, after *string) (*model.ScheduledCardConnection, error)
 	NewCards(ctx context.Context, first *int32, after *string) (*model.ScheduledCardConnection, error)
 	StudyStats(ctx context.Context) (*model.StudyStats, error)
@@ -323,6 +351,94 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Deck.OwnerID(childComplexity), true
 
+	case "DictionaryEntry.forms":
+		if e.ComplexityRoot.DictionaryEntry.Forms == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryEntry.Forms(childComplexity), true
+	case "DictionaryEntry.id":
+		if e.ComplexityRoot.DictionaryEntry.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryEntry.ID(childComplexity), true
+	case "DictionaryEntry.meanings":
+		if e.ComplexityRoot.DictionaryEntry.Meanings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryEntry.Meanings(childComplexity), true
+
+	case "DictionaryForm.common":
+		if e.ComplexityRoot.DictionaryForm.Common == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryForm.Common(childComplexity), true
+	case "DictionaryForm.front":
+		if e.ComplexityRoot.DictionaryForm.Front == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryForm.Front(childComplexity), true
+	case "DictionaryForm.notes":
+		if e.ComplexityRoot.DictionaryForm.Notes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryForm.Notes(childComplexity), true
+	case "DictionaryForm.reading":
+		if e.ComplexityRoot.DictionaryForm.Reading == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryForm.Reading(childComplexity), true
+
+	case "DictionaryMeaning.glosses":
+		if e.ComplexityRoot.DictionaryMeaning.Glosses == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryMeaning.Glosses(childComplexity), true
+	case "DictionaryMeaning.notes":
+		if e.ComplexityRoot.DictionaryMeaning.Notes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryMeaning.Notes(childComplexity), true
+	case "DictionaryMeaning.onlyFor":
+		if e.ComplexityRoot.DictionaryMeaning.OnlyFor == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryMeaning.OnlyFor(childComplexity), true
+	case "DictionaryMeaning.wordTypes":
+		if e.ComplexityRoot.DictionaryMeaning.WordTypes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryMeaning.WordTypes(childComplexity), true
+
+	case "DictionarySearch.entries":
+		if e.ComplexityRoot.DictionarySearch.Entries == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionarySearch.Entries(childComplexity), true
+	case "DictionarySearch.hasMore":
+		if e.ComplexityRoot.DictionarySearch.HasMore == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionarySearch.HasMore(childComplexity), true
+	case "DictionarySearch.sourceDate":
+		if e.ComplexityRoot.DictionarySearch.SourceDate == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionarySearch.SourceDate(childComplexity), true
+
 	case "Mutation.answerCard":
 		if e.ComplexityRoot.Mutation.AnswerCard == nil {
 			break
@@ -471,6 +587,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.NewCards(childComplexity, args["first"].(*int32), args["after"].(*string)), true
+	case "Query.searchDictionary":
+		if e.ComplexityRoot.Query.SearchDictionary == nil {
+			break
+		}
+
+		args, err := ec.field_Query_searchDictionary_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.SearchDictionary(childComplexity, args["text"].(string)), true
 	case "Query.studyStats":
 		if e.ComplexityRoot.Query.StudyStats == nil {
 			break
@@ -703,6 +830,12 @@ input CreateCardInput {
     Without it, every call adds a card.
     """
     requestId: ID
+    """
+    The number of the dictionary entry the card is made from, as searchDictionary returns it.
+    Left out or null: the card was typed by hand. An entry that doesn't exist is a
+    BAD_USER_INPUT error.
+    """
+    dictionaryEntryId: ID
 }
 
 input UpdateCardInput {
@@ -766,6 +899,45 @@ extend type Mutation {
 extend type Query {
     decks: [Deck!]!
 }`, BuiltIn: false},
+	{Name: "../schema/dictionary.graphqls", Input: `type DictionarySearch {
+    "The date of the dictionary data (YYYY-MM-DD). Null when no dictionary is loaded."
+    sourceDate: String
+    "Whether more entries match than the 20 returned."
+    hasMore: Boolean!
+    entries: [DictionaryEntry!]!
+}
+
+type DictionaryEntry {
+    id: ID!
+    "The ways to write the word on a card, best first for this search."
+    forms: [DictionaryForm!]!
+    meanings: [DictionaryMeaning!]!
+}
+
+type DictionaryForm {
+    front: String!
+    "In kana. Null when the front is kana."
+    reading: String
+    common: Boolean!
+    notes: [String!]!
+}
+
+type DictionaryMeaning {
+    wordTypes: [String!]!
+    notes: [String!]!
+    glosses: [String!]!
+    "The writings or readings this meaning is limited to. Empty: it fits all of them."
+    onlyFor: [String!]!
+}
+
+extend type Query {
+    """
+    Words that are, or start with, the text: kanji or kana, 1 to 100 characters.
+    Exact matches come first, then common words, then shorter ones.
+    """
+    searchDictionary(text: String!): DictionarySearch!
+}
+`, BuiltIn: false},
 	{Name: "../schema/health.graphqls", Input: `type Query {
     health: String!
 }`, BuiltIn: false},
@@ -987,6 +1159,58 @@ func (ec *executionContext) childFields_Deck(ctx context.Context, field graphql.
 		return ec.fieldContext_Deck_cardCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Deck", field.Name)
+}
+
+func (ec *executionContext) childFields_DictionaryEntry(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_DictionaryEntry_id(ctx, field)
+	case "forms":
+		return ec.fieldContext_DictionaryEntry_forms(ctx, field)
+	case "meanings":
+		return ec.fieldContext_DictionaryEntry_meanings(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DictionaryEntry", field.Name)
+}
+
+func (ec *executionContext) childFields_DictionaryForm(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "front":
+		return ec.fieldContext_DictionaryForm_front(ctx, field)
+	case "reading":
+		return ec.fieldContext_DictionaryForm_reading(ctx, field)
+	case "common":
+		return ec.fieldContext_DictionaryForm_common(ctx, field)
+	case "notes":
+		return ec.fieldContext_DictionaryForm_notes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DictionaryForm", field.Name)
+}
+
+func (ec *executionContext) childFields_DictionaryMeaning(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "wordTypes":
+		return ec.fieldContext_DictionaryMeaning_wordTypes(ctx, field)
+	case "notes":
+		return ec.fieldContext_DictionaryMeaning_notes(ctx, field)
+	case "glosses":
+		return ec.fieldContext_DictionaryMeaning_glosses(ctx, field)
+	case "onlyFor":
+		return ec.fieldContext_DictionaryMeaning_onlyFor(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DictionaryMeaning", field.Name)
+}
+
+func (ec *executionContext) childFields_DictionarySearch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "sourceDate":
+		return ec.fieldContext_DictionarySearch_sourceDate(ctx, field)
+	case "hasMore":
+		return ec.fieldContext_DictionarySearch_hasMore(ctx, field)
+	case "entries":
+		return ec.fieldContext_DictionarySearch_entries(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DictionarySearch", field.Name)
 }
 
 func (ec *executionContext) childFields_PageInfo(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -1356,6 +1580,20 @@ func (ec *executionContext) field_Query_newCards_args(ctx context.Context, rawAr
 		return nil, err
 	}
 	args["after"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_searchDictionary_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "text",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["text"] = arg0
 	return args, nil
 }
 
@@ -1971,6 +2209,355 @@ func (ec *executionContext) fieldContext_Deck_cardCount(_ context.Context, field
 	return graphql.NewScalarFieldContext("Deck", field, true, true, "Int")
 }
 
+func (ec *executionContext) _DictionaryEntry_id(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryEntry_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryEntry_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryEntry", field, false, false, "ID")
+}
+
+func (ec *executionContext) _DictionaryEntry_forms(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryEntry_forms(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Forms, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.DictionaryForm) graphql.Marshaler {
+			return ec.marshalNDictionaryForm2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryFormᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryEntry_forms(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DictionaryEntry",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DictionaryForm(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DictionaryEntry_meanings(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryEntry_meanings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Meanings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.DictionaryMeaning) graphql.Marshaler {
+			return ec.marshalNDictionaryMeaning2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryMeaningᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryEntry_meanings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DictionaryEntry",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DictionaryMeaning(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DictionaryForm_front(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryForm) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryForm_front(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Front, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryForm_front(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryForm", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryForm_reading(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryForm) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryForm_reading(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reading, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryForm_reading(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryForm", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryForm_common(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryForm) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryForm_common(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Common, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryForm_common(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryForm", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _DictionaryForm_notes(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryForm) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryForm_notes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Notes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryForm_notes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryForm", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryMeaning_wordTypes(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryMeaning) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryMeaning_wordTypes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WordTypes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryMeaning_wordTypes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryMeaning", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryMeaning_notes(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryMeaning) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryMeaning_notes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Notes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryMeaning_notes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryMeaning", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryMeaning_glosses(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryMeaning) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryMeaning_glosses(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Glosses, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryMeaning_glosses(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryMeaning", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryMeaning_onlyFor(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryMeaning) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryMeaning_onlyFor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OnlyFor, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryMeaning_onlyFor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryMeaning", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionarySearch_sourceDate(ctx context.Context, field graphql.CollectedField, obj *model.DictionarySearch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionarySearch_sourceDate(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SourceDate, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DictionarySearch_sourceDate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionarySearch", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionarySearch_hasMore(ctx context.Context, field graphql.CollectedField, obj *model.DictionarySearch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionarySearch_hasMore(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HasMore, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionarySearch_hasMore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionarySearch", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _DictionarySearch_entries(ctx context.Context, field graphql.CollectedField, obj *model.DictionarySearch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionarySearch_entries(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Entries, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.DictionaryEntry) graphql.Marshaler {
+			return ec.marshalNDictionaryEntry2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryEntryᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionarySearch_entries(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DictionarySearch",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DictionaryEntry(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_register(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2464,6 +3051,50 @@ func (ec *executionContext) fieldContext_Query_decks(_ context.Context, field gr
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Deck(ctx, field)
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_searchDictionary(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_searchDictionary(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().SearchDictionary(ctx, fc.Args["text"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.DictionarySearch) graphql.Marshaler {
+			return ec.marshalNDictionarySearch2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionarySearch(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_searchDictionary(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DictionarySearch(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_searchDictionary_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -4196,7 +4827,7 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "requestId"}
+	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "requestId", "dictionaryEntryId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -4238,6 +4869,13 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 				return it, err
 			}
 			it.RequestID = data
+		case "dictionaryEntryId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("dictionaryEntryId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DictionaryEntryID = data
 		}
 	}
 	return it, nil
@@ -4772,6 +5410,188 @@ func (ec *executionContext) _Deck(ctx context.Context, sel ast.SelectionSet, obj
 	return out
 }
 
+var dictionaryEntryImplementors = []string{"DictionaryEntry"}
+
+func (ec *executionContext) _DictionaryEntry(ctx context.Context, sel ast.SelectionSet, obj *model.DictionaryEntry) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, dictionaryEntryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DictionaryEntry")
+		case "id":
+			out.Values[i] = ec._DictionaryEntry_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "forms":
+			out.Values[i] = ec._DictionaryEntry_forms(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "meanings":
+			out.Values[i] = ec._DictionaryEntry_meanings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var dictionaryFormImplementors = []string{"DictionaryForm"}
+
+func (ec *executionContext) _DictionaryForm(ctx context.Context, sel ast.SelectionSet, obj *model.DictionaryForm) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, dictionaryFormImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DictionaryForm")
+		case "front":
+			out.Values[i] = ec._DictionaryForm_front(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reading":
+			out.Values[i] = ec._DictionaryForm_reading(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "common":
+			out.Values[i] = ec._DictionaryForm_common(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "notes":
+			out.Values[i] = ec._DictionaryForm_notes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var dictionaryMeaningImplementors = []string{"DictionaryMeaning"}
+
+func (ec *executionContext) _DictionaryMeaning(ctx context.Context, sel ast.SelectionSet, obj *model.DictionaryMeaning) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, dictionaryMeaningImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DictionaryMeaning")
+		case "wordTypes":
+			out.Values[i] = ec._DictionaryMeaning_wordTypes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "notes":
+			out.Values[i] = ec._DictionaryMeaning_notes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "glosses":
+			out.Values[i] = ec._DictionaryMeaning_glosses(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "onlyFor":
+			out.Values[i] = ec._DictionaryMeaning_onlyFor(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var dictionarySearchImplementors = []string{"DictionarySearch"}
+
+func (ec *executionContext) _DictionarySearch(ctx context.Context, sel ast.SelectionSet, obj *model.DictionarySearch) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, dictionarySearchImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DictionarySearch")
+		case "sourceDate":
+			out.Values[i] = ec._DictionarySearch_sourceDate(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "hasMore":
+			out.Values[i] = ec._DictionarySearch_hasMore(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "entries":
+			out.Values[i] = ec._DictionarySearch_entries(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var mutationImplementors = []string{"Mutation"}
 
 func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -4938,6 +5758,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_decks(ctx, field)
+				})
+		case "searchDictionary":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_searchDictionary(ctx, field)
 				})
 		case "dueCards":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -5677,6 +6503,86 @@ func (ec *executionContext) marshalNDeck2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋa
 	return ec._Deck(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNDictionaryEntry2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryEntryᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.DictionaryEntry) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNDictionaryEntry2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryEntry(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNDictionaryEntry2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryEntry(ctx context.Context, sel ast.SelectionSet, v *model.DictionaryEntry) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DictionaryEntry!")
+		return graphql.Null
+	}
+	return ec._DictionaryEntry(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNDictionaryForm2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryFormᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.DictionaryForm) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNDictionaryForm2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryForm(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNDictionaryForm2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryForm(ctx context.Context, sel ast.SelectionSet, v *model.DictionaryForm) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DictionaryForm!")
+		return graphql.Null
+	}
+	return ec._DictionaryForm(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNDictionaryMeaning2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryMeaningᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.DictionaryMeaning) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNDictionaryMeaning2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryMeaning(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNDictionaryMeaning2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryMeaning(ctx context.Context, sel ast.SelectionSet, v *model.DictionaryMeaning) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DictionaryMeaning!")
+		return graphql.Null
+	}
+	return ec._DictionaryMeaning(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNDictionarySearch2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionarySearch(ctx context.Context, sel ast.SelectionSet, v *model.DictionarySearch) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DictionarySearch!")
+		return graphql.Null
+	}
+	return ec._DictionarySearch(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNID2string(ctx context.Context, v any) (string, error) {
 	res, err := graphql.UnmarshalID(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -5790,6 +6696,35 @@ func (ec *executionContext) marshalNString2string(ctx context.Context, sel ast.S
 		graphql.AddInvalidNullFromMarshaler(ctx, "String!")
 	}
 	return res
+}
+
+func (ec *executionContext) unmarshalNString2ᚕstringᚄ(ctx context.Context, v any) ([]string, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]string, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNString2string(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalNString2ᚕstringᚄ(ctx context.Context, sel ast.SelectionSet, v []string) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalNString2string(ctx, sel, v[i])
+	}
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNStudyStats2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐStudyStats(ctx context.Context, sel ast.SelectionSet, v *model.StudyStats) graphql.Marshaler {

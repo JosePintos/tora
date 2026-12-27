@@ -32,8 +32,12 @@ type Card struct {
 	Back   string
 	// Reading is how the front is read, in kana. Empty means that the card has
 	// none. Change it with SetReading.
-	Reading   string
-	CreatedAt time.Time
+	Reading string
+	// DictionaryEntryID is the number of the dictionary entry that the card was
+	// made from. Nil means that it was typed by hand. The entry can be gone from
+	// a later version of the dictionary, and the card works the same without it.
+	DictionaryEntryID *int32
+	CreatedAt         time.Time
 }
 
 func NewCard(deckID uuid.UUID, front, back string) (*Card, error) {

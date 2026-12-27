@@ -17,19 +17,26 @@ import (
 var ErrCardNotFound = apperror.New(apperror.NotFound, "card not found")
 
 type CardService struct {
-	cardRepository ports.CardRepository
-	deckAccess     ports.DeckAccess
+	cardRepository   ports.CardRepository
+	deckAccess       ports.DeckAccess
+	dictionaryAccess ports.DictionaryAccess
 }
 
-func NewCardService(cardRepository ports.CardRepository, deckAccess ports.DeckAccess) *CardService {
+func NewCardService(
+	cardRepository ports.CardRepository,
+	deckAccess ports.DeckAccess,
+	dictionaryAccess ports.DictionaryAccess,
+) *CardService {
 	return &CardService{
-		cardRepository: cardRepository,
-		deckAccess:     deckAccess,
+		cardRepository:   cardRepository,
+		deckAccess:       deckAccess,
+		dictionaryAccess: dictionaryAccess,
 	}
 }
 
 // Create adds a card to a deck the user owns. If the command repeats a request
-// that already created a card, it returns that card and adds nothing.
+// that already created a card, it returns that card and adds nothing. A command
+// with a dictionary entry that doesn't exist fails with ports.ErrEntryNotFound.
 func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand) (*domain.Card, error) {
 	card, err := domain.NewCard(cmd.DeckID, cmd.Front, cmd.Back)
 	if err != nil {
@@ -43,6 +50,15 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 
 	if err := s.deckAccess.EnsureOwnsDeck(ctx, cmd.UserID, cmd.DeckID); err != nil {
 		return nil, err
+	}
+
+	// Only when the link is made. After that the entry may disappear, and the card
+	// keeps its number.
+	if cmd.DictionaryEntryID != nil {
+		if err := s.dictionaryAccess.EnsureEntryExists(ctx, *cmd.DictionaryEntryID); err != nil {
+			return nil, err
+		}
+		card.DictionaryEntryID = cmd.DictionaryEntryID
 	}
 
 	// The stored card, not the one built above: for a repeat they differ.

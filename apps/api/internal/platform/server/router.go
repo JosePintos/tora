@@ -12,6 +12,7 @@ import (
 
 	handlers "github.com/JosePintos/tora/apps/api/internal/platform/server/handlers"
 
+	dictionaryservices "github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/auth"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/errorpresenter"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/generated"
@@ -53,6 +54,11 @@ const StudyStatsCost = 200
 // the attempt even when it refuses it) or a password hash. Priced like ordinary
 // fields, 500 aliased copies would fit in one request; at this price two do.
 const CredentialsCost = 400
+
+// DictionarySearchCost is the fixed price of `searchDictionary`, on top of its
+// fields. One kana can match many thousands of words, which Postgres reads and
+// sorts to find the first few.
+const DictionarySearchCost = 100
 
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
@@ -100,6 +106,12 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	cfg.Complexity.Query.StudyStats = func(childComplexity int) int { return StudyStatsCost + childComplexity }
 	cfg.Complexity.Mutation.Login = func(childComplexity int, _ model.LoginInput) int { return CredentialsCost + childComplexity }
 	cfg.Complexity.Mutation.Register = func(childComplexity int, _ model.RegisterInput) int { return CredentialsCost + childComplexity }
+	cfg.Complexity.Query.SearchDictionary = func(childComplexity int, _ string) int { return DictionarySearchCost + childComplexity }
+	// The lists inside an entry cost the same as one item, because they arrive in
+	// the entry's own row.
+	cfg.Complexity.DictionarySearch.Entries = func(childComplexity int) int {
+		return childComplexity * dictionaryservices.MaxSearchResults
+	}
 	srv := handler.New(generated.NewExecutableSchema(cfg))
 
 	srv.AddTransport(transport.POST{})

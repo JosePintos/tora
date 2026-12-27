@@ -19,7 +19,6 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/platform/database"
 	usercommands "github.com/JosePintos/tora/apps/api/internal/user/application/commands"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
-	"github.com/jackc/pgx/v5"
 	"github.com/joho/godotenv"
 )
 
@@ -38,11 +37,6 @@ var cards = []struct{ front, back string }{
 	{"ありがとう", "thank you"},
 }
 
-var (
-	errNotDevelopment = errors.New("APP_ENV must be development")
-	errNotLocal       = errors.New("DATABASE_URL must point to this machine")
-)
-
 func main() {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("load .env: %v", err)
@@ -54,7 +48,7 @@ func main() {
 }
 
 func run(ctx context.Context, cfg *config.Config) error {
-	if err := checkLocal(cfg); err != nil {
+	if err := database.CheckLocal(cfg); err != nil {
 		return err
 	}
 
@@ -87,27 +81,6 @@ func run(ctx context.Context, cfg *config.Config) error {
 			Back:   card.back,
 		}); err != nil {
 			return fmt.Errorf("create card: %w", err)
-		}
-	}
-	return nil
-}
-
-func checkLocal(cfg *config.Config) error {
-	if !cfg.IsDevelopment() {
-		return errNotDevelopment
-	}
-	// pgx's own parser, so this checks the hosts that it really connects to.
-	conn, err := pgx.ParseConfig(cfg.Database.URL)
-	if err != nil {
-		return fmt.Errorf("read DATABASE_URL: %w", err)
-	}
-	hosts := []string{conn.Host}
-	for _, fallback := range conn.Fallbacks {
-		hosts = append(hosts, fallback.Host)
-	}
-	for _, host := range hosts {
-		if host != "localhost" && host != "127.0.0.1" && host != "::1" {
-			return errNotLocal
 		}
 	}
 	return nil

@@ -218,10 +218,10 @@ Features 17 to 23 turn Tora from a general flashcard app into one made for Japan
 
 ### 17. Look up and save a word · in-progress
 Type a word you met, pick the right entry and meaning, and save it as a card without typing the rest. This is the first thread through every layer, with a new read only `dictionary` context. Already decided: the data comes from JMdict and lives in its own tables in your Postgres. KANJIDIC2, without the SKIP codes, which have their own licence terms, loads with feature 19, the first one that shows it.
-**Done when:** you can find a word by kanji, kana or romaji; you choose the entry and the meaning, and can edit the text before you save; a word that is not in the dictionary can still be added by hand; every screen that shows dictionary data credits EDRDG; the size of the data and the speed of a search are measured on the production database. spec [0008](../../specs/_root/0008-look-up-and-save-word/index.md)
+**Done when:** you can find a word by kanji, kana or romaji; you choose the entry and the meaning, and can edit the text before you save; a word that is not in the dictionary can still be added by hand; every screen that shows dictionary data credits EDRDG; the size of the data and the speed of a search are measured on the production database. spec [0008](../../specs/_root/0008-look-up-and-save-word/index.md) · code in `apps/api/internal/dictionary/`, `apps/web/src/screens/WordSearch.tsx`
 - [x] Design it (spec): `/architect look up and save a word`
 - [ ] Build it: `/develop look up and save a word`
-  - [ ] Find a word and save it as a card, from the dictionary file to the form (AC-1 to AC-4, AC-7 to AC-9, AC-11, AC-13, AC-15, AC-16, AC-18, AC-19)
+  - [x] Find a word and save it as a card, from the dictionary file to the form (AC-1 to AC-4, AC-7 to AC-9, AC-11, AC-13, AC-15, AC-16, AC-18, AC-19)
   - [ ] Choose the writing and meanings, undo, see words you already have, and add many in a row (AC-5, AC-6, AC-8 to AC-14)
   - [ ] Make a load safe, the data read only and credited, and prove it in the browser test (AC-16 to AC-19, AC-21, AC-22)
   - [ ] Load the full dictionary in production, and measure it (AC-16, AC-17, AC-19, AC-20)

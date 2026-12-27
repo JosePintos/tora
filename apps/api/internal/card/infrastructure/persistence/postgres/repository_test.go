@@ -561,3 +561,53 @@ func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
 		t.Fatalf("expected a card without a reading, got %+v, %v", got, err)
 	}
 }
+
+// covers: spec 0008 AC-13, AC-15, AC-16. The entry isn't in the dictionary, like
+// after a load that removed it.
+func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
+	ctx := context.Background()
+	queries := sqlc.New(testdb.New(t))
+	repo := New(queries)
+	deckID, requestID, entryID := createDeck(t, queries), uuid.New(), int32(1373970)
+
+	card, err := domain.NewCard(deckID, "世間", "world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card.DictionaryEntryID = &entryID
+	check := func(name string, got *domain.Card, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got.ID != card.ID || got.DictionaryEntryID == nil || *got.DictionaryEntryID != entryID {
+			t.Errorf("%s: got card %v with entry %v", name, got.ID, got.DictionaryEntryID)
+		}
+	}
+
+	got, err := repo.Create(ctx, card, &requestID)
+	check("create", got, err)
+
+	repeat, err := domain.NewCard(deckID, "世間", "world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeat.DictionaryEntryID = &entryID
+	got, err = repo.Create(ctx, repeat, &requestID)
+	check("the same request again", got, err)
+
+	// As the service does: the card it loaded, with new texts.
+	card.Back = "society"
+	got, err = repo.Update(ctx, card, true)
+	check("update", got, err)
+
+	cards, err := repo.ListByDeck(ctx, deckID)
+	if len(cards) != 1 {
+		t.Fatalf("got %d cards, %v, want 1", len(cards), err)
+	}
+	check("list", cards[0], err)
+
+	if deleted, err := repo.Delete(ctx, card.ID); err != nil || !deleted {
+		t.Errorf("Delete() = %v, %v", deleted, err)
+	}
+}

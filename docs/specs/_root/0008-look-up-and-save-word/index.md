@@ -1,7 +1,7 @@
 # 0008. Look up a word and save it as a card
 
 **Date**: 2026-12-26
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -444,11 +444,11 @@ Browser test: romaji, the keyboard path, "You have this word", the credit, the A
 The order follows Tracer Bullet: one word from the file to a saved card first, on the sample data. Then the choices, the safety of the load, and production.
 
 **Slice 1: one word from the dictionary to a card**
-1. [ ] Prove that Go reads the real `JMdict_e.gz` piece by piece, with its codes and its date. Then pick about 30 real entries for the sample, with the licence note, satisfies **AC-16**, **AC-18**
-2. [ ] Add migration `000011`, the `Entry` type, `SearchKey`, the JMdict reader, and `LoadService` with its single transaction. Add `cmd/dictionary`, satisfies **AC-2**, **AC-8**, **AC-16**
-3. [ ] Add the search query, `Forms`, `DictionaryService` and `searchDictionary` with its cost, without `savedInDeckIds`, satisfies **AC-2**, **AC-3**, **AC-4**, **AC-9**, **AC-19**
-4. [ ] Add migration `000012`, the link on `Card`, the `DictionaryAccess` port, and `dictionaryEntryId` on `createCard`, satisfies **AC-13**, **AC-15**
-5. [ ] Add the search box and the results with the suggested writing and the first meaning, and **Use this word**, which fills the form and links the card. Show the credit under the results, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-7**, **AC-11**, **AC-13**, **AC-15**, **AC-18**
+1. [x] Prove that Go reads the real `JMdict_e.gz` piece by piece, with its codes and its date. Then pick about 30 real entries for the sample, with the licence note, satisfies **AC-16**, **AC-18**
+2. [x] Add migration `000011`, the `Entry` type, `SearchKey`, the JMdict reader, and `LoadService` with its single transaction. Add `cmd/dictionary`, satisfies **AC-2**, **AC-8**, **AC-16**
+3. [x] Add the search query, `Forms`, `DictionaryService` and `searchDictionary` with its cost, without `savedInDeckIds`, satisfies **AC-2**, **AC-3**, **AC-4**, **AC-9**, **AC-19**
+4. [x] Add migration `000012`, the link on `Card`, the `DictionaryAccess` port, and `dictionaryEntryId` on `createCard`, satisfies **AC-13**, **AC-15**
+5. [x] Add the search box and the results with the suggested writing and the first meaning, and **Use this word**, which fills the form and links the card. Show the credit under the results, satisfies **AC-1**, **AC-2**, **AC-4**, **AC-7**, **AC-11**, **AC-13**, **AC-15**, **AC-18**
 
 **Slice 2: choose well and add many**
 

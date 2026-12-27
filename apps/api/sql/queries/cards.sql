@@ -2,8 +2,8 @@
 -- A repeat of a request returns the card that the first one created. One
 -- statement, because two repeats at the same moment would both pass a check
 -- first. The update changes nothing: DO NOTHING would return no row.
-INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
 RETURNING *;
 

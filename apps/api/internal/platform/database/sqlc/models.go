@@ -9,13 +9,14 @@ import (
 )
 
 type Card struct {
-	ID        pgtype.UUID
-	DeckID    pgtype.UUID
-	Front     string
-	Back      string
-	CreatedAt pgtype.Timestamptz
-	RequestID pgtype.UUID
-	Reading   string
+	ID                pgtype.UUID
+	DeckID            pgtype.UUID
+	Front             string
+	Back              string
+	CreatedAt         pgtype.Timestamptz
+	RequestID         pgtype.UUID
+	Reading           string
+	DictionaryEntryID pgtype.Int4
 }
 
 type CardSchedule struct {
@@ -36,6 +37,24 @@ type Deck struct {
 	OwnerID   pgtype.UUID
 	Name      string
 	CreatedAt pgtype.Timestamptz
+}
+
+type DictionaryEntry struct {
+	ID      int32
+	Content []byte
+}
+
+type DictionarySource struct {
+	ID         bool
+	SourceDate pgtype.Date
+	LoadedAt   pgtype.Timestamptz
+	EntryCount int32
+}
+
+type DictionaryTerm struct {
+	EntryID int32
+	Term    string
+	Common  bool
 }
 
 type LoginAttempt struct {

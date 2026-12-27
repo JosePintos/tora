@@ -35,8 +35,9 @@ export type Sides = Pick<Card, 'front' | 'back'>
 // What a form sends. Without `reading`, a new card has none and an existing card
 // keeps the one it has. An empty text removes it.
 export type CardInput = Sides & { reading?: string }
-// Two requests with the same requestId create one card.
-export type NewCard = CardInput & { requestId: string }
+// Two requests with the same requestId create one card. dictionaryEntryId is the
+// word it was made from, if it came from the dictionary.
+export type NewCard = CardInput & { requestId: string; dictionaryEntryId?: string }
 
 const cardsKey = (deckId: string) => ['cards', deckId] as const
 
