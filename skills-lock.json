@@ -14,6 +14,20 @@
       "source": "jsmastery-pro/skills",
       "sourceType": "github"
     },
+    "aws-serverless": {
+      "commit": "554ab0a7d67c5f12181c09873c1cf19afa3b270a",
+      "computedHash": "22a61ffaac9f88d6e389599c02d97343aaf8f97c12bbc96563fb552e5ad2d9f3",
+      "skillPath": "skills/core-skills/aws-serverless/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "aws-step-functions": {
+      "commit": "554ab0a7d67c5f12181c09873c1cf19afa3b270a",
+      "computedHash": "6130e83757381b84389a8c184c23fb2f949f49df51a97e762ad6a584b369957c",
+      "skillPath": "skills/specialized-skills/serverless-skills/aws-step-functions/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
     "check": {
       "commit": "43b69e44c9ca905fe3a3418ccdf4102255e20d40",
       "computedHash": "1ae945920ec8869c36e58bb73e4c44da8f5bdc7bc5b9dec6d035215f4ccda3d3",
