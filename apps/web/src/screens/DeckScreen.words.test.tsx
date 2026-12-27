@@ -1,8 +1,21 @@
 import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { Card } from '../api/cards'
 import type { Word, WordSearchResult } from '../api/dictionary'
 import { apiError, count, deferred, type Operation, type Reply } from '../test/api'
-import { button, deckApi, fronts, mutations, newBack, newFront, newReading, openDeck } from '../test/deck'
+import {
+  button,
+  cat,
+  deckApi,
+  dialog,
+  editFront,
+  fronts,
+  mutations,
+  newBack,
+  newFront,
+  newReading,
+  openDeck,
+} from '../test/deck'
 
 const society: Word = {
   id: '1373970',
@@ -27,8 +40,8 @@ function found(entries: Word[], more: Partial<WordSearchResult> = {}): Reply {
 type Answer = (op: Operation) => Reply | Promise<Reply> | undefined
 
 // Searches get `search`, and every other change works unless `change` answers it.
-const dictionaryApi = (search: Answer, change: Answer = () => undefined) =>
-  deckApi([], (op) => (op.name === 'SearchDictionary' ? search(op) : change(op)))
+const dictionaryApi = (search: Answer, change: Answer = () => undefined, cards: Card[] = []) =>
+  deckApi(cards, (op) => (op.name === 'SearchDictionary' ? search(op) : change(op)))
 
 const box = () => screen.getByRole('textbox', { name: 'Find a word' })
 const news = () => screen.getAllByRole('status')[1]
@@ -36,7 +49,9 @@ const searches = (sent: Operation[]) =>
   sent.filter((op) => op.name === 'SearchDictionary').map((op) => op.variables.text)
 const inputs = (sent: Operation[]) => mutations(sent).map((op) => op.variables.input as Record<string, unknown>)
 
-async function find(user: Awaited<ReturnType<typeof openDeck>>['user'], text: string) {
+type User = Awaited<ReturnType<typeof openDeck>>['user']
+
+async function find(user: User, text: string) {
   await user.clear(box())
   await user.type(box(), `${text}{Enter}`)
 }
@@ -96,6 +111,20 @@ describe('searching', () => {
 
     // The browser sends a form with one input on the press itself.
     expect(press.defaultPrevented).toBe(true)
+  })
+
+  it('sends nothing more when you come back to the tab', async () => {
+    const { sent } = dictionaryApi(() => found([society]))
+    const { user } = await openDeck()
+    await find(user, 'せけん')
+    await screen.findByText('1 word found.')
+    const before = count(sent, 'Cards')
+
+    act(() => void window.dispatchEvent(new Event('visibilitychange')))
+
+    // The cards do load again, so the event worked.
+    await waitFor(() => expect(count(sent, 'Cards')).toBe(before + 1))
+    expect(count(sent, 'SearchDictionary')).toBe(1)
   })
 })
 
@@ -222,6 +251,24 @@ describe('a search that finds nothing', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(searches(sent)).toEqual(['あ', 'あ'])
   })
+
+  it('gives up after 30 seconds, and can try again', async () => {
+    const limits: { ms: number; stop: AbortController }[] = []
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const stop = new AbortController()
+      limits.push({ ms, stop })
+      return stop.signal
+    })
+    dictionaryApi(() => deferred<Reply>().promise)
+    const { user } = await openDeck()
+
+    await find(user, 'あ')
+    await waitFor(() => expect(limits.map(({ ms }) => ms)).toEqual([30_000]))
+    act(() => limits[0].stop.abort())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't search the dictionary")
+    expect(button('Try again')).toBeInTheDocument()
+  })
 })
 
 // covers: spec 0008 AC-8, AC-9, AC-11
@@ -304,6 +351,35 @@ describe('choosing', () => {
     expect(meaning(result, /^six/)).toHaveFocus()
     expect(result.queryByRole('button', { name: /^Show/ })).not.toBeInTheDocument()
   })
+
+  it('shows more than five when the ticked one comes later', async () => {
+    const elsewhere = Array.from({ length: 6 }, (_, index) => ({
+      wordTypes: ['noun'],
+      notes: [],
+      glosses: [`only あす ${index}`],
+      onlyFor: ['あす'],
+    }))
+    const [, tomorrow, three] = day.meanings
+    dictionaryApi(() => found([{ ...day, meanings: [...elsewhere, tomorrow, three] }]))
+    const { user } = await openDeck()
+
+    await find(user, '明日')
+
+    expect(await screen.findByRole('checkbox', { name: /^tomorrow/ })).toBeChecked()
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(1)
+    expect(button('Show 1 more')).toBeInTheDocument()
+  })
+
+  it('forgets your choices when you search for something else', async () => {
+    const { user, result } = await findDay()
+    await user.click(result.getByRole('radio', { name: /あす/ }))
+    await user.click(meaning(result, /^three/))
+
+    await find(user, 'あした')
+
+    await waitFor(() => expect(screen.getByRole('radio', { name: '明日 あした' })).toBeChecked())
+    expect(screen.getByRole('checkbox', { name: /^three/ })).not.toBeChecked()
+  })
 })
 
 // covers: spec 0008 AC-10
@@ -346,6 +422,36 @@ describe('words you already have', () => {
     expect(newFront()).toHaveFocus()
     expect(box()).toHaveValue('せけん')
     expect(count(sent, 'SearchDictionary')).toBe(2)
+  })
+
+  it.each([
+    [
+      'edit',
+      async (user: User) => {
+        await user.click(button('Edit 猫 (cat)'))
+        await user.type(editFront(), '!')
+        await user.click(button('Save'))
+      },
+    ],
+    [
+      'delete',
+      async (user: User) => {
+        await user.click(button('Delete 猫 (cat)'))
+        await user.click(dialog().getByRole('button', { name: 'Delete' }))
+      },
+    ],
+  ])('is up to date after you %s a card', async (_name, change) => {
+    let saved = ['d1']
+    dictionaryApi(() => found([{ ...society, savedInDeckIds: saved }]), undefined, [cat])
+    const { user } = await openDeck()
+    await find(user, 'せけん')
+    await screen.findByText('You have this word, in Animals.')
+
+    saved = []
+    await change(user)
+
+    await waitFor(() => expect(screen.queryByText(/^You have this word/)).not.toBeInTheDocument())
+    expect(button('Use this word')).toBeInTheDocument()
   })
 
   it('keeps the results when only their refresh fails', async () => {
@@ -491,6 +597,31 @@ describe('using a word', () => {
     expect(newFront()).toHaveValue('世間')
     await act(async () => reply.resolve(apiError('BAD_USER_INPUT')))
     expect(useCoffee).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('keeps the form as it is while a card is being added', async () => {
+    const reply = deferred<Reply>()
+    const server = dictionaryApi(
+      (op) => found(op.variables.text === 'ない' ? [] : [society, coffee]),
+      () => reply.promise,
+    )
+    const { user } = await openDeck()
+    await find(user, 'せけん')
+    const [use, useCoffee] = await screen.findAllByRole('button', { name: 'Use this word' })
+    await user.click(use)
+    await user.click(useCoffee)
+    await find(user, 'ない')
+    await screen.findByRole('button', { name: 'Add it by hand' })
+    await user.click(button(/^Add card/))
+    await waitFor(() => expect(mutations(server.sent)).toHaveLength(1))
+
+    for (const name of ['Undo', 'Remove link', 'Add it by hand']) {
+      expect(button(name)).toHaveAttribute('aria-disabled', 'true')
+      await user.click(button(name))
+      expect(newFront()).toHaveValue('コーヒー')
+      expect(linkedTo()).toHaveTextContent('コーヒー')
+    }
+    await act(async () => reply.resolve(apiError('BAD_USER_INPUT')))
   })
 
   // covers: spec 0008 AC-14

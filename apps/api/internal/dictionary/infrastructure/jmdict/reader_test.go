@@ -177,11 +177,84 @@ func TestReader_RefusesABadFile(t *testing.T) {
 		{"changed when packed", corrupt, gzip.ErrChecksum},
 		{"an unknown code", []byte(top + strings.Replace(entry, "<gloss>", "<pos>&nope;</pos><gloss>", 1) + "</JMdict>"), nil},
 		{"a number that is too large", []byte(top + strings.Replace(entry, ">1<", ">99999999999<", 1) + "</JMdict>"), nil},
+		{"number 0", []byte(top + strings.Replace(entry, ">1<", ">0<", 1) + "</JMdict>"), ErrNotJMdict},
+		{"something else between entries", []byte(top + entry + "<other/></JMdict>"), ErrNotJMdict},
+		{"a date that doesn't exist", []byte(strings.Replace(top, "2026-12-01", "2026-13-01", 1) + entry + "</JMdict>"), ErrNoDate},
+		{"packed, with a broken start", []byte{0x1f, 0x8b, 0, 0, 0, 0, 0, 0, 0, 0}, gzip.ErrHeader},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, _, err := readAll(bytes.NewReader(tt.file))
 			if err == nil || tt.want != nil && !errors.Is(err, tt.want) {
 				t.Errorf("error = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
+
+// covers: spec 0008 AC-8, AC-9. The codes that decide the order of the writings,
+// and which of them are never offered.
+func TestReader_MarksOfWritingsAndReadings(t *testing.T) {
+	for _, tt := range []struct {
+		code                string
+		searchOnly, demoted bool
+	}{
+		{"sK", true, false},
+		{"sk", true, false},
+		{"rK", false, true},
+		{"oK", false, true},
+		{"iK", false, true},
+		{"rk", false, true},
+		{"ok", false, true},
+		{"ik", false, true},
+		{"ateji", false, false},
+	} {
+		t.Run(tt.code, func(t *testing.T) {
+			file := strings.Replace(top, "<!ENTITY n ", "<!ENTITY "+tt.code+` "a mark">
+<!ENTITY n `, 1) +
+				"<entry><ent_seq>1</ent_seq><k_ele><keb>胃</keb><ke_inf>&" + tt.code + ";</ke_inf></k_ele>" +
+				"<r_ele><reb>い</reb><re_inf>&" + tt.code + ";</re_inf></r_ele>" +
+				"<sense><gloss>stomach</gloss></sense></entry></JMdict>"
+
+			_, entries, err := readAll(strings.NewReader(file))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			writing, reading := entries[1].Writings[0], entries[1].Readings[0]
+			if writing.SearchOnly != tt.searchOnly || reading.SearchOnly != tt.searchOnly {
+				t.Errorf("search only = %v and %v, want %v", writing.SearchOnly, reading.SearchOnly, tt.searchOnly)
+			}
+			if writing.Demoted != tt.demoted || reading.Demoted != tt.demoted {
+				t.Errorf("demoted = %v and %v, want %v", writing.Demoted, reading.Demoted, tt.demoted)
+			}
+			// A search only text is never shown, so it needs no note.
+			wantNotes := 1
+			if tt.searchOnly {
+				wantNotes = 0
+			}
+			if len(writing.Notes) != wantNotes || len(reading.Notes) != wantNotes {
+				t.Errorf("notes = %q and %q, want %d each", writing.Notes, reading.Notes, wantNotes)
+			}
+		})
+	}
+}
+
+// covers: spec 0008 AC-3, AC-9
+func TestReader_CommonWords(t *testing.T) {
+	for priority, want := range map[string]bool{
+		"news1": true, "ichi1": true, "spec1": true, "spec2": true, "gai1": true,
+		"news2": false, "ichi2": false, "gai2": false, "nf01": false,
+	} {
+		t.Run(priority, func(t *testing.T) {
+			_, entries, err := readAll(strings.NewReader(top +
+				"<entry><ent_seq>1</ent_seq><k_ele><keb>胃</keb><ke_pri>" + priority + "</ke_pri></k_ele>" +
+				"<r_ele><reb>い</reb><re_pri>" + priority + "</re_pri></r_ele>" +
+				"<sense><gloss>stomach</gloss></sense></entry></JMdict>"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := entries[1]; got.Writings[0].Common != want || got.Readings[0].Common != want {
+				t.Errorf("common = %v and %v, want %v", got.Writings[0].Common, got.Readings[0].Common, want)
 			}
 		})
 	}
