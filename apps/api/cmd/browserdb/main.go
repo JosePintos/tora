@@ -1,5 +1,6 @@
-// Command browserdb gives the browser test an empty database with every
-// migration applied. It drops the one from the last run.
+// Command browserdb gives the browser test a database with every migration
+// applied, no users, and the sample dictionary. It drops the one from the last
+// run.
 //
 // The address is fixed and local, and no setting or .env changes it, so it can
 // only ever drop tora_browser on this machine.
@@ -12,11 +13,17 @@ import (
 	"log"
 	"time"
 
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
+	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
+	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	"github.com/JosePintos/tora/apps/api/migrations"
+	"github.com/JosePintos/tora/apps/api/test/dictionary"
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres" // registers the postgres:// driver
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // The postgres-test service in docker-compose.yml, with its public password.
@@ -30,7 +37,7 @@ func main() {
 	if err := run(); err != nil {
 		log.Fatalf("browserdb: %v", err)
 	}
-	fmt.Println("The database tora_browser is empty and migrated.")
+	fmt.Println("The database tora_browser is migrated, and holds only the sample dictionary.")
 }
 
 func run() error {
@@ -40,7 +47,10 @@ func run() error {
 	if err := recreate(ctx); err != nil {
 		return err
 	}
-	return applyMigrations()
+	if err := applyMigrations(); err != nil {
+		return err
+	}
+	return loadDictionary(ctx)
 }
 
 func recreate(ctx context.Context) error {
@@ -81,4 +91,24 @@ func applyMigrations() (err error) {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
 	return nil
+}
+
+// loadDictionary uses the same service as the owner's commands, so the browser
+// test searches data that was loaded the real way.
+func loadDictionary(ctx context.Context) error {
+	source, err := jmdict.New(dictionary.Sample())
+	if err != nil {
+		return fmt.Errorf("read the sample dictionary: %w", err)
+	}
+	db, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return fmt.Errorf("connect to tora_browser: %w", err)
+	}
+	defer db.Close()
+
+	result, err := bootstrap.NewDictionaryLoader(db, clock.System{}).Load(ctx, source, services.LoadOptions{})
+	if err != nil {
+		return fmt.Errorf("load the sample dictionary: %w", err)
+	}
+	return result.Warning
 }

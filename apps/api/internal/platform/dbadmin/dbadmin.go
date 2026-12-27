@@ -1,7 +1,7 @@
 // Package dbadmin holds the database tasks that run with owner rights: applying
 // migrations, setting up the API's own database user, and the operator's checks
 // and repairs. The API never uses this package. It signs in as AppUser, which
-// can read and write rows but can't change tables.
+// can read and write rows but can't change tables, and only reads the dictionary.
 package dbadmin
 
 import (
@@ -22,6 +22,10 @@ import (
 
 // AppUser is the database user the API signs in as.
 const AppUser = "tora_app"
+
+// readOnlyTables are the tables AppUser can read but not change. Only a load,
+// signed in as the owner, changes the dictionary.
+var readOnlyTables = []string{"dictionary_entries", "dictionary_terms", "dictionary_source"}
 
 // rdsHost matches the RDS addresses Verify may connect to. The whole name must
 // match, so a port, a path or another domain can't be slipped in, and the owner
@@ -150,9 +154,9 @@ func (a *Admin) Verify(ctx context.Context, host string) (map[string]int64, erro
 	return counts, nil
 }
 
-// setUpAppUser gives AppUser rights on rows only. One transaction, so the API
-// never runs with half of its rights or, briefly, with access to
-// schema_migrations.
+// setUpAppUser gives AppUser rights on rows only, and only the right to read
+// those of readOnlyTables. One transaction, so the API never runs with half of
+// its rights or, briefly, with access to schema_migrations.
 func (a *Admin) setUpAppUser(ctx context.Context, password string) error {
 	return inTx(ctx, a.url.String(), pgx.TxOptions{}, func(tx pgx.Tx) error {
 		var exists bool
@@ -183,6 +187,19 @@ func (a *Admin) setUpAppUser(ctx context.Context, password string) error {
 			`REVOKE ALL ON schema_migrations FROM ` + AppUser,
 		} {
 			if _, err := tx.Exec(ctx, statement); err != nil {
+				return err
+			}
+		}
+
+		for _, table := range readOnlyTables {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT to_regclass('public.' || $1::text) IS NOT NULL`, table).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				continue // Some tests use migrations of their own.
+			}
+			if _, err := tx.Exec(ctx, `REVOKE INSERT, UPDATE, DELETE ON public.`+table+` FROM `+AppUser); err != nil {
 				return err
 			}
 		}

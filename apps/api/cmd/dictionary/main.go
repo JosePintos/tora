@@ -1,7 +1,10 @@
 // Command dictionary loads a JMdict file into the local development database. It
 // replaces the dictionary that is there, and changes no cards.
 //
-//	go run ./cmd/dictionary <path to JMdict_e.gz>
+//	go run ./cmd/dictionary [-allow-smaller] [-allow-older] <path to JMdict_e.gz>
+//
+// It refuses a file that lost many words, or is older than the data you have.
+// Each flag switches off one of these checks, for this load.
 //
 // Like cmd/seed, it refuses any database that isn't on this machine.
 package main
@@ -26,8 +29,12 @@ import (
 )
 
 func main() {
+	var options services.LoadOptions
+	flag.BoolVar(&options.AllowSmaller, "allow-smaller", false, "accept a file with fewer than 90% of the words you have now")
+	flag.BoolVar(&options.AllowOlder, "allow-older", false, "accept a file older than the dictionary you have now")
 	flag.Usage = func() {
-		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: go run ./cmd/dictionary <path to JMdict_e.gz>")
+		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: go run ./cmd/dictionary [flags] <path to JMdict_e.gz>")
+		flag.PrintDefaults()
 	}
 	flag.Parse()
 	if flag.NArg() != 1 {
@@ -38,16 +45,19 @@ func main() {
 		log.Fatalf("load .env: %v", err)
 	}
 
-	result, err := run(context.Background(), config.Load(), flag.Arg(0))
+	result, err := run(context.Background(), config.Load(), flag.Arg(0), options)
 	if err != nil {
 		log.Fatalf("dictionary: %v", err)
 	}
 	fmt.Printf("Loaded the dictionary of %s in %s: %d entries, %d terms, %d skipped, %d MB on disk.\n",
 		result.SourceDate.Format(time.DateOnly), result.Duration.Round(time.Millisecond),
 		result.Entries, result.Terms, result.Skipped, result.Bytes>>20)
+	if result.Warning != nil {
+		log.Printf("warning: %v", result.Warning)
+	}
 }
 
-func run(ctx context.Context, cfg *config.Config, path string) (*services.LoadResult, error) {
+func run(ctx context.Context, cfg *config.Config, path string, options services.LoadOptions) (*services.LoadResult, error) {
 	if err := database.CheckLocal(cfg); err != nil {
 		return nil, err
 	}
@@ -68,5 +78,5 @@ func run(ctx context.Context, cfg *config.Config, path string) (*services.LoadRe
 	}
 	defer db.Close()
 
-	return bootstrap.NewDictionaryLoader(db, clock.System{}).Load(ctx, source)
+	return bootstrap.NewDictionaryLoader(db, clock.System{}).Load(ctx, source, options)
 }

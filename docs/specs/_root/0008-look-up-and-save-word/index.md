@@ -459,10 +459,10 @@ The order follows Tracer Bullet: one word from the file to a saved card first, o
 
 **Slice 3: safe to load, and credited**
 
-10. [ ] Add the size and date rules, the lock and the vacuum to the load, with their tests, satisfies **AC-16**, **AC-17**
-11. [ ] Make the dictionary tables read only for `tora_app`, satisfies **AC-19**
-12. [ ] Add the About page and the footer, satisfies **AC-18**, **AC-21**
-13. [ ] Load the sample in `cmd/browserdb`, and add the word to the browser test, satisfies **AC-18**, **AC-21**, **AC-22**
+10. [x] Add the size and date rules, the lock and the vacuum to the load, with their tests, satisfies **AC-16**, **AC-17**
+11. [x] Make the dictionary tables read only for `tora_app`, satisfies **AC-19**
+12. [x] Add the About page and the footer, satisfies **AC-18**, **AC-21**
+13. [x] Load the sample in `cmd/browserdb`, and add the word to the browser test, satisfies **AC-18**, **AC-21**, **AC-22**
 
 **Slice 4: production**
 

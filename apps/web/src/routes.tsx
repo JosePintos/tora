@@ -7,9 +7,11 @@ import { Outlet, ScrollRestoration, useLocation, type RouteObject } from 'react-
 import { createQueryClient } from './api/queryClient'
 import { useSession } from './api/session'
 import { useRefreshStudyStats } from './api/study'
+import { Footer } from './layout/Footer'
 import { Header } from './layout/Header'
 import { Page } from './layout/Page'
 import { useReadyCountShown } from './layout/readyCountShown'
+import { AboutScreen } from './screens/AboutScreen'
 import { AuthScreen } from './screens/AuthScreen'
 import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
@@ -32,6 +34,7 @@ export const routes: RouteObject[] = [
       { path: 'decks', element: <DecksScreen /> },
       { path: 'decks/:deckId', element: <DeckScreen /> },
       { path: 'study', element: <StudyScreen /> },
+      { path: 'about', element: <AboutScreen /> },
       { path: '*', element: <NotFoundScreen /> },
     ],
   },
@@ -78,6 +81,7 @@ function SignedIn() {
       {showReadyCount && <RefreshCountsOnPageChange />}
       <Header />
       <Outlet />
+      <Footer />
     </QueryClientProvider>
   )
 }

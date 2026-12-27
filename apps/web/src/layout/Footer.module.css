@@ -1,0 +1,13 @@
+/* The bar of buttons on Study covers the space above it, so keep the margin at
+   least as big as that bar's negative one. */
+.footer {
+  margin-top: var(--space-m);
+  border-top: 1px solid var(--color-border);
+  font-size: 0.875rem;
+}
+
+/* As tall as a button. */
+.footer a {
+  display: inline-block;
+  padding-block: calc((var(--target-size) - 1lh) / 2);
+}

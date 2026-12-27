@@ -31,4 +31,4 @@ paths:
 ## Browser test
 
 - The test that opens the web app in a real browser is in `apps/web/e2e`, with its conventions in `apps/web/AGENTS.md`. It runs the real API, so a change here can break it.
-- `cmd/browserdb` gives it an empty database, `tora_browser`, next to `tora_test`. It doesn't use `dbadmin.Migrate`, which creates the user `tora_app` for the whole server and would make the `dbadmin` tests fail.
+- `cmd/browserdb` gives it a database of its own, `tora_browser`, next to `tora_test`, with no users and only the sample dictionary. It doesn't use `dbadmin.Migrate`, which creates the user `tora_app` for the whole server and would make the `dbadmin` tests fail.

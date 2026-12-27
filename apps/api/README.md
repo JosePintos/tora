@@ -63,6 +63,8 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
 
    It takes about half a minute and 200 MB of disk. Run it again to replace the dictionary with a newer file; your cards don't change. It has the same two limits as the seed.
 
+   It also refuses a file that is older than the data you have, or that holds fewer than 90% of its words. To load one anyway, put `-allow-older` or `-allow-smaller` before the path.
+
 GraphQL is served at `POST http://localhost:8080/query`. To call authenticated operations, send `Authorization: Bearer <token>` with the token returned by the `login` mutation.
 
 ## Settings

@@ -22,6 +22,17 @@ type CopyDictionaryTermsParams struct {
 	Common  bool
 }
 
+const countDictionaryEntries = `-- name: CountDictionaryEntries :one
+SELECT count(*) FROM dictionary_entries
+`
+
+func (q *Queries) CountDictionaryEntries(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countDictionaryEntries)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteDictionaryEntries = `-- name: DeleteDictionaryEntries :exec
 DELETE FROM dictionary_entries
 `
@@ -147,4 +158,17 @@ type SetDictionarySourceParams struct {
 func (q *Queries) SetDictionarySource(ctx context.Context, arg SetDictionarySourceParams) error {
 	_, err := q.db.Exec(ctx, setDictionarySource, arg.SourceDate, arg.LoadedAt, arg.EntryCount)
 	return err
+}
+
+const tryLockDictionaryLoad = `-- name: TryLockDictionaryLoad :one
+SELECT pg_try_advisory_xact_lock($1::bigint)
+`
+
+// Lets one load run at a time. Postgres frees the lock when the transaction ends,
+// also when the program that holds it stops halfway.
+func (q *Queries) TryLockDictionaryLoad(ctx context.Context, lockID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockDictionaryLoad, lockID)
+	var pg_try_advisory_xact_lock bool
+	err := row.Scan(&pg_try_advisory_xact_lock)
+	return pg_try_advisory_xact_lock, err
 }

@@ -1,5 +1,5 @@
-# Verify: Look up and save a word · spec 0008 · updated 2026-12-26
-_Steps derived from spec 0008 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. They cover slices 1 and 2, build plan tasks 1 to 9. Load the full dictionary first (`apps/api/README.md`, step 6)._
+# Verify: Look up and save a word · spec 0008 · updated 2026-12-27
+_Steps derived from spec 0008 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. They cover slices 1 to 3. Load the full dictionary first (`apps/api/README.md`, step 6)._
 
 ## UI / manual
 
@@ -30,7 +30,7 @@ Credit and quality
 - [ ] `createCard` with `dictionaryEntryId: "5"`, then with "abc" → `BAD_USER_INPUT` for both, and no card → AC-15
 - [ ] `searchDictionary` without a token → `UNAUTHENTICATED` → AC-19
 - [ ] Load the file while you search in the app → searches keep working with the old words, and your cards are unchanged → AC-16
-- [ ] Load a file cut in half, and then a text file → each is refused, and searches still work → AC-17 (the 90%, date and lock rules come with task 10)
+- [ ] Load a file cut in half, and then a text file → each is refused, and searches still work → AC-17 (slice 3 below has the other rules)
 
 ## Where each value comes from
 
@@ -68,6 +68,25 @@ Words you already have (where `savedInDeckIds` and the deck names come from)
 - [ ] Delete those cards, then search again → the line is gone → AC-10
 - [ ] Sign in as another user and search the same word → nothing says that you have it → AC-10
 
+## Slice 3: safe to load, and credited (build plan tasks 10 to 13)
+
+Loading. Run these from `apps/api`, on a throwaway database. Set `DATABASE_URL` for that one terminal.
+- [ ] Load `test/dictionary/JMdict_sample.xml` twice → both work, because the same date is fine → AC-16
+- [ ] Load a copy with an earlier date after "JMdict created" → refused, with both dates. With `-allow-smaller` it is still refused, and with `-allow-older` it loads → AC-17
+- [ ] Load a copy with only 5 of its words → refused, with both counts. With `-allow-older` it is still refused, and with `-allow-smaller` it loads → AC-17
+- [ ] Load a copy cut in half → refused → AC-17
+- [ ] After each refusal, read `source_date` in `dictionary_source` and count `dictionary_entries` → both are as before → AC-17
+- [ ] Start two loads of the full file at once → the second says "a load is already running" → AC-17
+
+Credit and phone
+- [ ] Follow **About** at the bottom of Today, Decks, a deck and Study → the page credits JMdict and EDRDG, and every link opens → AC-18
+- [ ] Sign out → no footer, because only signed in pages have one → AC-18
+- [ ] Study on a 375 by 667 screen → the card, the rating buttons and the footer fit without scrolling → AC-21
+
+Commands
+- [ ] `go test -p 1 ./internal/platform/dbadmin ./internal/dictionary/...`, from `apps/api` → passes. It signs in as `tora_app`, which reads the dictionary but can't change it → AC-16, AC-17, AC-19
+- [ ] `pnpm --filter web e2e` → passes, with a word found by romaji, saved with the keyboard, and "You have this word" → AC-18, AC-21, AC-22
+
 ## Left for later slices
 
-The load rules (AC-17), the read only database user (AC-19), the About page (AC-18), the production times (AC-20) and the browser test (AC-22).
+The load in production, and its times (AC-20).

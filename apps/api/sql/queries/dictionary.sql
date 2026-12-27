@@ -26,6 +26,14 @@ SELECT EXISTS (SELECT 1 FROM dictionary_entries WHERE id = @id);
 -- name: GetDictionarySource :one
 SELECT * FROM dictionary_source;
 
+-- name: TryLockDictionaryLoad :one
+-- Lets one load run at a time. Postgres frees the lock when the transaction ends,
+-- also when the program that holds it stops halfway.
+SELECT pg_try_advisory_xact_lock(@lock_id::bigint);
+
+-- name: CountDictionaryEntries :one
+SELECT count(*) FROM dictionary_entries;
+
 -- name: DeleteDictionaryTerms :exec
 DELETE FROM dictionary_terms;
 

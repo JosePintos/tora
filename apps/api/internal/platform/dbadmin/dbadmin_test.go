@@ -93,6 +93,14 @@ func TestMigrate_SetsUpTheAppUser(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The owner loads the dictionary.
+	if _, err := connect(t, target).Exec(ctx, `
+		INSERT INTO dictionary_entries (id, content) VALUES (1, '{}');
+		INSERT INTO dictionary_terms (entry_id, term, common) VALUES (1, 'a', true);
+		INSERT INTO dictionary_source (source_date, loaded_at, entry_count) VALUES (now(), now(), 1)`); err != nil {
+		t.Fatal(err)
+	}
+
 	asApp := *target
 	asApp.User = url.UserPassword(dbadmin.AppUser, appPassword)
 	app := connect(t, &asApp)
@@ -103,6 +111,7 @@ func TestMigrate_SetsUpTheAppUser(t *testing.T) {
 		`SELECT * FROM users`,
 		`DELETE FROM users`,
 		`INSERT INTO later VALUES (1)`,
+		`SELECT * FROM dictionary_entries JOIN dictionary_terms ON entry_id = id, dictionary_source`,
 	} {
 		if _, err := app.Exec(ctx, allowed); err != nil {
 			t.Errorf("%s: %v", allowed, err)
@@ -114,6 +123,16 @@ func TestMigrate_SetsUpTheAppUser(t *testing.T) {
 		`ALTER TABLE users ADD COLUMN extra TEXT`,
 		`TRUNCATE users CASCADE`,
 		`SELECT * FROM schema_migrations`,
+		// covers: spec 0008 AC-19
+		`INSERT INTO dictionary_entries (id, content) VALUES (2, '{}')`,
+		`UPDATE dictionary_entries SET content = '[]'`,
+		`DELETE FROM dictionary_entries`,
+		`INSERT INTO dictionary_terms (entry_id, term, common) VALUES (1, 'b', true)`,
+		`UPDATE dictionary_terms SET common = false`,
+		`DELETE FROM dictionary_terms`,
+		`INSERT INTO dictionary_source (source_date, loaded_at, entry_count) VALUES (now(), now(), 1)`,
+		`UPDATE dictionary_source SET entry_count = 2`,
+		`DELETE FROM dictionary_source`,
 	} {
 		_, err := app.Exec(ctx, refused)
 		var pgErr *pgconn.PgError

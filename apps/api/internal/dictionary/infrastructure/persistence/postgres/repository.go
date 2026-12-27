@@ -20,6 +20,10 @@ import (
 // batchSize is how many entries a load holds in memory before it stores them.
 const batchSize = 1000
 
+// loadLockID names the lock that a load holds. Any number works, as long as
+// nothing else in this database takes an advisory lock with it.
+const loadLockID = 8_000_017
+
 type Repository struct {
 	db      *pgxpool.Pool
 	queries *sqlc.Queries
@@ -78,10 +82,32 @@ func (r *Repository) EntryExists(ctx context.Context, id int32) (bool, error) {
 
 // Replace deletes the old rows instead of using TRUNCATE, which would block every
 // search until the load ends. Searches read the old rows until the commit.
-func (r *Repository) Replace(ctx context.Context, source ports.EntrySource, loadedAt time.Time) (ports.Replaced, error) {
+func (r *Repository) Replace(ctx context.Context, source ports.EntrySource, loadedAt time.Time, accept ports.Accept) (ports.Replaced, error) {
 	var replaced ports.Replaced
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
 		queries := r.queries.WithTx(tx)
+
+		locked, err := queries.TryLockDictionaryLoad(ctx, loadLockID)
+		if err != nil {
+			return fmt.Errorf("lock the dictionary: %w", err)
+		}
+		if !locked {
+			return ports.ErrLoadRunning
+		}
+
+		current, err := queries.GetDictionarySource(ctx)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read dictionary source: %w", err)
+		}
+		if err == nil {
+			if err := accept.Date(current.SourceDate.Time, source.Date()); err != nil {
+				return err
+			}
+		}
+		before, err := queries.CountDictionaryEntries(ctx)
+		if err != nil {
+			return fmt.Errorf("count entries: %w", err)
+		}
 
 		// The terms first, so deleting an entry has none left to look for.
 		if err := queries.DeleteDictionaryTerms(ctx); err != nil {
@@ -95,6 +121,9 @@ func (r *Repository) Replace(ctx context.Context, source ports.EntrySource, load
 			return err
 		}
 
+		if err := accept.Size(int(before), replaced.Entries); err != nil {
+			return err
+		}
 		if replaced.Entries > math.MaxInt32 {
 			return fmt.Errorf("too many entries: %d", replaced.Entries)
 		}
@@ -115,6 +144,13 @@ func (r *Repository) Replace(ctx context.Context, source ports.EntrySource, load
 	})
 	if err != nil {
 		return ports.Replaced{}, err
+	}
+
+	// Deleting leaves dead rows behind. This frees their space for the next load,
+	// and tells the planner about the new rows. It can't run in the transaction,
+	// and the new data is saved by now, so a failure is only a warning.
+	if _, err := r.db.Exec(ctx, "VACUUM (ANALYZE) dictionary_entries, dictionary_terms"); err != nil {
+		replaced.Warning = fmt.Errorf("the dictionary is loaded, but cleaning up its tables failed: %w", err)
 	}
 	return replaced, nil
 }

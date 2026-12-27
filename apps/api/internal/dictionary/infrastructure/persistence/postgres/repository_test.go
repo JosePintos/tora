@@ -15,12 +15,19 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
 	"github.com/JosePintos/tora/apps/api/test/database"
 	"github.com/JosePintos/tora/apps/api/test/dictionary"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var (
 	ctx      = context.Background()
 	date     = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	loadedAt = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+
+	// acceptAll takes any new version. The real rules are tested in the domain.
+	acceptAll = ports.Accept{
+		Date: func(time.Time, time.Time) error { return nil },
+		Size: func(int, int) error { return nil },
+	}
 )
 
 // source gives entries, and then err, or io.EOF without one.
@@ -58,9 +65,12 @@ func word(id int32, common bool, reading string) *domain.Entry {
 
 func load(t *testing.T, repository *Repository, entries ...*domain.Entry) ports.Replaced {
 	t.Helper()
-	replaced, err := repository.Replace(ctx, &source{entries: entries}, loadedAt)
+	replaced, err := repository.Replace(ctx, &source{entries: entries}, loadedAt, acceptAll)
 	if err != nil {
 		t.Fatalf("Replace() error = %v", err)
+	}
+	if replaced.Warning != nil {
+		t.Errorf("Replace() warning = %v", replaced.Warning)
 	}
 	return replaced
 }
@@ -133,7 +143,7 @@ func TestReplace_Sample(t *testing.T) {
 	}
 	// Twice: a load can be repeated.
 	for range 2 {
-		replaced, err := repository.Replace(ctx, open(), loadedAt)
+		replaced, err := repository.Replace(ctx, open(), loadedAt, acceptAll)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +230,7 @@ func TestReplace_FailureKeepsTheOldData(t *testing.T) {
 		"a number twice": {&source{entries: []*domain.Entry{word(2, true, "あ"), word(2, true, "い")}}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := repository.Replace(ctx, bad.source, loadedAt)
+			_, err := repository.Replace(ctx, bad.source, loadedAt, acceptAll)
 			if err == nil || bad.want != nil && !errors.Is(err, bad.want) {
 				t.Errorf("Replace() error = %v, want %v", err, bad.want)
 			}
@@ -231,20 +241,119 @@ func TestReplace_FailureKeepsTheOldData(t *testing.T) {
 	}
 }
 
-// covers: spec 0008 AC-16
-func TestSearch_SeesTheOldDataWhileALoadRuns(t *testing.T) {
+// covers: spec 0008 AC-17
+func TestReplace_AsksAccept(t *testing.T) {
+	repository := New(database.New(t))
+	errRefused := errors.New("refused")
+
+	t.Run("the first load has no date to compare", func(t *testing.T) {
+		accept := acceptAll
+		accept.Date = func(before, _ time.Time) error {
+			t.Errorf("asked about the date %v", before)
+			return nil
+		}
+		accept.Size = func(before, after int) error {
+			if before != 0 || after != 2 {
+				t.Errorf("sizes = %d and %d, want 0 and 2", before, after)
+			}
+			return nil
+		}
+		first := &source{entries: []*domain.Entry{word(1, true, "ふるい"), word(2, true, "ふるす")}}
+		if _, err := repository.Replace(ctx, first, loadedAt, accept); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	oldDataStays := func(t *testing.T, err error) {
+		t.Helper()
+		if !errors.Is(err, errRefused) {
+			t.Errorf("Replace() error = %v, want %v", err, errRefused)
+		}
+		if got := search(t, repository, "ふる", 21); !slices.Equal(got, []int32{1, 2}) {
+			t.Errorf("the old words: got %v, want 1 and 2", got)
+		}
+	}
+
+	t.Run("a refused date, before the file is read", func(t *testing.T) {
+		accept := acceptAll
+		accept.Date = func(before, after time.Time) error {
+			if !before.Equal(date) || !after.Equal(date) {
+				t.Errorf("dates = %v and %v, want %v twice", before, after, date)
+			}
+			return errRefused
+		}
+		_, err := repository.Replace(ctx, &source{
+			entries: []*domain.Entry{word(3, true, "あたらしい")},
+			before:  func() { t.Error("the file was read") },
+		}, loadedAt, accept)
+		oldDataStays(t, err)
+	})
+
+	t.Run("a refused size", func(t *testing.T) {
+		accept := acceptAll
+		accept.Size = func(before, after int) error {
+			if before != 2 || after != 1 {
+				t.Errorf("sizes = %d and %d, want 2 and 1", before, after)
+			}
+			return errRefused
+		}
+		_, err := repository.Replace(ctx, &source{entries: []*domain.Entry{word(3, true, "あたらしい")}}, loadedAt, accept)
+		oldDataStays(t, err)
+	})
+}
+
+// covers: spec 0008 AC-16. The new data is saved before the clean up starts.
+func TestReplace_AFailedCleanUpIsOnlyAWarning(t *testing.T) {
+	db := database.New(t)
+	config := db.Config()
+	config.ConnConfig.RuntimeParams["lock_timeout"] = "200ms"
+	impatient, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer impatient.Close()
+
+	// This lock lets rows change, but makes a vacuum wait.
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "LOCK TABLE dictionary_entries IN SHARE UPDATE EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+
+	repository := New(impatient)
+	replaced, err := repository.Replace(ctx, &source{entries: []*domain.Entry{word(1, true, "ことば")}}, loadedAt, acceptAll)
+	if err != nil || replaced.Warning == nil || replaced.Entries != 1 {
+		t.Errorf("Replace() = %+v, %v, want 1 entry and a warning", replaced, err)
+	}
+	if got := search(t, repository, "ことば", 21); !slices.Equal(got, []int32{1}) {
+		t.Errorf("got %v, want 1", got)
+	}
+}
+
+// covers: spec 0008 AC-16, AC-17
+func TestReplace_WhileALoadRuns(t *testing.T) {
 	repository := New(database.New(t))
 	load(t, repository, word(1, true, "ことば"))
 
 	var during []int32
+	var second error
 	_, err := repository.Replace(ctx, &source{
 		entries: []*domain.Entry{word(2, true, "ことば"), word(3, true, "ことば")},
-		before:  func() { during = search(t, repository, "ことば", 21) },
-	}, loadedAt)
+		before: func() {
+			during = search(t, repository, "ことば", 21)
+			_, second = repository.Replace(ctx, &source{entries: []*domain.Entry{word(4, true, "ことば")}}, loadedAt, acceptAll)
+		},
+	}, loadedAt, acceptAll)
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	if !errors.Is(second, ports.ErrLoadRunning) {
+		t.Errorf("a second load: error = %v, want %v", second, ports.ErrLoadRunning)
+	}
 	if !slices.Equal(during, []int32{1}) {
 		t.Errorf("during the load: got %v, want 1", during)
 	}

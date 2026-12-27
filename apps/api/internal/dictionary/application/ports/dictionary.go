@@ -3,6 +3,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
@@ -33,11 +34,25 @@ type EntrySource interface {
 	Next() (*domain.Entry, error)
 }
 
+// ErrLoadRunning is returned by Replace while another load runs.
+var ErrLoadRunning = errors.New("a load is already running")
+
 // DictionaryStore changes the dictionary.
 type DictionaryStore interface {
 	// Replace swaps the whole dictionary for the one in source, in one
-	// transaction. After any error the old data is still there, unchanged.
-	Replace(ctx context.Context, source EntrySource, loadedAt time.Time) (Replaced, error)
+	// transaction, if accept agrees. After any error the old data is still there,
+	// unchanged. Only one load runs at a time: a second one gets ErrLoadRunning.
+	Replace(ctx context.Context, source EntrySource, loadedAt time.Time, accept Accept) (Replaced, error)
+}
+
+// Accept decides whether a new version may replace the one from before. The
+// store calls both functions inside its transaction, and an error from either
+// undoes the load.
+type Accept struct {
+	// Date is called before the file is read, unless there is no dictionary yet.
+	Date func(before, after time.Time) error
+	// Size is called with the number of entries, once the whole file is read.
+	Size func(before, after int) error
 }
 
 // Replaced says what a load stored.
@@ -49,6 +64,9 @@ type Replaced struct {
 	Skipped int
 	// Bytes is the size of the dictionary's tables, with their indexes.
 	Bytes int64
+	// Warning says what went wrong after the new data was saved. The load still
+	// counts. Nil when nothing did.
+	Warning error
 }
 
 // Clock tells the current time.

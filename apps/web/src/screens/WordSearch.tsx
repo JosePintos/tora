@@ -13,6 +13,7 @@ import { useWordSearch, type WordSearchResult } from '../api/dictionary'
 import { errorMessage } from '../api/graphql'
 import { Button } from '../components/Button'
 import fields from '../components/Field.module.css'
+import { JMDICT_URL, LICENCE_URL } from '../edrdg'
 import { ignoreHeldEnter } from '../ignoreHeldEnter'
 import type { CardTexts } from './CardForm'
 import { resultNews, searchText, type WordLink } from './wordChoice'
@@ -193,8 +194,7 @@ function news({ sourceDate, entries, hasMore }: WordSearchResult): ReactNode {
 function Credit({ date }: { date: string | null }) {
   return (
     <p className={styles.hint}>
-      Data: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> by EDRDG,{' '}
-      <a href="https://www.edrdg.org/edrdg/licence.html">CC BY-SA 4.0</a>
+      Data: <a href={JMDICT_URL}>JMdict</a> by EDRDG, <a href={LICENCE_URL}>CC BY-SA 4.0</a>
       {date && `, ${date}`}.
     </p>
   )
