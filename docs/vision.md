@@ -1,6 +1,8 @@
 # Vision
 
-A modern Japanese learning platform focused on active recall and spaced repetition, helping learners efficiently master vocabulary, kanji, and grammar through personalized study sessions.
+Tora helps you keep the Japanese you meet: understand a word through its kanji, connect it to what you know, and remember it.
+
+It combines active recall and spaced repetition with real knowledge of Japanese. You learn a kanji, then meet it again inside words, and the stories you write to remember each one build on each other.
 
 ## Goal
 
@@ -32,8 +34,10 @@ Initially:
 
 Later:
 
-> Intermediate Japanese learners (JLPT N5-N2).
+> Learners who know kana, are around JLPT N5 to N3, and already meet Japanese outside the app.
 > 
+
+Complete beginners need a course, which is a different product. They may come later.
 
 ## Future Features
 
