@@ -14,7 +14,7 @@ const ANNOUNCE_AFTER_MS = 500
 export type CardNotice = {
   action: 'Added' | 'Saved' | 'Deleted'
   front: string
-  // Whether cards for its kanji were added with it.
+  // Whether it went with kanji to learn. Each has a card now, new or from before.
   withKanji?: boolean
   // Why you can't see the card, if you can't.
   reason?: keyof typeof REASONS
@@ -56,7 +56,7 @@ function NoticeText({ notice }: { notice: Notice }) {
   return (
     <>
       {action} <span lang="ja">{cutText(front)}</span>
-      {withKanji && ' and its new kanji'}.{reason && ` ${REASONS[reason]}`}
+      {withKanji && ' with its kanji'}.{reason && ` ${REASONS[reason]}`}
     </>
   )
 }

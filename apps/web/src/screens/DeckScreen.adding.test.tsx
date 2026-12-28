@@ -165,7 +165,7 @@ describe('adding several cards', () => {
 
 // covers: spec 0006 AC-5, AC-6
 describe('a lost reply', () => {
-  const ADVICE = "If this card was already saved, adding it again won't make a second one."
+  const ADVICE = "If this card was already saved, pressing Add card again now won't make a second one."
 
   it('sends the same ID with the same text, and another one with other text', async () => {
     let failing = true

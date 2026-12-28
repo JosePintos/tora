@@ -40,7 +40,7 @@ Saving
 - **AC-8**: Saving `世間` adds `世`, `間` and `世間`, all in the deck of the word, or adds nothing if any part fails. Study offers them in that order. Sending the same save again after a lost reply adds nothing more.
 - **AC-9**: You never have two kanji cards for one kanji, across all your decks, also when two tabs save at the same moment. A save that asks for one you already have still saves the word, and skips that card.
 - **AC-10**: The reading of each kanji in the word is stored with the word's card, for new, owned and known kanji. A reading must be kana. One you empty is not stored, and its kanji card then asks only for the meaning.
-- **AC-11**: After a save with at least one kanji to learn, the message says "Added 世間 and its new kanji."
+- **AC-11**: After a save with at least one kanji to learn, the message says "Added 世間 with its kanji." It doesn't say "new", because one of them may have got a card in the meantime.
 
 Afterwards
 - **AC-12**: Study shows a kanji card as `間` with "in 世間" under it, before the answer. The answer has the reading and the meaning. The card list shows "in 世間" too.
@@ -311,7 +311,7 @@ Kanji in this word
 | Save | `kanji_word` | The word's front, trimmed |
 | Save | `position` | The place of the kanji in the front |
 | Save | `created_at` | `Clock`, minus the steps above |
-| Message | "and its new kanji" | The request had at least one `LEARN` |
+| Message | "with its kanji" | The request had at least one `LEARN` |
 | Study, card list | "in 世間" | `cards.kanji_word` as `inWord` |
 | Quality check | Which words are common | The `common` flag of the writing in `dictionary_entries.content` |
 

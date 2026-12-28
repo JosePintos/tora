@@ -327,7 +327,7 @@ test('a learner finds a word, saves it with its kanji and studies them, with the
     await checkAccessibility(page, 'a card filled from the dictionary, on a phone')
 
     await page.keyboard.press('Enter')
-    await expect(page.getByText('Added 世界 and its new kanji.').first()).toBeVisible()
+    await expect(page.getByText('Added 世界 with its kanji.').first()).toBeVisible()
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('')
     await expect(words).toHaveCount(0)
