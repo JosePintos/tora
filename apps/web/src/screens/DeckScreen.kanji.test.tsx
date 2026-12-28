@@ -94,7 +94,10 @@ describe('the kanji of a word', () => {
 
     const credit = within(section()!)
     expect(credit.getByText(/^Kanji:/)).toHaveTextContent('Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4.0, 2026-12-28.')
-    expect(credit.getByRole('link', { name: 'KANJIDIC2' })).toHaveAttribute('href', expect.stringContaining('edrdg.org'))
+    expect(credit.getByRole('link', { name: 'KANJIDIC2' })).toHaveAttribute(
+      'href',
+      'https://www.edrdg.org/wiki/KANJIDIC_Project.html',
+    )
     expect(credit.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
       'href',
       'https://www.edrdg.org/edrdg/licence.html',
@@ -126,7 +129,7 @@ describe('the kanji of a word', () => {
   })
 })
 
-// covers: spec 0010 AC-2, AC-3, AC-6
+// covers: spec 0010 AC-2, AC-3, AC-6, AC-11
 describe('choosing what to do with a kanji', () => {
   it('sends the ones you know without a meaning, and says only what was added', async () => {
     const { user, inputs } = await useWord()
@@ -140,6 +143,43 @@ describe('choosing what to do with a kanji', () => {
       { kanji: '世', readings: ['せ'], choice: 'KNOWN' },
       { kanji: '間', readings: ['けん'], choice: 'KNOWN' },
     ])
+  })
+
+  it('says that the kanji came too when you learn at least one', async () => {
+    const { user, inputs } = await useWord()
+
+    await user.click(row('世').getByRole('radio', { name: 'I know it' }))
+    await user.click(add())
+
+    await waitFor(() => expect(notice()).toHaveTextContent('Added 世間 with its kanji.'))
+    expect(inputs()[0].kanji).toEqual([
+      { kanji: '世', readings: ['せ'], choice: 'KNOWN' },
+      sent('間', 'けん', 'interval; space'),
+    ])
+  })
+
+  it('says nothing about the kanji when you have them all', async () => {
+    const { user } = await useWord({
+      kanji: [
+        { ...generation, status: 'HAS_CARD' },
+        { ...interval, status: 'HAS_CARD' },
+      ],
+    })
+
+    await user.click(add())
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/^Added 世間\.$/))
+  })
+
+  it('keeps your meaning when you change your mind twice', async () => {
+    const { user } = await useWord()
+    await user.type(box('Meaning of 世'), '!')
+
+    await user.click(row('世').getByRole('radio', { name: 'I know it' }))
+    expect(screen.queryByRole('textbox', { name: 'Meaning of 世' })).not.toBeInTheDocument()
+    await user.click(row('世').getByRole('radio', { name: 'Learn' }))
+
+    expect(box('Meaning of 世')).toHaveValue('generation; world!')
   })
 
   it('offers no choice for one you have, but its reading can change', async () => {
@@ -165,6 +205,14 @@ describe('choosing what to do with a kanji', () => {
     await user.click(add())
     await waitFor(() => expect(inputs()).toHaveLength(1))
     expect(inputs()[0].kanji).toContainEqual(sent('世', 'せ', 'generation; world'))
+  })
+
+  it('cannot learn one you know if it has no meaning', async () => {
+    await useWord({ kanji: [{ ...generation, status: 'KNOWN', meanings: [] }, interval] })
+
+    expect(row('世').getByText('You know it.')).toBeInTheDocument()
+    expect(row('世').queryByRole('button')).not.toBeInTheDocument()
+    expect(box('Reading of 世')).toHaveValue('せ')
   })
 
   it('offers no card without a meaning', async () => {
