@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"math/rand/v2"
 
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
@@ -10,6 +11,9 @@ import (
 
 // splitSamples is how many random splits a person checks by eye.
 const splitSamples = 100
+
+// ErrNoKanji is returned when no kanji are loaded, so no word can be split.
+var ErrNoKanji = errors.New("no kanji are loaded: load a KANJIDIC2 file first")
 
 // SplitCheckService measures how well the splitting rules work on the dictionary
 // that is loaded now. Only the owner's local command uses it.
@@ -65,7 +69,7 @@ func (s *SplitCheckService) Check(ctx context.Context) (*SplitCheck, error) {
 		return nil, err
 	}
 	if len(kanji) == 0 {
-		return nil, ErrNoDictionary
+		return nil, ErrNoKanji
 	}
 
 	result := &SplitCheck{}

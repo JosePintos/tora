@@ -212,8 +212,8 @@ func TestSplitCheck(t *testing.T) {
 		t.Errorf("samples %+v, failed %+v", got.Samples, got.Failed)
 	}
 
-	if _, err := NewSplitCheckService(mockContent{}).Check(context.Background()); !errors.Is(err, ErrNoDictionary) {
-		t.Errorf("without kanji: %v, want %v", err, ErrNoDictionary)
+	if _, err := NewSplitCheckService(mockContent{}).Check(context.Background()); !errors.Is(err, ErrNoKanji) {
+		t.Errorf("without kanji: %v, want %v", err, ErrNoKanji)
 	}
 }
 
