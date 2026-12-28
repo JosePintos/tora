@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/card/application/commands"
 	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
@@ -11,21 +12,31 @@ import (
 	"github.com/google/uuid"
 )
 
+// created is when the cards of these tests were made.
+var created = time.Date(2026, time.December, 28, 9, 0, 0, 0, time.UTC)
+
+type fixedClock struct{}
+
+func (fixedClock) Now() time.Time { return created }
+
 type MockCardRepository struct {
-	CreateFn       func(context.Context, *domain.Card, *uuid.UUID) (*domain.Card, error)
-	ListByDeckFn   func(context.Context, uuid.UUID) ([]*domain.Card, error)
-	GetByIDFn      func(context.Context, uuid.UUID) (*domain.Card, error)
-	ListByDecksFn  func(context.Context, []uuid.UUID) ([]*domain.Card, error)
-	ListByIDsFn    func(context.Context, []uuid.UUID) ([]*domain.Card, error)
-	CountByDecksFn func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
-	UpdateFn       func(context.Context, *domain.Card, bool) (*domain.Card, error)
-	DeleteFn       func(context.Context, uuid.UUID) (bool, error)
-	ListForWordsFn func(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
-	CountByEntryFn func(context.Context) (map[int32]int, error)
-	CreateCalls    int
-	ListCalls      int
-	UpdateCalls    int
-	DeleteCalls    int
+	CreateFn            func(context.Context, *domain.Card, *uuid.UUID) (*domain.Card, error)
+	ListByDeckFn        func(context.Context, uuid.UUID) ([]*domain.Card, error)
+	GetByIDFn           func(context.Context, uuid.UUID) (*domain.Card, error)
+	ListByDecksFn       func(context.Context, []uuid.UUID) ([]*domain.Card, error)
+	ListByIDsFn         func(context.Context, []uuid.UUID) ([]*domain.Card, error)
+	CountByDecksFn      func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
+	UpdateFn            func(context.Context, *domain.Card, bool) (*domain.Card, error)
+	DeleteFn            func(context.Context, uuid.UUID) (bool, error)
+	ListForWordsFn      func(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
+	CountByEntryFn      func(context.Context) (map[int32]int, error)
+	ListKanjiStatusesFn func(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error)
+	// CreatedKanji is what the last Create got with its card.
+	CreatedKanji domain.WordKanji
+	CreateCalls  int
+	ListCalls    int
+	UpdateCalls  int
+	DeleteCalls  int
 }
 
 func (m *MockCardRepository) Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
@@ -44,8 +55,9 @@ func (m *MockCardRepository) Delete(ctx context.Context, id uuid.UUID) (bool, er
 	return true, nil
 }
 
-func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error) {
+func (m *MockCardRepository) Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID, kanji domain.WordKanji) (*domain.Card, error) {
 	m.CreateCalls++
+	m.CreatedKanji = kanji
 	if m.CreateFn != nil {
 		return m.CreateFn(ctx, card, requestID)
 	}
@@ -106,6 +118,13 @@ func (m *MockCardRepository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]
 	return nil, nil
 }
 
+func (m *MockCardRepository) ListKanjiStatuses(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error) {
+	if m.ListKanjiStatusesFn != nil {
+		return m.ListKanjiStatusesFn(ctx, userID, kanji)
+	}
+	return nil, nil
+}
+
 // MockDictionaryAccess has every entry, unless a test says otherwise.
 type MockDictionaryAccess struct {
 	EnsureEntryExistsFn func(ctx context.Context, id int32) error
@@ -128,7 +147,7 @@ func (m *MockDictionaryAccess) MissingEntries(ctx context.Context, ids []int32) 
 
 // newCardService is for the tests that don't care about the dictionary.
 func newCardService(repository ports.CardRepository, decks ports.DeckAccess) *CardService {
-	return NewCardService(repository, decks, &MockDictionaryAccess{})
+	return NewCardService(repository, decks, &MockDictionaryAccess{}, fixedClock{})
 }
 
 // MockDeckAccess grants access only to the (owner, deck) pair it was built with.
@@ -225,7 +244,7 @@ func TestCreateCard_Success(t *testing.T) {
 // an ID that was never stored.
 func TestCreateCard_RepeatReturnsTheStoredCard(t *testing.T) {
 	owner, deckID, requestID := uuid.New(), uuid.New(), uuid.New()
-	first, err := domain.NewCard(deckID, "猫", "cat")
+	first, err := domain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -305,7 +324,7 @@ func TestCreateCard_RepositoryError(t *testing.T) {
 
 func TestListByDeck_Success(t *testing.T) {
 	owner, deckID := uuid.New(), uuid.New()
-	card, err := domain.NewCard(deckID, "猫", "cat")
+	card, err := domain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -344,7 +363,7 @@ func TestListByDeck_DeckNotOwned(t *testing.T) {
 func TestListByDecks_GroupsCardsAndIncludesEmptyDecks(t *testing.T) {
 	owner, deckA, deckB, emptyDeck := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	newCard := func(deckID uuid.UUID, front string) *domain.Card {
-		card, err := domain.NewCard(deckID, front, "back")
+		card, err := domain.NewCard(deckID, front, "back", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
@@ -476,7 +495,7 @@ func TestCountByDecks_RepositoryErrorIsPassedThrough(t *testing.T) {
 
 func TestGetOwned(t *testing.T) {
 	owner, stranger, deckID := uuid.New(), uuid.New(), uuid.New()
-	card, err := domain.NewCard(deckID, "猫", "cat")
+	card, err := domain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -558,7 +577,7 @@ func TestGetOwnedMany(t *testing.T) {
 	owner := uuid.New()
 	deckA, deckB := uuid.New(), uuid.New()
 	newCard := func(deckID uuid.UUID) *domain.Card {
-		card, err := domain.NewCard(deckID, "猫", "cat")
+		card, err := domain.NewCard(deckID, "猫", "cat", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
@@ -618,7 +637,7 @@ func TestGetOwnedMany_EmptyInputAndErrors(t *testing.T) {
 // storedCard returns a card in deckID and a repository that holds only it.
 func storedCard(t *testing.T, deckID uuid.UUID) (*domain.Card, *MockCardRepository) {
 	t.Helper()
-	card, err := domain.NewCard(deckID, "猫", "cat")
+	card, err := domain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -881,7 +900,7 @@ func TestCreateCard_DictionaryEntry(t *testing.T) {
 				return ports.ErrEntryNotFound
 			}}
 
-			card, err := NewCardService(repository, ownedBy(owner, deckID), dictionary).Create(context.Background(), commands.CreateCardCommand{
+			card, err := NewCardService(repository, ownedBy(owner, deckID), dictionary, fixedClock{}).Create(context.Background(), commands.CreateCardCommand{
 				UserID: tt.userID, DeckID: deckID, Front: tt.front, Back: "world", DictionaryEntryID: &tt.entry,
 			})
 
@@ -908,7 +927,7 @@ func TestCreateCard_WithoutAnEntryNeverAsksTheDictionary(t *testing.T) {
 		return nil
 	}}
 
-	card, err := NewCardService(&MockCardRepository{}, ownedBy(owner, deckID), dictionary).Create(context.Background(), commands.CreateCardCommand{
+	card, err := NewCardService(&MockCardRepository{}, ownedBy(owner, deckID), dictionary, fixedClock{}).Create(context.Background(), commands.CreateCardCommand{
 		UserID: owner, DeckID: deckID, Front: "猫", Back: "cat",
 	})
 	if err != nil {

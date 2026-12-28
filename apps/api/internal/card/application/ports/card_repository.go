@@ -11,9 +11,14 @@ type CardRepository interface {
 	// Create stores the card and returns it as stored. If a card in the same deck
 	// was already created with this requestID, it stores nothing and returns that
 	// card, as it is now. A nil requestID always creates a card.
-	Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error)
+	//
+	// What the card's kanji bring is stored with it, or nothing is. A kanji that
+	// the user already has a card for gets no second one, also when two calls run
+	// at the same moment.
+	Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID, kanji domain.WordKanji) (*domain.Card, error)
 	// Update stores the card's front, back and reading, and returns the card as
-	// stored, or (nil, nil) if it doesn't exist. With keepReading it ignores
+	// stored, or (nil, nil) if it doesn't exist. A new front also removes the
+	// readings of its kanji, because they describe the old one. With keepReading it ignores
 	// card.Reading and keeps the reading that is stored at that moment, which can
 	// be newer than the one in card.
 	Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error)
@@ -35,9 +40,12 @@ type CardRepository interface {
 	CountByEntry(ctx context.Context) (map[int32]int, error)
 	// ListForWords returns the cards in the given decks that are linked to one of
 	// the dictionary entries, or have exactly one of the fronts, in no particular
-	// order.
+	// order. Kanji cards are left out: 水 the kanji isn't 水 the word.
 	ListForWords(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
 	// ListByIDs returns the cards with the given IDs that exist, in no particular
 	// order. Missing IDs are left out, not reported as errors.
 	ListByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Card, error)
+	// ListKanjiStatuses returns what the user has for each of the kanji. New ones
+	// are left out.
+	ListKanjiStatuses(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error)
 }

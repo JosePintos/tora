@@ -4,6 +4,25 @@ type DictionarySearch {
     "Whether more entries match than the 20 returned."
     hasMore: Boolean!
     entries: [DictionaryEntry!]!
+    "The date of the kanji data (YYYY-MM-DD). Null when none is loaded: then `kanji` is empty and every `parts` is null."
+    kanjiSourceDate: String
+    "Every kanji in any `parts`, each one once. One that KANJIDIC2 lacks has no meanings, and its real status."
+    kanji: [DictionaryKanji!]!
+}
+
+type DictionaryKanji {
+    literal: String!
+    "The first three at most. Empty when the dictionary has none in English."
+    meanings: [String!]!
+    status: KanjiStatus!
+}
+
+"What the authenticated user has for a kanji."
+enum KanjiStatus {
+    NEW
+    HAS_CARD
+    "The user said that they know it. It has no card."
+    KNOWN
 }
 
 type DictionaryEntry {
@@ -21,6 +40,15 @@ type DictionaryForm {
     reading: String
     common: Boolean!
     notes: [String!]!
+    "How each kanji of the front sounds, in order. Empty without kanji. Null when the word can't be split."
+    parts: [KanjiPart!]
+}
+
+type KanjiPart {
+    "For the repeat mark 々, the kanji that it repeats."
+    kanji: String!
+    "In hiragana."
+    reading: String!
 }
 
 type DictionaryMeaning {

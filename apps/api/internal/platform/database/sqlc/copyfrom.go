@@ -42,6 +42,39 @@ func (q *Queries) CopyDictionaryEntries(ctx context.Context, arg []CopyDictionar
 	return q.db.CopyFrom(ctx, []string{"dictionary_entries"}, []string{"id", "content"}, &iteratorForCopyDictionaryEntries{rows: arg})
 }
 
+// iteratorForCopyDictionaryKanji implements pgx.CopyFromSource.
+type iteratorForCopyDictionaryKanji struct {
+	rows                 []CopyDictionaryKanjiParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForCopyDictionaryKanji) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForCopyDictionaryKanji) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].Literal,
+		r.rows[0].Content,
+	}, nil
+}
+
+func (r iteratorForCopyDictionaryKanji) Err() error {
+	return nil
+}
+
+func (q *Queries) CopyDictionaryKanji(ctx context.Context, arg []CopyDictionaryKanjiParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"dictionary_kanji"}, []string{"literal", "content"}, &iteratorForCopyDictionaryKanji{rows: arg})
+}
+
 // iteratorForCopyDictionaryTerms implements pgx.CopyFromSource.
 type iteratorForCopyDictionaryTerms struct {
 	rows                 []CopyDictionaryTermsParams
@@ -74,4 +107,39 @@ func (r iteratorForCopyDictionaryTerms) Err() error {
 
 func (q *Queries) CopyDictionaryTerms(ctx context.Context, arg []CopyDictionaryTermsParams) (int64, error) {
 	return q.db.CopyFrom(ctx, []string{"dictionary_terms"}, []string{"entry_id", "term", "common"}, &iteratorForCopyDictionaryTerms{rows: arg})
+}
+
+// iteratorForCreateCardKanji implements pgx.CopyFromSource.
+type iteratorForCreateCardKanji struct {
+	rows                 []CreateCardKanjiParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForCreateCardKanji) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForCreateCardKanji) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].CardID,
+		r.rows[0].Position,
+		r.rows[0].Kanji,
+		r.rows[0].Reading,
+	}, nil
+}
+
+func (r iteratorForCreateCardKanji) Err() error {
+	return nil
+}
+
+func (q *Queries) CreateCardKanji(ctx context.Context, arg []CreateCardKanjiParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"card_kanji"}, []string{"card_id", "position", "kanji", "reading"}, &iteratorForCreateCardKanji{rows: arg})
 }

@@ -4,6 +4,8 @@ import { GraphQLError, errorMessage, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
 import { newId } from '../newId'
+import { KanjiChoices } from './KanjiChoices'
+import { isOneKanji, kanjiInput, sameKanji, type WordKanji } from './kanjiChoice'
 import { CardForm, type CardFormHandle, type CardTexts } from './CardForm'
 import styles from './NewCardForm.module.css'
 import type { WordLink } from './wordChoice'
@@ -28,7 +30,8 @@ type Props = {
   createCard: ReturnType<typeof useCreateCard>
   // Called when a card is sent, before its reply.
   onSending: () => void
-  onAdded: (card: Card, fromSearch: boolean) => void
+  // `withKanji` when at least one kanji to learn went with it.
+  onAdded: (card: Card, from: { search: boolean; withKanji: boolean }) => void
   // Where focus goes after a card that came from a search.
   focusSearch: () => void
 }
@@ -52,7 +55,8 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
     // A double click fills the same word twice. The second time there is nothing
     // to bring back, and it must not cost you what the first one replaced.
     const same = before.front === texts.front && before.reading === texts.reading && before.back === texts.back
-    if (same) return
+    // Your changes to its kanji can come back too.
+    if (same && sameKanji(origin.link?.kanji, next.link?.kanji)) return
     const heldText = [before.front, before.reading, before.back].some((text) => text.trim() !== '')
     setReplaced(heldText ? { texts: before, origin } : null)
   }
@@ -76,22 +80,29 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
     formRef.current?.focusFront()
   }
 
+  function changeKanji(kanji: WordKanji) {
+    setReplaced(null)
+    setOrigin((origin) => (origin.link ? { ...origin, link: { ...origin.link, kanji } } : origin))
+  }
+
   async function create({ front, back, ...rest }: CardInput) {
     onSending()
     // An emptied box is the same new card as one you never touched. Told apart,
     // they would get two IDs, and could become two cards.
     const reading = rest.reading || undefined
     const dictionaryEntryId = link?.entryId
+    const kanji = kanjiInput(link, front, reading)
     let attempt = unconfirmed.current.find(
       (card) =>
         card.front === front &&
         card.back === back &&
         card.reading === reading &&
-        // The same texts with another link are a new card.
-        card.dictionaryEntryId === dictionaryEntryId,
+        // The same texts with another link or other kanji are a new card.
+        card.dictionaryEntryId === dictionaryEntryId &&
+        sameKanji(card.kanji, kanji),
     )
     if (!attempt) {
-      attempt = { front, back, reading, dictionaryEntryId, requestId: newId() }
+      attempt = { front, back, reading, dictionaryEntryId, kanji, requestId: newId() }
       unconfirmed.current.push(attempt)
     }
     let card: Card
@@ -104,7 +115,7 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
     unconfirmed.current = unconfirmed.current.filter((other) => other !== attempt)
     setOrigin(TYPED)
     setReplaced(null)
-    onAdded(card, fromSearch)
+    onAdded(card, { search: fromSearch, withKanji: kanji?.some(({ choice }) => choice === 'LEARN') ?? false })
   }
 
   return (
@@ -130,6 +141,14 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
               </Button>
             )}
           </div>
+        )
+      }
+      // Only while Front is the word that they belong to. Your changes stay.
+      belowBack={(front) =>
+        link?.kanji &&
+        front.trim() === link.front &&
+        !isOneKanji(link.front) && (
+          <KanjiChoices front={link.front} kanji={link.kanji} busy={busy} onChange={changeKanji} />
         )
       }
       initial={EMPTY_CARD}

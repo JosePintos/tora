@@ -78,7 +78,7 @@ describe('addresses', () => {
 
     const page = screen.getByRole('main')
     expect(page).toHaveTextContent(
-      "Tora uses the JMdict dictionary file. It is the property of the Electronic Dictionary Research and Development Group (EDRDG), and is used in conformance with the Group's licence.",
+      "Tora uses the JMdict and KANJIDIC2 dictionary files. They are the property of the Electronic Dictionary Research and Development Group (EDRDG), and are used in conformance with the Group's licence.",
     )
     const link = (name: string) => within(page).getByRole('link', { name })
     expect(link('JMdict')).toHaveAttribute(

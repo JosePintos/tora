@@ -53,6 +53,7 @@ func (r *mutationResolver) CreateCard(ctx context.Context, input model.CreateCar
 		Reading:           input.Reading,
 		DictionaryEntryID: dictionaryEntryID,
 		RequestID:         requestID,
+		Kanji:             mapper.ToKanjiInputs(input.Kanji),
 	})
 	if err != nil {
 		return nil, err

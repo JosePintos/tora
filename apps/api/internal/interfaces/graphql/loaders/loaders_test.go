@@ -51,9 +51,12 @@ func (m *mockCardLister) GetOwnedMany(_ context.Context, userID uuid.UUID, cardI
 	return m.byID, m.err
 }
 
+// created is when the cards of these tests were made.
+var created = time.Date(2026, time.December, 28, 9, 0, 0, 0, time.UTC)
+
 func card(t *testing.T, deckID uuid.UUID, front string) *domain.Card {
 	t.Helper()
-	c, err := domain.NewCard(deckID, front, "back")
+	c, err := domain.NewCard(deckID, front, "back", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}

@@ -8,7 +8,7 @@ const meaning = (gloss: string, onlyFor: string[] = []): Meaning => ({
   glosses: [gloss, `${gloss} 2`],
   onlyFor,
 })
-const form = (front: string, reading: string | null) => ({ front, reading, common: true, notes: [] })
+const form = (front: string, reading: string | null) => ({ front, reading, common: true, notes: [], parts: [] })
 
 // covers: spec 0008 AC-2
 describe('searchText', () => {

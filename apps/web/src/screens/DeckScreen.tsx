@@ -52,11 +52,11 @@ function Deck({ deckId }: { deckId: string }) {
     if (decks.isError) void decks.refetch()
   }
 
-  function added(card: Card, fromSearch: boolean) {
-    if (fromSearch) wordSearchRef.current?.clear()
+  function added(card: Card, from: { search: boolean; withKanji: boolean }) {
+    if (from.search) wordSearchRef.current?.clear()
     // With the search as it is now, not when you pressed Add card.
     const found = matches(cardKeys(card), latestWords.current)
-    setNotice({ action: 'Added', front: card.front, reason: found ? undefined : 'no-match' })
+    setNotice({ action: 'Added', front: card.front, withKanji: from.withKanji, reason: found ? undefined : 'no-match' })
   }
 
   return (

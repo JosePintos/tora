@@ -2,10 +2,34 @@
 -- A repeat of a request returns the card that the first one created. One
 -- statement, because two repeats at the same moment would both pass a check
 -- first. The update changes nothing: DO NOTHING would return no row.
-INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id, kanji_word)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
 RETURNING *;
+
+-- name: CreateCardKanji :copyfrom
+INSERT INTO card_kanji (card_id, position, kanji, reading) VALUES ($1, $2, $3, $4);
+
+-- name: ClaimLearnerKanji :one
+-- The update changes nothing. It locks the row, so a second save of the same
+-- kanji waits here and then sees the card that the first one made.
+INSERT INTO learner_kanji (user_id, kanji) VALUES ($1, $2)
+ON CONFLICT (user_id, kanji) DO UPDATE SET kanji = EXCLUDED.kanji
+RETURNING card_id;
+
+-- name: SetLearnerKanjiCard :exec
+UPDATE learner_kanji SET card_id = @card_id WHERE user_id = @user_id AND kanji = @kanji;
+
+-- name: ListLearnerKanji :many
+SELECT kanji, card_id FROM learner_kanji
+WHERE user_id = @user_id AND kanji = ANY(@kanji::text[]);
+
+-- name: LockCardFront :one
+-- The lock keeps the front the same until the transaction ends.
+SELECT front FROM cards WHERE id = $1 FOR UPDATE;
+
+-- name: DeleteCardKanji :exec
+DELETE FROM card_kanji WHERE card_id = $1;
 
 -- name: UpdateCard :one
 -- Without a reading, the column keeps its own value. Writing back the one that
@@ -49,12 +73,13 @@ GROUP BY deck_id;
 
 -- name: ListCardsForWords :many
 -- The cards in these decks that are linked to one of the dictionary entries, or
--- have one of the fronts. The deck index limits what it reads, so the two other
+-- have one of the fronts. The front of a kanji card doesn't count, because it
+-- stands for the kanji and not for a word. The deck index limits what it reads, so the two other
 -- conditions need no index of their own.
 SELECT *
 FROM cards
 WHERE deck_id = ANY(@deck_ids::uuid[])
-  AND (dictionary_entry_id = ANY(@entry_ids::int[]) OR front = ANY(@fronts::text[]));
+  AND (dictionary_entry_id = ANY(@entry_ids::int[]) OR (front = ANY(@fronts::text[]) AND kanji_word = ''));
 
 -- name: CountCardsByEntry :many
 -- How many cards point to each dictionary entry, over all users. Only the owner's

@@ -5,6 +5,8 @@ type Card {
     back: String!
     "How the front is read, in kana. Null when the card has no reading."
     reading: String
+    "The word that brought a kanji card in. Null unless it is a kanji card."
+    inWord: String
     createdAt: String!
 }
 
@@ -30,6 +32,31 @@ input CreateCardInput {
     BAD_USER_INPUT error.
     """
     dictionaryEntryId: ID
+    """
+    What to do with the kanji of the front, at most 20. It needs a dictionaryEntryId.
+    The cards for the kanji to learn go in the same deck, and Study offers them before
+    this card. Everything is saved, or nothing is. A kanji that already has a card gets
+    no second one, and that is no error.
+    """
+    kanji: [CardKanjiInput!]
+}
+
+input CardKanjiInput {
+    "One kanji of the front, and each one once. Never the repeat mark 々, which counts as the kanji before it."
+    kanji: String!
+    "One for each time the kanji is in the front, in order. An empty text: no reading."
+    readings: [String!]!
+    "Left out or null: nothing changes for this kanji. Only its readings are stored."
+    choice: KanjiChoice
+    "The back of the kanji card. Required with LEARN, ignored otherwise."
+    meaning: String
+}
+
+enum KanjiChoice {
+    "Add a card for the kanji. Refused when the front is only that kanji."
+    LEARN
+    "The user knows the kanji already, so it gets no card and isn't offered again."
+    KNOWN
 }
 
 input UpdateCardInput {
@@ -49,7 +76,8 @@ extend type Mutation {
     createCard(input: CreateCardInput!): Card!
     """
     Replaces the front and back of one of the authenticated user's cards, and its reading if you
-    send one. The card keeps its schedule.
+    send one. The card keeps its schedule. The front of a kanji card can't change: another one is
+    a BAD_USER_INPUT error.
     """
     updateCard(input: UpdateCardInput!): Card!
     """

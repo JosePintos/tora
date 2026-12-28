@@ -14,6 +14,8 @@ const ANNOUNCE_AFTER_MS = 500
 export type CardNotice = {
   action: 'Added' | 'Saved' | 'Deleted'
   front: string
+  // Whether cards for its kanji were added with it.
+  withKanji?: boolean
   // Why you can't see the card, if you can't.
   reason?: keyof typeof REASONS
 }
@@ -50,10 +52,11 @@ export function DeckNotice({ notice }: { notice: Notice | null }) {
 
 function NoticeText({ notice }: { notice: Notice }) {
   if (notice.action === 'Renamed') return <>Renamed the deck to {cutText(notice.name)}.</>
-  const { action, front, reason } = notice
+  const { action, front, withKanji, reason } = notice
   return (
     <>
-      {action} <span lang="ja">{cutText(front)}</span>.{reason && ` ${REASONS[reason]}`}
+      {action} <span lang="ja">{cutText(front)}</span>
+      {withKanji && ' and its new kanji'}.{reason && ` ${REASONS[reason]}`}
     </>
   )
 }

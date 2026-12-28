@@ -37,10 +37,12 @@ type Card struct {
 	// made from. Nil means that it was typed by hand. The entry can be gone from
 	// a later version of the dictionary, and the card works the same without it.
 	DictionaryEntryID *int32
-	CreatedAt         time.Time
+	// KanjiWord is the word that brought a kanji card in. Empty on every other card.
+	KanjiWord string
+	CreatedAt time.Time
 }
 
-func NewCard(deckID uuid.UUID, front, back string) (*Card, error) {
+func NewCard(deckID uuid.UUID, front, back string, now time.Time) (*Card, error) {
 	front, back, err := cleanSides(front, back)
 	if err != nil {
 		return nil, err
@@ -50,16 +52,20 @@ func NewCard(deckID uuid.UUID, front, back string) (*Card, error) {
 		DeckID:    deckID,
 		Front:     front,
 		Back:      back,
-		CreatedAt: time.Now(),
+		CreatedAt: now,
 	}, nil
 }
 
 // Edit replaces both sides, under the same rules as NewCard. If it returns an
-// error, the card is unchanged.
+// error, the card is unchanged. The front of a kanji card can't change: the learner
+// has one card for each kanji, and this one would no longer be it.
 func (c *Card) Edit(front, back string) error {
 	front, back, err := cleanSides(front, back)
 	if err != nil {
 		return err
+	}
+	if c.IsKanjiCard() && front != c.Front {
+		return ErrKanjiFront
 	}
 	c.Front = front
 	c.Back = back

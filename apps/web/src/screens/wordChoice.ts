@@ -2,12 +2,14 @@ import type { Deck } from '../api/decks'
 import type { Meaning, Word, WordForm } from '../api/dictionary'
 import type { CardTexts } from './CardForm'
 import { searchWords } from './cardSearch'
+import type { WordKanji } from './kanjiChoice'
 
 // The pure rules for choosing a word: what to search for, and what to put on the
 // card.
 
-// The dictionary entry that a card is made from, and the front it was used with.
-export type WordLink = { entryId: string; front: string }
+// The dictionary entry that a card is made from, the front it was used with, and
+// the kanji of that front with your choices.
+export type WordLink = { entryId: string; front: string; kanji: WordKanji | null }
 
 // searchText is what to send for what you typed, or null when there is nothing to
 // search for. Romaji becomes kana, but only if all of it is romaji.

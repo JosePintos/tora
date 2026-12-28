@@ -26,6 +26,11 @@ type Found struct {
 	// SourceDate is the date of the data. Nil when no dictionary is loaded.
 	SourceDate *time.Time
 	Entries    []*domain.Entry
+	// KanjiSourceDate is the date of the kanji data. Nil when none is loaded.
+	KanjiSourceDate *time.Time
+	// Kanji holds the kanji of the writings in Entries, by literal. One that the
+	// kanji dictionary lacks is missing here.
+	Kanji map[string]domain.Kanji
 }
 
 // EntrySource is a dictionary file that is being read.
@@ -49,6 +54,33 @@ type DictionaryStore interface {
 	// The cleanup after the load stops TimeToReport before ctx ends. By then the
 	// new data is saved, and the caller must still be able to say so.
 	Replace(ctx context.Context, source EntrySource, loadedAt time.Time, accept Accept) (Replaced, error)
+}
+
+// KanjiSource is a kanji dictionary file that is being read.
+type KanjiSource interface {
+	// Date is the day that this version of the file was made.
+	Date() time.Time
+	// Next returns the next kanji, or io.EOF after the last one. Any other error
+	// means that the file can't be trusted.
+	Next() (*domain.Kanji, error)
+}
+
+// KanjiStore changes the kanji dictionary.
+type KanjiStore interface {
+	// ReplaceKanji swaps all kanji for those in source, and returns how many there
+	// are now. Like DictionaryStore.Replace, it runs in one transaction, asks
+	// accept, changes nothing on an error, and refuses a second load at the same
+	// time with ErrLoadRunning. The words don't change.
+	ReplaceKanji(ctx context.Context, source KanjiSource, loadedAt time.Time, accept Accept) (kanji int, err error)
+}
+
+// DictionaryContent reads all the data that is loaded, to check its quality.
+type DictionaryContent interface {
+	// AllKanji returns every kanji, by literal.
+	AllKanji(ctx context.Context) (map[string]domain.Kanji, error)
+	// EachEntry calls use for every entry, in the order of their numbers, until it
+	// returns an error.
+	EachEntry(ctx context.Context, use func(*domain.Entry) error) error
 }
 
 // TimeToReport is what the work after a load leaves of the caller's time.

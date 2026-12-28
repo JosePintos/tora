@@ -8,7 +8,7 @@ paths:
 ## Domain (`<context>/domain/`)
 
 - Create entities through validating constructors (`NewUser`, `NewDeck`, `NewCard`, `NewReview`) that enforce invariants and generate the UUID.
-- The `review` context's constructors take `now` as a parameter, and its services read it from `ports.Clock` (production: `platform/clock.System`, UTC truncated to microseconds). Use this pattern in new code. The `time.Now()` calls in the `user`, `deck` and `card` domains are a known gap, not the convention.
+- The constructors of the `review` and `card` contexts take `now` as a parameter, and their services read it from `ports.Clock` (production: `platform/clock.System`, UTC truncated to microseconds). Use this pattern in new code. The `time.Now()` calls in the `user` and `deck` domains are a known gap, not the convention.
 - Prefix enum-like constants with their type when a bare name would clash or be ambiguous, for example `StateReview` next to the `Review` type.
 
 ## Application (`<context>/application/`)

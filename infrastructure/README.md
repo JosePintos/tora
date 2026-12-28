@@ -184,7 +184,7 @@ Each one is an email. The first five are CloudWatch alarms in `us-east-1`, the l
 | `tora-production-api-error-logs` | The API answered `INTERNAL_SERVER_ERROR`, or could not start | The command below. The line names the cause |
 | `tora-production-api-failed-invocations` | The API crashed or ran out of its 20 seconds | The same log group, around that time: look for `Task timed out` or `panic` |
 | `tora-production-database-disk` | Less than 2 GB is free. When the disk is full, nothing can be saved | The operator's `verify` shows which table grew. For more space, raise `allocated_storage` in `database.tf`. RDS can't make it smaller again |
-| `tora-production-dictionary-update-failed` | The weekly update used up its tries, was refused, or ran out of time. Searches still work with the old words | [Update the dictionary](#update-the-dictionary): read how the run ended, then use the table there |
+| `tora-production-dictionary-update-failed` | The weekly update used up its tries, was refused, or ran out of time. Searches still work, with the old data for each step that didn't finish | [Update the dictionary](#update-the-dictionary): read how the run ended, then use the table there |
 | `tora-production-dictionary-age` | The words are more than 21 days old, or the daily check stopped | [Update the dictionary](#update-the-dictionary), under "When the age alarm writes" |
 | Budget `tora-production-monthly` | This month's spending passed $15, or is on its way to. It covers the whole AWS account and leaves credits out | Cost Explorer, grouped by service |
 
@@ -208,7 +208,7 @@ done
 
 ## Use the operator function
 
-The private commands (`status`, `force`, `verify`, `create_user`, `load_dictionary`, `measure_dictionary`) live in one function that only you can call. The sections below use this helper. Paste it once in each terminal. It waits as long as the function needs: by default the AWS CLI gives up after 60 seconds, and then sends the command again.
+The private commands (`status`, `force`, `verify`, `create_user`, `load_dictionary`, `load_kanji`, `measure_dictionary`) live in one function that only you can call. The sections below use this helper. Paste it once in each terminal. It waits as long as the function needs: by default the AWS CLI gives up after 60 seconds, and then sends the command again.
 
 ```bash
 operator() {
@@ -256,16 +256,22 @@ An `errorMessage` means that nothing changed, and the old words are still there:
 | Message | What to do |
 |---|---|
 | `check that a file with this name is there` | Compare the name with `aws s3 ls` of the bucket. S3 says "Access Denied" for a missing file, so it is rarely about rights |
-| `the file is older than the dictionary you have now` | You probably chose an old file. To load it anyway, add `"allowOlder":true` |
-| `the file has fewer than 90% of the words you have now` | The file may be damaged, so download it again. If it really shrank, add `"allowSmaller":true` |
+| `the file is older than the data you have now` | You probably chose an old file. To load it anyway, add `"allowOlder":true` |
+| `the file has fewer than 90% of the entries you have now` | The file may be damaged, so download it again. If it really shrank, add `"allowSmaller":true` |
 | `a load is already running` | Wait for the other one. If you closed the terminal, it still goes on |
 | `Task timed out` | The load took more than 15 minutes, the most that Lambda allows. Nothing was saved. Raise `memory_size` in `functions.tf`, which also gives it more CPU |
+
+**The kanji** of the words come from KANJIDIC2, a second file. Load it the same way: download `kanjidic2.xml.gz` (about 1.5 MB) from the [KANJIDIC project](https://www.edrdg.org/wiki/KANJIDIC_Project.html), upload it, and use `load_kanji`. It takes a few seconds, and `"allowOlder"` and `"allowSmaller"` work here too. Until the first load, the form for a new card shows no kanji.
+
+```bash
+operator '{"action":"load_kanji","file":"kanjidic2.xml.gz"}'   # {"sourceDate":"2026-12-28","kanji":13108,"seconds":0.6}
+```
 
 A load needs free disk for a second copy of the words, about 200 MB. The [disk alert](#alerts) warns you long before that is a problem.
 
 ## Update the dictionary
 
-Every Monday at 12:00 UTC, the workflow `tora-production-dictionary-update` downloads the newest file and loads it. It has two steps: the function `download` saves the file in the bucket, and `dictionary` loads it. A failed step is tried again after 10, 20 and 40 minutes. The licence of JMdict asks for an update at least once a month.
+Every Monday at 12:00 UTC, the workflow `tora-production-dictionary-update` downloads the newest files and loads them. It has four steps, one after another: `Download` and `Load` for the words, then `DownloadKanji` and `LoadKanji` for the kanji. The function `download` saves each file in the bucket, and `dictionary` loads it. A failed step is tried again after 10, 20 and 40 minutes. The licence of both files asks for an update at least once a month.
 
 ### Start one now
 
@@ -289,25 +295,26 @@ aws stepfunctions describe-execution --execution-arn "$RUN" --query '{status:sta
 ```
 
 - `RUNNING` for more than a few minutes means that a step failed and waits for its next try. The logs of both functions, `/aws/lambda/tora-production-download` and `/aws/lambda/tora-production-dictionary`, already show why.
-- `SUCCEEDED` has the result in `output`. With `"unchanged":true` you already had that version. Otherwise it is the same reply as in [Load the dictionary](#load-the-dictionary).
+- `SUCCEEDED` has the results in `output`, under `words` and `kanji`. With `"unchanged":true` you already had that version. Otherwise it is the same reply as in [Load the dictionary](#load-the-dictionary).
 - `FAILED` has the message in `cause`. An `error` of `LoadRefused` means that the file broke a rule, so it was not tried again.
-- `TIMED_OUT` means that the whole run took more than 4 hours. Start it again, and read the logs if that happens twice.
+- `TIMED_OUT` means that the whole run took more than 8 hours. Start it again, and read the logs if that happens twice.
 
 ### Fix a failed update
 
-Nothing changed, and the old words still work. Once the cause is gone, start an update by hand.
+The step that failed changed nothing, so its old data still works. If it was one of the two for the kanji, the new words are already there. Once the cause is gone, start an update by hand.
 
 | Message | What to do |
 |---|---|
-| `the server didn't send the file: HTTP ...`, `no such host`, `connection refused` or `deadline exceeded` | EDRDG can't be reached. Try again tomorrow. If it lasts, look on the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) for a new address, and change it in `edrdg.go` |
+| `the server didn't send the file: HTTP ...`, `no such host`, `connection refused` or `deadline exceeded` | EDRDG can't be reached. Try again tomorrow. If it lasts, look on the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) or the [KANJIDIC project](https://www.edrdg.org/wiki/KANJIDIC_Project.html) for a new address, and change it in `edrdg.go` |
 | `the server sent us to another address` | The file has moved. Check the new address yourself before you put it in `edrdg.go`: it decides what every user reads |
 | `the downloaded file is damaged` | Start it again. If it stays, download the file yourself and look at it |
-| `the file is too large` | It has more than 50 MB, where 11 is normal. Look at it before you raise `MaxFileBytes` |
+| `the file is too large` | It has more than 50 MB, where 11 is normal for the words and 1.5 for the kanji. Look at it before you raise `MaxFileBytes` |
 | `save ... in the dictionary bucket` | The right to add files is missing: run `terraform plan` |
 | `check that a file with this name is there` | The file is gone from the bucket, or the right to read it is missing. Start it again, then run `terraform plan` |
-| `the file is older than the dictionary you have now` | EDRDG went back to an earlier version, or you loaded a newer file by hand. Wait for the next one |
-| `the file has fewer than 90% of the words you have now` | Look at the file. If it really shrank, load it by hand with `"allowSmaller":true`. An update can never skip this check |
-| `not a JMdict file`, `the file doesn't say when it was created`, `the file ends before </JMdict>` or `the file has no words` | The file is broken, or its format changed. Wait for the next one. If it stays, the reader in `internal/dictionary/infrastructure/jmdict` needs a change |
+| `the file is older than the data you have now` | EDRDG went back to an earlier version, or you loaded a newer file by hand. Wait for the next one |
+| `the file has fewer than 90% of the entries you have now` | Look at the file. If it really shrank, load it by hand with `"allowSmaller":true`. An update can never skip this check |
+| `not a JMdict file`, `the file doesn't say when it was created`, `the file ends before </JMdict>` or `the file has no entries` | The file is broken, or its format changed. Wait for the next one. If it stays, the reader in `internal/dictionary/infrastructure/jmdict` needs a change |
+| `not a KANJIDIC2 file`, `the kanji file doesn't say when it was created` or `the file ends before </kanjidic2>` | The same for the kanji file. Its reader is in `internal/dictionary/infrastructure/kanjidic` |
 | `a load is already running` | Another load was still busy after four tries. Wait for it, then start again |
 | `Task timed out` or `States.Timeout` | See the same message in [Load the dictionary](#load-the-dictionary) |
 | `this function only applies migrations` or `exec: "/download"` | The functions still run an image from before this feature: deploy |
@@ -336,6 +343,8 @@ Once, for a site from before this feature. Do it all on one day, and not shortly
 3. [Save the settings as secrets](#connect-github) again. There are 10 names now.
 4. Deploy.
 5. Run the daily check from above once, then start an update and read how it ended.
+
+**For a site that already updates the words**, the kanji are two more steps. Deploy first, and apply Terraform after that, not shortly before Monday 12:00 UTC: an old `download` ignores which file it should get, and would fetch the words again. Then start an update and read how it ended.
 
 ### Turn it off
 

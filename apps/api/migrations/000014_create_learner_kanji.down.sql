@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS card_kanji;
+DROP TABLE IF EXISTS learner_kanji;
+ALTER TABLE cards DROP COLUMN IF EXISTS kanji_word;

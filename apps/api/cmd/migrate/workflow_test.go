@@ -41,12 +41,15 @@ type retrier struct {
 }
 
 type state struct {
+	Next           string
+	End            bool
 	Arguments      struct{ Payload map[string]string }
 	TimeoutSeconds int
 	Retry          []retrier
 }
 
 type workflow struct {
+	StartAt        string
 	TimeoutSeconds int
 	States         map[string]state
 }
@@ -83,7 +86,20 @@ func (s state) waits(t *testing.T, errorName string) []time.Duration {
 	return nil
 }
 
-// covers: spec 0009 AC-4
+// covers: spec 0010 AC-18. The words come first, so a problem with the kanji can't
+// stop them.
+func TestWorkflow_LoadsTheWordsAndThenTheKanji(t *testing.T) {
+	w := readWorkflow(t)
+	var order []string
+	for name := w.StartAt; name != "" && len(order) <= len(w.States); name = w.States[name].Next {
+		order = append(order, name)
+	}
+	if want := []string{"Download", "Load", "DownloadKanji", "LoadKanji"}; !slices.Equal(order, want) || !w.States["LoadKanji"].End {
+		t.Errorf("the steps are %v, want %v", order, want)
+	}
+}
+
+// covers: spec 0009 AC-4, spec 0010 AC-18
 func TestWorkflow_TriesAgain(t *testing.T) {
 	states := readWorkflow(t).States
 	threeTimes := []time.Duration{10 * time.Minute, 20 * time.Minute, 40 * time.Minute}
@@ -94,6 +110,9 @@ func TestWorkflow_TriesAgain(t *testing.T) {
 	}{
 		{"a failed download", "Download", "wrapError", threeTimes},
 		{"a failed load", "Load", "errorString", threeTimes},
+		{"a failed download of the kanji", "DownloadKanji", "wrapError", threeTimes},
+		{"a failed load of the kanji", "LoadKanji", "errorString", threeTimes},
+		{"a refused kanji file", "LoadKanji", reflect.TypeFor[LoadRefused]().Name(), nil},
 		{"a step that takes too long", "Load", "States.Timeout", threeTimes},
 		// The name of the Go type, because Lambda reports that one.
 		{"a refused file", "Load", reflect.TypeFor[LoadRefused]().Name(), nil},
@@ -131,31 +150,42 @@ func TestWorkflow_HasTimeForEveryTry(t *testing.T) {
 	}
 }
 
-// covers: spec 0009 AC-1, AC-5
-func TestWorkflow_SendsAnEventThatLoads(t *testing.T) {
-	payload := readWorkflow(t).States["Load"].Arguments.Payload
-	if payload["file"] != "{% $states.input.file %}" {
-		t.Fatalf("file = %q, want the one from the step before", payload["file"])
-	}
-	payload["file"] = "updates/a.gz" // as Step Functions fills it in
-
-	var got string
-	h := handler{
-		mode: modeDictionary,
-		loadDictionary: func(_ context.Context, file string, options services.LoadOptions) (*services.LoadResult, error) {
-			if options != (services.LoadOptions{SkipUnchanged: true}) {
-				t.Errorf("options = %+v, want every check on", options)
+// covers: spec 0009 AC-1, AC-5, spec 0010 AC-18
+func TestWorkflow_SendsEventsThatLoad(t *testing.T) {
+	for step, want := range map[string]string{"Load": "words updates/a.gz", "LoadKanji": "kanji updates/a.gz"} {
+		t.Run(step, func(t *testing.T) {
+			payload := readWorkflow(t).States[step].Arguments.Payload
+			if payload["file"] != "{% $states.input.file %}" {
+				t.Fatalf("file = %q, want the one from the step before", payload["file"])
 			}
-			got = file
-			return loaded(), nil
-		},
-		countCardsWithoutEntry: func(context.Context) (int, error) { return 0, nil },
-	}
-	if _, err := h.handle(context.Background(), toEvent(t, payload)); err != nil {
-		t.Fatal(err)
-	}
-	if got != "updates/a.gz" {
-		t.Errorf("loaded %q", got)
+			payload["file"] = "updates/a.gz" // as Step Functions fills it in
+
+			var got string
+			record := func(dictionary, file string, options services.LoadOptions) {
+				if options != (services.LoadOptions{SkipUnchanged: true}) {
+					t.Errorf("options = %+v, want every check on", options)
+				}
+				got = dictionary + " " + file
+			}
+			h := handler{
+				mode: modeDictionary,
+				loadDictionary: func(_ context.Context, file string, options services.LoadOptions) (*services.LoadResult, error) {
+					record("words", file, options)
+					return loaded(), nil
+				},
+				loadKanji: func(_ context.Context, file string, options services.LoadOptions) (*services.KanjiLoadResult, error) {
+					record("kanji", file, options)
+					return loadedKanji(), nil
+				},
+				countCardsWithoutEntry: func(context.Context) (int, error) { return 0, nil },
+			}
+			if _, err := h.handle(context.Background(), toEvent(t, payload)); err != nil {
+				t.Fatal(err)
+			}
+			if got != want {
+				t.Errorf("loaded %q, want %q", got, want)
+			}
+		})
 	}
 }
 

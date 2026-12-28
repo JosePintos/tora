@@ -11,6 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimLearnerKanji = `-- name: ClaimLearnerKanji :one
+INSERT INTO learner_kanji (user_id, kanji) VALUES ($1, $2)
+ON CONFLICT (user_id, kanji) DO UPDATE SET kanji = EXCLUDED.kanji
+RETURNING card_id
+`
+
+type ClaimLearnerKanjiParams struct {
+	UserID pgtype.UUID
+	Kanji  string
+}
+
+// The update changes nothing. It locks the row, so a second save of the same
+// kanji waits here and then sees the card that the first one made.
+func (q *Queries) ClaimLearnerKanji(ctx context.Context, arg ClaimLearnerKanjiParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, claimLearnerKanji, arg.UserID, arg.Kanji)
+	var card_id pgtype.UUID
+	err := row.Scan(&card_id)
+	return card_id, err
+}
+
 const countCardsByDecks = `-- name: CountCardsByDecks :many
 SELECT deck_id, COUNT(*)::int AS card_count
 FROM cards
@@ -81,10 +101,10 @@ func (q *Queries) CountCardsByEntry(ctx context.Context) ([]CountCardsByEntryRow
 }
 
 const createCard = `-- name: CreateCard :one
-INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id, kanji_word)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (deck_id, request_id) DO UPDATE SET request_id = EXCLUDED.request_id
-RETURNING id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+RETURNING id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 `
 
 type CreateCardParams struct {
@@ -96,6 +116,7 @@ type CreateCardParams struct {
 	CreatedAt         pgtype.Timestamptz
 	RequestID         pgtype.UUID
 	DictionaryEntryID pgtype.Int4
+	KanjiWord         string
 }
 
 // A repeat of a request returns the card that the first one created. One
@@ -111,6 +132,7 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		arg.CreatedAt,
 		arg.RequestID,
 		arg.DictionaryEntryID,
+		arg.KanjiWord,
 	)
 	var i Card
 	err := row.Scan(
@@ -122,8 +144,16 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.RequestID,
 		&i.Reading,
 		&i.DictionaryEntryID,
+		&i.KanjiWord,
 	)
 	return i, err
+}
+
+type CreateCardKanjiParams struct {
+	CardID   pgtype.UUID
+	Position int32
+	Kanji    string
+	Reading  string
 }
 
 const deleteCard = `-- name: DeleteCard :execrows
@@ -141,8 +171,17 @@ func (q *Queries) DeleteCard(ctx context.Context, id pgtype.UUID) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const deleteCardKanji = `-- name: DeleteCardKanji :exec
+DELETE FROM card_kanji WHERE card_id = $1
+`
+
+func (q *Queries) DeleteCardKanji(ctx context.Context, cardID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCardKanji, cardID)
+	return err
+}
+
 const getCardByID = `-- name: GetCardByID :one
-SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 FROM cards
 WHERE id = $1
 `
@@ -159,12 +198,13 @@ func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error)
 		&i.RequestID,
 		&i.Reading,
 		&i.DictionaryEntryID,
+		&i.KanjiWord,
 	)
 	return i, err
 }
 
 const listCardsByDeck = `-- name: ListCardsByDeck :many
-SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 FROM cards
 WHERE deck_id = $1
 ORDER BY created_at ASC, id ASC
@@ -189,6 +229,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID pgtype.UUID) ([]Ca
 			&i.RequestID,
 			&i.Reading,
 			&i.DictionaryEntryID,
+			&i.KanjiWord,
 		); err != nil {
 			return nil, err
 		}
@@ -201,7 +242,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID pgtype.UUID) ([]Ca
 }
 
 const listCardsByDecks = `-- name: ListCardsByDecks :many
-SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 FROM cards
 WHERE deck_id = ANY($1::uuid[])
 ORDER BY deck_id, created_at ASC, id ASC
@@ -227,6 +268,7 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 			&i.RequestID,
 			&i.Reading,
 			&i.DictionaryEntryID,
+			&i.KanjiWord,
 		); err != nil {
 			return nil, err
 		}
@@ -239,7 +281,7 @@ func (q *Queries) ListCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) (
 }
 
 const listCardsByIDs = `-- name: ListCardsByIDs :many
-SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 FROM cards
 WHERE id = ANY($1::uuid[])
 `
@@ -263,6 +305,7 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 			&i.RequestID,
 			&i.Reading,
 			&i.DictionaryEntryID,
+			&i.KanjiWord,
 		); err != nil {
 			return nil, err
 		}
@@ -275,10 +318,10 @@ func (q *Queries) ListCardsByIDs(ctx context.Context, ids []pgtype.UUID) ([]Card
 }
 
 const listCardsForWords = `-- name: ListCardsForWords :many
-SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 FROM cards
 WHERE deck_id = ANY($1::uuid[])
-  AND (dictionary_entry_id = ANY($2::int[]) OR front = ANY($3::text[]))
+  AND (dictionary_entry_id = ANY($2::int[]) OR (front = ANY($3::text[]) AND kanji_word = ''))
 `
 
 type ListCardsForWordsParams struct {
@@ -288,7 +331,8 @@ type ListCardsForWordsParams struct {
 }
 
 // The cards in these decks that are linked to one of the dictionary entries, or
-// have one of the fronts. The deck index limits what it reads, so the two other
+// have one of the fronts. The front of a kanji card doesn't count, because it
+// stands for the kanji and not for a word. The deck index limits what it reads, so the two other
 // conditions need no index of their own.
 func (q *Queries) ListCardsForWords(ctx context.Context, arg ListCardsForWordsParams) ([]Card, error) {
 	rows, err := q.db.Query(ctx, listCardsForWords, arg.DeckIds, arg.EntryIds, arg.Fronts)
@@ -308,6 +352,7 @@ func (q *Queries) ListCardsForWords(ctx context.Context, arg ListCardsForWordsPa
 			&i.RequestID,
 			&i.Reading,
 			&i.DictionaryEntryID,
+			&i.KanjiWord,
 		); err != nil {
 			return nil, err
 		}
@@ -319,13 +364,75 @@ func (q *Queries) ListCardsForWords(ctx context.Context, arg ListCardsForWordsPa
 	return items, nil
 }
 
+const listLearnerKanji = `-- name: ListLearnerKanji :many
+SELECT kanji, card_id FROM learner_kanji
+WHERE user_id = $1 AND kanji = ANY($2::text[])
+`
+
+type ListLearnerKanjiParams struct {
+	UserID pgtype.UUID
+	Kanji  []string
+}
+
+type ListLearnerKanjiRow struct {
+	Kanji  string
+	CardID pgtype.UUID
+}
+
+func (q *Queries) ListLearnerKanji(ctx context.Context, arg ListLearnerKanjiParams) ([]ListLearnerKanjiRow, error) {
+	rows, err := q.db.Query(ctx, listLearnerKanji, arg.UserID, arg.Kanji)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLearnerKanjiRow
+	for rows.Next() {
+		var i ListLearnerKanjiRow
+		if err := rows.Scan(&i.Kanji, &i.CardID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCardFront = `-- name: LockCardFront :one
+SELECT front FROM cards WHERE id = $1 FOR UPDATE
+`
+
+// The lock keeps the front the same until the transaction ends.
+func (q *Queries) LockCardFront(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockCardFront, id)
+	var front string
+	err := row.Scan(&front)
+	return front, err
+}
+
+const setLearnerKanjiCard = `-- name: SetLearnerKanjiCard :exec
+UPDATE learner_kanji SET card_id = $1 WHERE user_id = $2 AND kanji = $3
+`
+
+type SetLearnerKanjiCardParams struct {
+	CardID pgtype.UUID
+	UserID pgtype.UUID
+	Kanji  string
+}
+
+func (q *Queries) SetLearnerKanjiCard(ctx context.Context, arg SetLearnerKanjiCardParams) error {
+	_, err := q.db.Exec(ctx, setLearnerKanjiCard, arg.CardID, arg.UserID, arg.Kanji)
+	return err
+}
+
 const updateCard = `-- name: UpdateCard :one
 UPDATE cards
 SET front   = $1,
     back    = $2,
     reading = COALESCE($3::text, reading)
 WHERE id = $4
-RETURNING id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id
+RETURNING id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 `
 
 type UpdateCardParams struct {
@@ -354,6 +461,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		&i.RequestID,
 		&i.Reading,
 		&i.DictionaryEntryID,
+		&i.KanjiWord,
 	)
 	return i, err
 }

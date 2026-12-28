@@ -1,6 +1,7 @@
-// Command download is the AWS Lambda function that saves the newest JMdict file in
-// the dictionary bucket. The weekly update runs it first, and then cmd/migrate
-// loads the file (docs/specs/_root/0009-dictionary-updates).
+// Command download is the AWS Lambda function that saves the newest JMdict or
+// KANJIDIC2 file in the dictionary bucket. The weekly update runs it for each of
+// them, and then cmd/migrate loads the file (docs/specs/_root/0009-dictionary-updates
+// and 0010-kanji-before-words).
 //
 // It has internet access, so it must never get the settings of the database. It
 // connects its adapters itself, because bootstrap must not import s3file.
@@ -8,6 +9,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -21,14 +23,30 @@ import (
 // bucketSetting is the name of the setting in infrastructure/production/functions.tf.
 const bucketSetting = "DICTIONARY_BUCKET"
 
+var errUnknownDictionary = errors.New("dictionary must be words or kanji")
+
+// event only picks one of two fixed files, so nothing that a caller sends can
+// change where a file comes from.
+type event struct {
+	Dictionary string `json:"dictionary"` // left out: words
+}
+
 type result struct {
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
 }
 
-// handle takes no event, so nothing that a caller sends can change what it does.
-func handle(service *services.DownloadService) func(context.Context) (*result, error) {
-	return func(ctx context.Context) (*result, error) {
+func handle(words, kanji *services.DownloadService) func(context.Context, event) (*result, error) {
+	return func(ctx context.Context, e event) (*result, error) {
+		var service *services.DownloadService
+		switch e.Dictionary {
+		case "", "words":
+			service = words
+		case "kanji":
+			service = kanji
+		default:
+			return nil, errUnknownDictionary
+		}
 		saved, err := service.Download(ctx)
 		if err != nil {
 			return nil, err
@@ -43,5 +61,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, bucketSetting+" must be set")
 		os.Exit(1)
 	}
-	lambda.Start(handle(services.NewDownloadService(edrdg.New(), s3file.Bucket(bucket), clock.System{})))
+	files, now := s3file.Bucket(bucket), clock.System{}
+	lambda.Start(handle(
+		services.NewDownloadService(edrdg.NewWords(), services.WordsFile, files, now),
+		services.NewDownloadService(edrdg.NewKanji(), services.KanjiFile, files, now),
+	))
 }

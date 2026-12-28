@@ -1,5 +1,5 @@
 // Command browserdb gives the browser test a database with every migration
-// applied, no users, and the sample dictionary. It drops the one from the last
+// applied, no users, and the samples of the dictionary and its kanji. It drops the one from the last
 // run.
 //
 // The address is fixed and local, and no setting or .env changes it, so it can
@@ -16,6 +16,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/kanjidic"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
 	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	"github.com/JosePintos/tora/apps/api/migrations"
@@ -113,5 +114,16 @@ func loadDictionary(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load the sample dictionary: %w", err)
 	}
-	return result.Warning
+	if result.Warning != nil {
+		return result.Warning
+	}
+
+	kanji, err := kanjidic.New(dictionary.KanjiSample())
+	if err != nil {
+		return fmt.Errorf("read the sample kanji: %w", err)
+	}
+	if _, err := bootstrap.NewKanjiLoader(db, clock.System{}).Load(ctx, kanji, services.LoadOptions{}); err != nil {
+		return fmt.Errorf("load the sample kanji: %w", err)
+	}
+	return nil
 }

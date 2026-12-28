@@ -65,6 +65,13 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
 
    It also refuses a file that is older than the data you have, or that holds fewer than 90% of its words. To load one anyway, put `-allow-older` or `-allow-smaller` before the path.
 
+   For the kanji of each word, also load `kanjidic2.xml.gz` (about 1.5 MB) from the [KANJIDIC project](https://www.edrdg.org/wiki/KANJIDIC_Project.html). It takes a second, and has the same limits and flags. The last command loads nothing: it measures how many words Tora can split by their kanji, and shows 100 examples.
+
+   ```bash
+   go run ./cmd/dictionary -kanji <path to kanjidic2.xml.gz>
+   go run ./cmd/dictionary -check-splits
+   ```
+
 GraphQL is served at `POST http://localhost:8080/query`. To call authenticated operations, send `Authorization: Bearer <token>` with the token returned by the `login` mutation.
 
 ## Settings
@@ -82,7 +89,7 @@ In production the server refuses to start when a needed setting is missing or a 
 
 ## Container images
 
-The `Dockerfile` builds two images for AWS Lambda: `api` (the server) and `migrate` (`cmd/migrate`, with the SQL files embedded, and `cmd/download`, which fetches the dictionary file). The infrastructure is in [`infrastructure/`](../../infrastructure).
+The `Dockerfile` builds two images for AWS Lambda: `api` (the server) and `migrate` (`cmd/migrate`, with the SQL files embedded, and `cmd/download`, which fetches the dictionary files). The infrastructure is in [`infrastructure/`](../../infrastructure).
 
 ```bash
 docker buildx build --platform linux/arm64 --provenance=false --target api -t tora-api .

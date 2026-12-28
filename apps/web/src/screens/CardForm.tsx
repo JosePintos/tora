@@ -36,6 +36,10 @@ type Props = {
   title: string
   // Shown below the title.
   note?: ReactNode
+  // Shown between Back and the button, for the text that Front has now.
+  belowBack?: (front: string) => ReactNode
+  // Why Front can't change. Without it, it can.
+  frontLocked?: string
   // An edit form is inside the list, so its heading is one level lower.
   headingLevel?: 2 | 3
   initial: Pick<Card, 'front' | 'back' | 'reading'>
@@ -59,6 +63,8 @@ export function CardForm({
   ref,
   title,
   note,
+  belowBack,
+  frontLocked,
   headingLevel = 2,
   initial,
   submitLabel,
@@ -86,6 +92,7 @@ export function CardForm({
   // The field where Enter went down to add a line, until you let go.
   const addingLines = useRef<EventTarget | null>(null)
   const frontId = useId()
+  const lockedId = useId()
   const readingId = useId()
   const readingHintId = useId()
   const backId = useId()
@@ -137,15 +144,21 @@ export function CardForm({
     else frontRef.current?.focus()
   }
 
-  // Enter alone adds a line, as in any text area.
-  function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.altKey) return
+  // Enter alone adds a line, as in any text area. In a radio button it would send
+  // the form, so there it does nothing.
+  function handleSendKeys(event: KeyboardEvent<HTMLFormElement>) {
+    const inField = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement
+    if (event.key !== 'Enter' || !inField) return
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+      if (event.target instanceof HTMLInputElement) event.preventDefault()
+      return
+    }
     event.preventDefault()
     // While a Japanese keyboard is composing, Enter confirms the word. Safari
     // reports that only with the old key code 229.
     if (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229) return
     // Not our own handler, so the browser still checks for empty fields.
-    event.currentTarget.form?.requestSubmit()
+    event.currentTarget.requestSubmit()
   }
 
   // A held Enter keeps adding lines only in the field where you pressed it. One
@@ -166,7 +179,10 @@ export function CardForm({
       ref={formRef}
       className={styles.form}
       onSubmit={handleSubmit}
-      onKeyDown={handleHeldEnter}
+      onKeyDown={(event) => {
+        handleSendKeys(event)
+        handleHeldEnter(event)
+      }}
       onKeyUp={(e) => {
         if (e.key === 'Enter') addingLines.current = null
       }}
@@ -184,15 +200,20 @@ export function CardForm({
           lang="ja"
           required
           rows={2}
-          autoFocus={autoFocus}
-          readOnly={submitting}
+          aria-describedby={frontLocked && lockedId}
+          autoFocus={autoFocus && !frontLocked}
+          readOnly={submitting || frontLocked !== undefined}
           value={front}
           onChange={(e) => {
             setFront(e.target.value)
             onEdit?.({ front: e.target.value, reading, back })
           }}
-          onKeyDown={handleKey}
         />
+        {frontLocked && (
+          <p id={lockedId} className={styles.hint}>
+            {frontLocked}
+          </p>
+        )}
       </div>
       {/* The API checks that it is kana, and its message shows below. */}
       <div className={fields.field}>
@@ -205,13 +226,13 @@ export function CardForm({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          autoFocus={autoFocus && frontLocked !== undefined}
           readOnly={submitting}
           value={reading}
           onChange={(e) => {
             setReading(e.target.value)
             onEdit?.({ front, reading: e.target.value, back })
           }}
-          onKeyDown={handleKey}
         />
         <p id={readingHintId} className={styles.hint}>
           In kana, such as <span lang="ja">ねこ</span>.
@@ -229,9 +250,9 @@ export function CardForm({
             setBack(e.target.value)
             onEdit?.({ front, reading, back: e.target.value })
           }}
-          onKeyDown={handleKey}
         />
       </div>
+      {belowBack?.(front)}
       {error && (
         <p role="alert" className={fields.error}>
           {error}

@@ -30,12 +30,25 @@ type SearchResult struct {
 	// HasMore is true when more words match than the ones in Words.
 	HasMore bool
 	Words   []Word
+	// KanjiSourceDate is the date of the kanji data. Nil when none is loaded.
+	KanjiSourceDate *time.Time
+	// Kanji are the kanji of all parts, each one once. One that the kanji
+	// dictionary lacks has only its literal.
+	Kanji []domain.Kanji
 }
 
 // Word is an entry with the ways to write it, best first for the search.
 type Word struct {
 	Entry *domain.Entry
-	Forms []domain.Form
+	Forms []Form
+}
+
+// Form is one way to write a word, with how its kanji sound.
+type Form struct {
+	domain.Form
+	// Parts is empty for a front without kanji. Nil when the word can't be split,
+	// or no kanji data is loaded.
+	Parts []domain.Part
 }
 
 // Search finds the words that text is, or starts.
@@ -61,11 +74,51 @@ func (s *DictionaryService) Search(ctx context.Context, text string) (*SearchRes
 		SourceDate: found.SourceDate,
 		HasMore:    len(found.Entries) > MaxSearchResults,
 		Words:      make([]Word, len(entries)),
+
+		KanjiSourceDate: found.KanjiSourceDate,
 	}
 	for i, entry := range entries {
-		result.Words[i] = Word{Entry: entry, Forms: entry.Forms(key)}
+		result.Words[i] = Word{Entry: entry, Forms: splitForms(entry.Forms(key), found)}
 	}
+	result.Kanji = kanjiOf(result.Words, found.Kanji)
 	return result, nil
+}
+
+func splitForms(forms []domain.Form, found ports.Found) []Form {
+	split := make([]Form, len(forms))
+	for i, form := range forms {
+		split[i].Form = form
+		switch {
+		case found.KanjiSourceDate == nil:
+		case form.Reading == "":
+			split[i].Parts = []domain.Part{} // The front is kana.
+		default:
+			if parts, ok := domain.SplitReading(form.Front, form.Reading, found.Kanji); ok {
+				split[i].Parts = parts
+			}
+		}
+	}
+	return split
+}
+
+// kanjiOf returns the kanji of all parts, in the order they first appear.
+func kanjiOf(words []Word, known map[string]domain.Kanji) []domain.Kanji {
+	var kanji []domain.Kanji
+	seen := map[string]bool{}
+	for _, word := range words {
+		for _, form := range word.Forms {
+			for _, part := range form.Parts {
+				if seen[part.Kanji] {
+					continue
+				}
+				seen[part.Kanji] = true
+				found := known[part.Kanji]
+				found.Literal = part.Kanji
+				kanji = append(kanji, found)
+			}
+		}
+	}
+	return kanji
 }
 
 // EntryExists tells whether the dictionary has an entry with this number now. A

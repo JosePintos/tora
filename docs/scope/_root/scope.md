@@ -35,7 +35,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 16 | Reading on cards | Web slice 4 | done |
 | 17 | Look up and save a word | Word slice 1 | done |
 | 18 | Dictionary updates | Word slice 1 | done |
-| 19 | Kanji before words | Word slice 2 | planned |
+| 19 | Kanji before words | Word slice 2 | in-progress |
 | 20 | Write your stories | Word slice 3 | planned |
 | 21 | Stories while you study | Word slice 3 | planned |
 | 22 | Words that share a kanji | Word slice 4 | planned |
@@ -241,10 +241,17 @@ Keep the dictionary current. The EDRDG licence asks for a regular update, at lea
 
 ## Word slice 2: The learning path
 
-### 19. Kanji before words · needs a decision
+### 19. Kanji before words · in-progress
 Learn the parts, then the word. Saving a word offers cards for its kanji, placed just before it. Already decided: one card for each kanji, no locked words, and you can skip a kanji you know. Tora also suggests which reading each kanji has in the word, and you can correct it. The source for those suggestions is open, and so is how changed sounds are matched, such as `かみ` in `手紙` (`てがみ`). One effect to know about: a word with two new kanji uses 3 of your 20 new cards for the day. Builds on feature 17.
-**Done when:** saving `世間` adds `世`, `間` and `世間`, and Study offers them in that order; saving `世界` later does not add `世` again; a skipped kanji counts as known and is not offered again; a kanji card asks for its meaning and for the reading in the word that brought it in.
-- [ ] Design it (spec): `/architect kanji before words`
+**Done when:** saving `世間` adds `世`, `間` and `世間`, and Study offers them in that order; saving `世界` later does not add `世` again; a skipped kanji counts as known and is not offered again; a kanji card asks for its meaning and for the reading in the word that brought it in. spec [0010](../../specs/_root/0010-kanji-before-words/index.md). code in `apps/api/internal/dictionary/`, `apps/api/internal/card/`, `apps/web/src/screens/`
+- [x] Design it (spec): `/architect kanji before words`
+- [ ] Build it: `/develop kanji before words`
+  - [x] Load the kanji data, split readings, and measure how good the splits are (AC-4, AC-17, AC-18)
+  - [x] Save 世間 with its kanji and study them in order, from the form to the database (AC-1, AC-8 to AC-12, AC-16, AC-19, AC-20)
+  - [x] Add the choices and the odd cases (AC-2 to AC-10, AC-12 to AC-15)
+  - [ ] Prove it in the browser test, add the kanji to the weekly update, release and measure (AC-18 to AC-21)
+- [ ] Verify it: `/check verify kanji before words`
+- [ ] Test it: `/test kanji before words`
 
 ## Word slice 3: Your stories
 
@@ -294,6 +301,7 @@ Out of scope for the current build pass, kept so the plan stays honest.
 - **Exact return time after a reload**: a new API field, such as the next due time in `studyStats` · from spec 0003
 - **Make an answer safe to repeat**: a lost reply to `answerCard` can record a second review, so the web client never repeats it. Use the request ID idea from card management · needs a decision · from spec 0006
 - **Filter for cards without a reading**: list them, so you can fill in old cards. Only if editing them one by one gets tedious · from spec 0007
+- **Split a word yourself**: type the reading of each kanji when Tora can't split the word. Only if it happens often with words you meet · from spec 0010
 - **Public demo**: let visitors try Tora while registration is closed · needs a decision
 
 ## Legend

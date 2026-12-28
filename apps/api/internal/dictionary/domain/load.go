@@ -8,9 +8,9 @@ import (
 
 // Why a load is refused. Only the owner's private commands show these.
 var (
-	ErrNoEntries = errors.New("the file has no words")
-	ErrTooSmall  = errors.New("the file has fewer than 90% of the words you have now")
-	ErrOlder     = errors.New("the file is older than the dictionary you have now")
+	ErrNoEntries = errors.New("the file has no entries")
+	ErrTooSmall  = errors.New("the file has fewer than 90% of the entries you have now")
+	ErrOlder     = errors.New("the file is older than the data you have now")
 )
 
 // ErrUnchanged stops a load of the version that is already there. It isn't a

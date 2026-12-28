@@ -90,7 +90,7 @@ resource "aws_cloudwatch_metric_alarm" "database_disk" {
 # time. AWS counts the last case apart, so this adds the two.
 resource "aws_cloudwatch_metric_alarm" "dictionary_update_failed" {
   alarm_name        = "${local.name}-dictionary-update-failed"
-  alarm_description = "The weekly dictionary update failed. The old words still work. What to do: infrastructure/README.md, Update the dictionary"
+  alarm_description = "The weekly dictionary update failed. Searches still work. What to do: infrastructure/README.md, Update the dictionary"
 
   evaluation_periods  = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"

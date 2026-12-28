@@ -20,6 +20,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/kanjidic"
 	"github.com/JosePintos/tora/apps/api/internal/platform/config"
 	"github.com/JosePintos/tora/apps/api/internal/platform/dbadmin"
 	"github.com/aws/aws-lambda-go/lambda"
@@ -74,6 +75,9 @@ func TestHandle(t *testing.T) {
 		{name: "migrate refuses measure_dictionary", event: `{"action":"measure_dictionary"}`, wantErr: errOperatorOnly},
 		{name: "migrate refuses update_dictionary", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, wantErr: errOperatorOnly},
 
+		{name: "migrate refuses load_kanji", event: `{"action":"load_kanji","file":"kanjidic2.xml.gz"}`, wantErr: errOperatorOnly},
+		{name: "migrate refuses update_kanji", event: `{"action":"update_kanji","file":"updates/a.gz"}`, wantErr: errOperatorOnly},
+
 		{name: "status", operator: true, event: `{"action":"status"}`, want: `{"version":7,"dirty":true}`, wantCall: "status"},
 		{name: "force", operator: true, event: `{"action":"force","version":6}`, want: `{"version":6}`, wantCall: "force"},
 		{name: "force to nothing applied", operator: true, event: `{"action":"force","version":0}`, want: `{"version":0}`, wantCall: "force"},
@@ -87,6 +91,12 @@ func TestHandle(t *testing.T) {
 		{name: "load_dictionary allows older, and reports a failure", operator: true, event: `{"action":"load_dictionary","file":"a","allowOlder":true}`,
 			adminErr: errDatabase, wantErr: errDatabase, wantCall: "load a {AllowSmaller:false AllowOlder:true SkipUnchanged:false}"},
 		{name: "load_dictionary without a file", operator: true, event: `{"action":"load_dictionary"}`, wantErr: errFileMissing},
+		{name: "load_kanji", operator: true, event: `{"action":"load_kanji","file":"k.gz"}`,
+			want: `{"sourceDate":"2026-12-28","kanji":13108,"seconds":1.5}`, wantCall: "kanji k.gz {AllowSmaller:false AllowOlder:false SkipUnchanged:false}"},
+		{name: "load_kanji allows smaller and older, and reports a failure", operator: true, event: `{"action":"load_kanji","file":"k","allowSmaller":true,"allowOlder":true}`,
+			adminErr: errDatabase, wantErr: errDatabase, wantCall: "kanji k {AllowSmaller:true AllowOlder:true SkipUnchanged:false}"},
+		{name: "load_kanji without a file", operator: true, event: `{"action":"load_kanji"}`, wantErr: errFileMissing},
+		{name: "operator refuses update_kanji", operator: true, event: `{"action":"update_kanji","file":"updates/a.gz"}`, wantErr: errUnknownAction},
 		{name: "measure_dictionary", operator: true, event: `{"action":"measure_dictionary"}`,
 			want: `{"searches":1000,"p50Ms":1.25,"p95Ms":20,"maxMs":90,"slowest":"し","bytes":7}`, wantCall: "measure"},
 		{name: "measure_dictionary reports a failure", operator: true, event: `{"action":"measure_dictionary"}`, adminErr: errDatabase, wantErr: errDatabase, wantCall: "measure"},
@@ -116,6 +126,10 @@ func TestHandle(t *testing.T) {
 						result.Warning = errors.New("not cleaned up")
 					}
 					return result, tt.adminErr
+				},
+				loadKanji: func(_ context.Context, file string, options services.LoadOptions) (*services.KanjiLoadResult, error) {
+					admin.calls = append(admin.calls, fmt.Sprintf("kanji %s %+v", file, options))
+					return loadedKanji(), tt.adminErr
 				},
 				measureDictionary: func(context.Context) (*services.Measurement, error) {
 					admin.calls = append(admin.calls, "measure")
@@ -187,6 +201,61 @@ func loaded() *services.LoadResult {
 		SourceDate: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
 		Replaced:   ports.Replaced{Entries: 3, Terms: 5, Skipped: 1, Bytes: 7},
 		Duration:   1500 * time.Millisecond,
+	}
+}
+
+func loadedKanji() *services.KanjiLoadResult {
+	return &services.KanjiLoadResult{
+		SourceDate: time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC),
+		Kanji:      13108,
+		Duration:   1500 * time.Millisecond,
+	}
+}
+
+// covers: spec 0010 AC-18
+func TestHandle_UpdateKanji(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		event   string
+		load    *services.KanjiLoadResult
+		want    string
+		wantErr error
+	}{
+		{name: "a new version", event: `{"action":"update_kanji","file":"updates/k.gz"}`, load: loadedKanji(),
+			want: `{"sourceDate":"2026-12-28","unchanged":false,"kanji":13108,"seconds":1.5}`},
+		{name: "unchanged", event: `{"action":"update_kanji","file":"updates/k.gz"}`,
+			load: &services.KanjiLoadResult{SourceDate: loadedKanji().SourceDate, Unchanged: true},
+			want: `{"sourceDate":"2026-12-28","unchanged":true}`},
+		{name: "load_kanji", event: `{"action":"load_kanji","file":"k"}`, wantErr: errDictionaryOnly},
+		{name: "without a file", event: `{"action":"update_kanji"}`, wantErr: errFileMissing},
+		{name: "allow smaller", event: `{"action":"update_kanji","file":"k","allowSmaller":true}`, wantErr: errChecksStayOn},
+		{name: "allow older", event: `{"action":"update_kanji","file":"k","allowOlder":true}`, wantErr: errChecksStayOn},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			didLoad := false
+			h := handler{mode: modeDictionary, loadKanji: func(_ context.Context, file string, options services.LoadOptions) (*services.KanjiLoadResult, error) {
+				didLoad = true
+				if file != "updates/k.gz" || options != (services.LoadOptions{SkipUnchanged: true}) {
+					t.Errorf("loaded %q with %+v", file, options)
+				}
+				return tt.load, nil
+			}}
+			var e event
+			if err := json.Unmarshal([]byte(tt.event), &e); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := h.handle(context.Background(), e)
+
+			if !errors.Is(err, tt.wantErr) || didLoad != (tt.wantErr == nil) {
+				t.Fatalf("error = %v, loaded = %v, want %v", err, didLoad, tt.wantErr)
+			}
+			if tt.wantErr == nil {
+				if reply, err := json.Marshal(got); err != nil || string(reply) != tt.want {
+					t.Errorf("reply = %s, %v, want %s", reply, err, tt.want)
+				}
+			}
+		})
 	}
 }
 
@@ -342,6 +411,31 @@ func lambdaErrorType(t *testing.T, h handler, event string) string {
 	}
 }
 
+// covers: spec 0010 AC-18
+func TestUpdateKanji_RefusesAFileOnlyOnce(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"too small", fmt.Errorf("load: %w", domain.ErrTooSmall), true},
+		{"not KANJIDIC2", kanjidic.ErrNotKanjidic, true},
+		{"no date", kanjidic.ErrNoDate, true},
+		{"cut off", kanjidic.ErrCutOff, true},
+		{"another load runs", ports.ErrLoadRunning, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := handler{mode: modeDictionary, loadKanji: func(context.Context, string, services.LoadOptions) (*services.KanjiLoadResult, error) {
+				return nil, tt.err
+			}}
+			got := lambdaErrorType(t, h, `{"action":"update_kanji","file":"updates/k.gz"}`)
+			if (got == "LoadRefused") != tt.want {
+				t.Errorf("error type = %q, want LoadRefused: %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // covers: spec 0009 AC-4
 func TestUpdateDictionary_RefusesAFileOnlyOnce(t *testing.T) {
 	const brokenInTheMiddle = `<!DOCTYPE JMdict []><!-- JMdict created: 2026-12-01 --><JMdict>
@@ -417,6 +511,18 @@ func TestLoadDictionary_DroppedConnection(t *testing.T) {
 	var refused LoadRefused
 	if errors.As(markRefused(err), &refused) {
 		t.Errorf("%v is marked as refused, so it would never be tried again", err)
+	}
+}
+
+// covers: spec 0010 AC-18. None of these gets as far as the database.
+func TestLoadKanji_BadFile(t *testing.T) {
+	if _, err := loadKanji(&config.Config{}, "")(context.Background(), "k.gz", services.LoadOptions{}); !errors.Is(err, errBucketMissing) {
+		t.Errorf("without a bucket: error = %v, want %v", err, errBucketMissing)
+	}
+
+	fakeS3(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "<JMdict></JMdict>") })
+	if _, err := loadKanji(&config.Config{}, "words")(context.Background(), "k.gz", services.LoadOptions{}); !errors.Is(err, kanjidic.ErrNotKanjidic) {
+		t.Errorf("the words instead of the kanji: error = %v, want %v", err, kanjidic.ErrNotKanjidic)
 	}
 }
 

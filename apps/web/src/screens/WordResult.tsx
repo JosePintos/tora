@@ -1,11 +1,13 @@
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Deck } from '../api/decks'
-import type { Meaning, Word, WordForm } from '../api/dictionary'
+import type { Meaning, Word, WordForm, WordSearchResult } from '../api/dictionary'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
+import choices from '../components/Choice.module.css'
 import fields from '../components/Field.module.css'
 import type { CardTexts } from './CardForm'
+import { wordKanji } from './kanjiChoice'
 import { cardTexts, firstMeaning, glossText, savedNews, type WordLink } from './wordChoice'
 import styles from './WordResult.module.css'
 
@@ -13,6 +15,8 @@ const FIRST_MEANINGS = 5
 
 type Props = {
   word: Word
+  // The search that found it, which has the kanji of all its words.
+  found: WordSearchResult
   decks: Deck[] | undefined
   busy: boolean
   onUse: (texts: CardTexts, link: WordLink) => void
@@ -20,7 +24,7 @@ type Props = {
 
 // WordResult is one word that a search found. You choose how to write it, and
 // which of its meanings go on the card.
-export function WordResult({ word, decks, busy, onUse }: Props) {
+export function WordResult({ word, found, decks, busy, onUse }: Props) {
   const { forms, meanings } = word
   // Best first. The API never sends a word without one.
   const [suggested] = forms
@@ -60,7 +64,7 @@ export function WordResult({ word, decks, busy, onUse }: Props) {
     }
     // A new version of the dictionary can have fewer forms.
     const form = forms[chosen] ?? suggested
-    onUse(cardTexts(form, picked), { entryId: word.id, front: form.front })
+    onUse(cardTexts(form, picked), { entryId: word.id, front: form.front, kanji: wordKanji(form, found) })
   }
 
   return (
@@ -75,7 +79,7 @@ export function WordResult({ word, decks, busy, onUse }: Props) {
           <legend id={`${id}-writing`}>Writing</legend>
           <div className={styles.forms}>
             {forms.map((form, index) => (
-              <label key={index} className={styles.choice}>
+              <label key={index} className={choices.choice}>
                 <input
                   type="radio"
                   name={`${id}-form`}
@@ -97,7 +101,7 @@ export function WordResult({ word, decks, busy, onUse }: Props) {
       <fieldset ref={meaningsRef} className={styles.group} aria-labelledby={`${id}-meanings ${headingId}`}>
         <legend id={`${id}-meanings`}>Meanings</legend>
         {meanings.slice(0, shown).map((meaning, index) => (
-          <label key={index} className={styles.choice}>
+          <label key={index} className={choices.choice}>
             <input type="checkbox" checked={ticked.has(index)} onChange={(e) => tick(index, e.target.checked)} />
             <span>
               {glossText(meaning)}

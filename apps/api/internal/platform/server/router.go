@@ -29,12 +29,12 @@ import (
 // it may return: a paginated field uses the page size (pagedComplexity), and
 // a list without pagination uses UnpaginatedListEstimate (listComplexity).
 // So `{ decks { name cards { front back } } }` costs 10 × (1 + 10 × 2) = 210,
-// and a full page of 50 due cards with every field costs 1,000, exactly this
+// and a full page of 50 due cards with every field costs 1,050, exactly this
 // limit. The next field on a card or its schedule puts that page over it, so it
 // needs a decision: raise the limit, or let that page ask for less.
 // The limit fits those while rejecting amplification attacks, such as one
 // query that repeats `dueCards` or `decks { cards }` under many aliases.
-const ComplexityLimit = 1000
+const ComplexityLimit = 1050
 
 // UnpaginatedListEstimate is how many items `decks`, `cards` and `Deck.cards`
 // are assumed to return when pricing a query. They return every row (a known
@@ -47,7 +47,7 @@ const UnpaginatedListEstimate = 10
 // returns a handful of numbers, but reads all of the user's cards and schedules
 // to count them. Priced like an ordinary field, 500 aliased copies would fit in
 // one request; at this price only a few do.
-const StudyStatsCost = 200
+const StudyStatsCost = 210
 
 // CredentialsCost is the fixed price of `login` and `register`, on top of their
 // fields. Anyone can call both, and each one costs several queries (login counts
@@ -57,8 +57,12 @@ const CredentialsCost = 400
 
 // DictionarySearchCost is the fixed price of `searchDictionary`, on top of its
 // fields. One kana can match many thousands of words, which Postgres reads and
-// sorts to find the first few.
-const DictionarySearchCost = 100
+// sorts to find the first few. Then the kanji of every form are read and matched.
+const DictionarySearchCost = 105
+
+// SearchKanjiEstimate is how many kanji a search is assumed to return when pricing
+// it. The real number depends on the words that it finds.
+const SearchKanjiEstimate = 10
 
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
@@ -111,6 +115,9 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	// the entry's own row.
 	cfg.Complexity.DictionarySearch.Entries = func(childComplexity int) int {
 		return childComplexity * dictionaryservices.MaxSearchResults
+	}
+	cfg.Complexity.DictionarySearch.Kanji = func(childComplexity int) int {
+		return childComplexity * SearchKanjiEstimate
 	}
 	srv := handler.New(generated.NewExecutableSchema(cfg))
 
