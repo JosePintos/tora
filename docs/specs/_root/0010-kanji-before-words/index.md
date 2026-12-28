@@ -1,7 +1,7 @@
 # 0010. Kanji before words
 
 **Date**: 2026-12-28
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -399,7 +399,7 @@ The order follows Tracer Bullet: one word and its kanji from the file to Study f
 
 11. [x] Load the sample in `cmd/browserdb`, extend the browser test, and add KANJIDIC2 to the About page, satisfies **AC-19**, **AC-21**
 12. [x] Add `update_kanji`, `load_kanji`, the second download, the two steps of the workflow, the read only rights, and the README, satisfies **AC-18**
-13. [ ] Release with the plan above, and measure, satisfies **AC-18**, **AC-20**
+13. [x] Release with the plan above, and measure, satisfies **AC-18**, **AC-20**
 
 ## Consequences
 
