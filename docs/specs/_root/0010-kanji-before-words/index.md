@@ -293,7 +293,7 @@ Kanji in this word
 - **After a save**, the list refreshes as today and brings the kanji cards. The message can't give a number, because the API returns only the word's card.
 - **Study**: "in 世間" is part of the question, so it goes inside the `h2`, on its own line and smaller. `StudyQueue`, `Cards`, `CreateCard` and `UpdateCard` ask for `inWord`, or an edited kanji card would lose the line.
 - **Card list**: "in 世間" under the front, and in the names of the Edit and Delete buttons, so two cards `水` can be told apart. The edit form shows the front of a kanji card as read only, with a short reason.
-- **Credit**: the line under the results stays as it is. The kanji section has its own, because it can outlive the results: "Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4.0, 2026-12-28.", with the same links and `kanjiSourceDate`. The About page adds KANJIDIC2 to its statement. The project page of KANJIDIC2 has moved, so check its link before you publish.
+- **Credit**: the line under the results stays as it is. The kanji section has its own, because it can outlive the results: "Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4.0, 2026-12-28.", with the same links and `kanjiSourceDate`. The About page adds KANJIDIC2 to its statement. The project page of KANJIDIC2 has moved. Its link was checked on 2026-12-28, and works.
 
 ### Value sourcing
 
