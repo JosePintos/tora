@@ -6,11 +6,23 @@ on:
     paths:
       - "apps/api/**"
       - ".github/scripts/**" # tested in apps/api/test/deploy
+      # The tests of cmd/migrate and cmd/download read the names they share with these.
+      - "infrastructure/production/alerts.tf"
+      - "infrastructure/production/dictionary_update.asl.json"
+      - "infrastructure/production/dictionary_update.tf"
+      - "infrastructure/production/functions.tf"
+      - "apps/web/playwright.config.ts" # read by the test of cmd/browserdb
       - ".github/workflows/api.yml"
   pull_request:
     paths:
       - "apps/api/**"
       - ".github/scripts/**" # tested in apps/api/test/deploy
+      # The tests of cmd/migrate and cmd/download read the names they share with these.
+      - "infrastructure/production/alerts.tf"
+      - "infrastructure/production/dictionary_update.asl.json"
+      - "infrastructure/production/dictionary_update.tf"
+      - "infrastructure/production/functions.tf"
+      - "apps/web/playwright.config.ts" # read by the test of cmd/browserdb
       - ".github/workflows/api.yml"
   # Lets deploy.yml run these checks before it ships.
   workflow_call:

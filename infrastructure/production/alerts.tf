@@ -130,6 +130,7 @@ resource "aws_cloudwatch_metric_alarm" "dictionary_update_failed" {
 
 # The daily check logs one JSON line with the age. No default value: it would hide
 # a check that stopped.
+# A Go test compares these names with the code: apps/api/cmd/migrate/workflow_test.go.
 resource "aws_cloudwatch_log_metric_filter" "dictionary_age" {
   name           = "${local.name}-dictionary-age"
   log_group_name = aws_cloudwatch_log_group.functions["dictionary"].name
