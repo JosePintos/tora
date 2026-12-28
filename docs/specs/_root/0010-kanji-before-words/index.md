@@ -209,6 +209,7 @@ The contexts must not import each other, so the card domain has its own small `i
 | `ComplexityLimit` | 1,000 | 1,050 | One more field on 50 cards |
 | `StudyStatsCost` | 200 | 210 | At 200, five would fit in a request, and today four do |
 | `DictionarySearchCost` | 100 | 105 | At 100, ten would fit, and today nine do. A search also does more work now |
+| `KanjiInputCost` | none | 10 | `createCard` pays this for each kanji, at most 20 times. Five words with 20 kanji fit in a request, and six don't |
 
 `DictionarySearch.kanji` costs its children times 10. `parts` counts as one item, like the other lists inside an entry. Two full searches still fit in one request and three don't. Extend the cost tests, and update the comments that name 1,000.
 
