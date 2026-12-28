@@ -96,7 +96,7 @@ func TestResult_HasWhatTheWorkflowReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tt := range []struct{ state, dictionary, next string }{
-		{"Download", "", "Load"},
+		{"Download", "words", "Load"},
 		{"DownloadKanji", "kanji", "LoadKanji"},
 	} {
 		t.Run(tt.state, func(t *testing.T) {
