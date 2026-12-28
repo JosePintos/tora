@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"io"
 	"reflect"
 	"testing"
 	"time"
@@ -13,9 +14,11 @@ import (
 
 type mockKanjiStore struct {
 	ReplaceKanjiFn func(loadedAt time.Time, accept ports.Accept) (int, error)
+	source         ports.KanjiSource
 }
 
-func (m *mockKanjiStore) ReplaceKanji(_ context.Context, _ ports.KanjiSource, loadedAt time.Time, accept ports.Accept) (int, error) {
+func (m *mockKanjiStore) ReplaceKanji(_ context.Context, source ports.KanjiSource, loadedAt time.Time, accept ports.Accept) (int, error) {
+	m.source = source
 	return m.ReplaceKanjiFn(loadedAt, accept)
 }
 
@@ -55,6 +58,64 @@ func TestKanjiLoad(t *testing.T) {
 
 			if !errors.Is(err, tt.wantErr) || !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Load() = %+v, %v, want %+v, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+type listedKanji struct {
+	datedKanji
+	kanji []*domain.Kanji
+	end   error
+}
+
+func (s *listedKanji) Next() (*domain.Kanji, error) {
+	if len(s.kanji) == 0 {
+		return nil, s.end
+	}
+	next := s.kanji[0]
+	s.kanji = s.kanji[1:]
+	return next, nil
+}
+
+// covers: spec 0010 AC-18. A new format could hide every reading and keep the number
+// of kanji, and no option may let that in.
+func TestKanjiLoad_RefusesAFileWithoutReadings(t *testing.T) {
+	on := &domain.Kanji{Literal: "世", On: []string{"セ"}}
+	kun := &domain.Kanji{Literal: "間", Kun: []string{"あいだ"}}
+	none := &domain.Kanji{Literal: "界", Meanings: []string{"world"}}
+	broken := errors.New("cut off")
+	for _, tt := range []struct {
+		name  string
+		kanji []*domain.Kanji
+		end   error
+		want  error
+	}{
+		{"all have one", []*domain.Kanji{on, kun}, io.EOF, nil},
+		{"most have one", []*domain.Kanji{on, none, kun}, io.EOF, nil},
+		{"few have one", []*domain.Kanji{none, on, none}, io.EOF, domain.ErrNoReading},
+		{"a broken file keeps its own error", []*domain.Kanji{none}, broken, broken},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &mockKanjiStore{}
+			store.ReplaceKanjiFn = func(time.Time, ports.Accept) (int, error) {
+				for count := 0; ; count++ {
+					if _, err := store.source.Next(); errors.Is(err, io.EOF) {
+						return count, nil
+					} else if err != nil {
+						return 0, err
+					}
+				}
+			}
+			source := &listedKanji{kanji: tt.kanji, end: tt.end}
+
+			got, err := NewKanjiLoadService(store, &steppingClock{}).Load(context.Background(), source, LoadOptions{AllowSmaller: true, AllowOlder: true})
+
+			if !errors.Is(err, tt.want) || (got != nil) != (tt.want == nil) {
+				t.Fatalf("Load() = %+v, %v, want error %v", got, err, tt.want)
+			}
+			if got != nil && got.Kanji != len(tt.kanji) {
+				t.Errorf("loaded %d kanji, want %d", got.Kanji, len(tt.kanji))
 			}
 		})
 	}

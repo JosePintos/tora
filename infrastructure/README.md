@@ -315,6 +315,7 @@ The step that failed changed nothing, so its old data still works. If it was one
 | `the file has fewer than 90% of the entries you have now` | Look at the file. If it really shrank, load it by hand with `"allowSmaller":true`. An update can never skip this check |
 | `not a JMdict file`, `the file doesn't say when it was created`, `the file ends before </JMdict>` or `the file has no entries` | The file is broken, or its format changed. Wait for the next one. If it stays, the reader in `internal/dictionary/infrastructure/jmdict` needs a change |
 | `not a KANJIDIC2 file`, `the kanji file doesn't say when it was created` or `the file ends before </kanjidic2>` | The same for the kanji file. Its reader is in `internal/dictionary/infrastructure/kanjidic` |
+| `fewer than half of the kanji in the file have a Japanese reading` | The format of the kanji file probably changed, so the `kanjidic` reader needs a change. No option skips this check |
 | `a load is already running` | Another load was still busy after four tries. Wait for it, then start again |
 | `Task timed out` or `States.Timeout` | See the same message in [Load the dictionary](#load-the-dictionary) |
 | `this function only applies migrations` or `exec: "/download"` | The functions still run an image from before this feature: deploy |

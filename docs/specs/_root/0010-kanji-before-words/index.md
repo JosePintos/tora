@@ -253,6 +253,7 @@ RETURNING card_id;
 - **Keep** `literal`, the readings `ja_on` and `ja_kun`, and the English meanings. Leave out everything else, the SKIP codes above all: they have their own terms, which forbid commercial use.
 - **Load**: one transaction with its own lock number. Delete, copy, compare, commit. Reuse `CheckDate`, `CheckSize` and `SkipUnchanged`. About 13,100 small rows need no `VACUUM` of their own.
 - `kanjidic` has its own errors for a file that is cut off, has no date or isn't KANJIDIC2. Add them to `refusals`, so they become `LoadRefused`.
+- A file in which fewer than half of the kanji have a Japanese reading is refused too (`domain.ErrNoReading`), because its format probably changed. No option skips this check.
 
 | Function and action | Input | Result |
 |---|---|---|

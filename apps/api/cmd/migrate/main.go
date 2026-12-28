@@ -87,7 +87,7 @@ func (e LoadRefused) Unwrap() error { return e.reason }
 
 // refusals are the errors that depend only on the file and the data there is now.
 var refusals = []error{
-	domain.ErrTooSmall, domain.ErrOlder, domain.ErrNoEntries,
+	domain.ErrTooSmall, domain.ErrOlder, domain.ErrNoEntries, domain.ErrNoReading,
 	jmdict.ErrNotJMdict, jmdict.ErrNoDate, jmdict.ErrCutOff,
 	kanjidic.ErrNotKanjidic, kanjidic.ErrNoDate, kanjidic.ErrCutOff,
 }

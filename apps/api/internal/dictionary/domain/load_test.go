@@ -31,6 +31,27 @@ func TestCheckSize(t *testing.T) {
 }
 
 // covers: spec 0008 AC-17
+func TestCheckReadings(t *testing.T) {
+	for _, tt := range []struct {
+		name               string
+		kanji, withReading int
+		want               error
+	}{
+		{"all", 3, 3, nil},
+		{"exactly half", 4, 2, nil},
+		{"just under half", 5, 2, ErrNoReading},
+		{"none", 13108, 0, ErrNoReading},
+		// CheckSize refuses this one.
+		{"an empty file", 0, 0, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := CheckReadings(tt.kanji, tt.withReading); !errors.Is(err, tt.want) {
+				t.Errorf("CheckReadings(%d, %d) = %v, want %v", tt.kanji, tt.withReading, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestCheckDate(t *testing.T) {
 	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
