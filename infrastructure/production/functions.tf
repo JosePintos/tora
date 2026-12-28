@@ -117,6 +117,7 @@ resource "aws_lambda_alias" "live" {
 # All run the migrate image as the database owner. The deploy workflow may call
 # migrate, which can only move the schema forward. The weekly update may call
 # dictionary, which can only replace the dictionary. Only you may call operator.
+# A Go test checks these settings: apps/api/cmd/migrate/workflow_test.go.
 resource "aws_lambda_function" "database_task" {
   for_each = {
     migrate = {
@@ -180,6 +181,7 @@ resource "aws_lambda_function" "database_task" {
 
 # Outside the private network, so it has internet. That is why it must never get
 # the address or the password of the database.
+# A Go test checks its setting and entry point: apps/api/cmd/download/main_test.go.
 resource "aws_lambda_function" "download" {
   function_name = local.functions.download
   description   = "Downloads the newest dictionary file into the bucket"

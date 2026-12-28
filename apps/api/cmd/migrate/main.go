@@ -34,6 +34,13 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 )
 
+// Names of settings in infrastructure/production/functions.tf.
+const (
+	operatorActionsSetting   = "OPERATOR_ACTIONS"
+	dictionaryActionsSetting = "DICTIONARY_ACTIONS"
+	bucketSetting            = "DICTIONARY_BUCKET"
+)
+
 var (
 	errOperatorOnly   = errors.New("this function only applies migrations: send an empty event, or call the operator function")
 	errUnknownAction  = errors.New("action must be one of: status, force, verify, create_user, load_dictionary, measure_dictionary")
@@ -41,9 +48,9 @@ var (
 	errVersionMissing = errors.New("force needs a version")
 	errFileMissing    = errors.New("this action needs a file: the name of a file in the dictionary bucket")
 	errFileTooLarge   = fmt.Errorf("the file has more than %d MB", services.MaxFileBytes>>20)
-	errBucketMissing  = errors.New("DICTIONARY_BUCKET must be set to load a dictionary")
+	errBucketMissing  = errors.New(bucketSetting + " must be set to load a dictionary")
 	errChecksStayOn   = errors.New("update_dictionary can't switch off a check: call load_dictionary on the operator function")
-	errTwoModes       = errors.New("set OPERATOR_ACTIONS or DICTIONARY_ACTIONS, not both")
+	errTwoModes       = errors.New("set " + operatorActionsSetting + " or " + dictionaryActionsSetting + ", not both")
 )
 
 // mode is what this function may do.
@@ -437,7 +444,7 @@ func measureDictionary(cfg *config.Config) func(context.Context) (*services.Meas
 }
 
 func main() {
-	mode, err := readMode(os.Getenv("OPERATOR_ACTIONS"), os.Getenv("DICTIONARY_ACTIONS"))
+	mode, err := readMode(os.Getenv(operatorActionsSetting), os.Getenv(dictionaryActionsSetting))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -454,7 +461,7 @@ func main() {
 		mode:                   mode,
 		appPassword:            os.Getenv("APP_DB_PASSWORD"),
 		createUser:             createUser(cfg),
-		loadDictionary:         loadDictionary(cfg, os.Getenv("DICTIONARY_BUCKET")),
+		loadDictionary:         loadDictionary(cfg, os.Getenv(bucketSetting)),
 		countCardsWithoutEntry: countCardsWithoutEntry(cfg),
 		measureDictionary:      measureDictionary(cfg),
 		dictionaryAge:          dictionaryAge(cfg),

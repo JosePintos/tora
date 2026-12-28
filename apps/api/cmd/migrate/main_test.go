@@ -72,6 +72,7 @@ func TestHandle(t *testing.T) {
 
 		{name: "migrate refuses load_dictionary", event: `{"action":"load_dictionary","file":"JMdict_e.gz"}`, wantErr: errOperatorOnly},
 		{name: "migrate refuses measure_dictionary", event: `{"action":"measure_dictionary"}`, wantErr: errOperatorOnly},
+		{name: "migrate refuses update_dictionary", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, wantErr: errOperatorOnly},
 
 		{name: "status", operator: true, event: `{"action":"status"}`, want: `{"version":7,"dirty":true}`, wantCall: "status"},
 		{name: "force", operator: true, event: `{"action":"force","version":6}`, want: `{"version":6}`, wantCall: "force"},
@@ -89,6 +90,7 @@ func TestHandle(t *testing.T) {
 		{name: "measure_dictionary", operator: true, event: `{"action":"measure_dictionary"}`,
 			want: `{"searches":1000,"p50Ms":1.25,"p95Ms":20,"maxMs":90,"slowest":"し","bytes":7}`, wantCall: "measure"},
 		{name: "measure_dictionary reports a failure", operator: true, event: `{"action":"measure_dictionary"}`, adminErr: errDatabase, wantErr: errDatabase, wantCall: "measure"},
+		{name: "operator refuses update_dictionary", operator: true, event: `{"action":"update_dictionary","file":"updates/a.gz"}`, wantErr: errUnknownAction},
 		{name: "operator refuses to migrate", operator: true, event: `{}`, wantErr: errUnknownAction},
 		{name: "operator reports a failure", operator: true, event: `{"action":"status"}`, adminErr: errDatabase, wantErr: errDatabase, wantCall: "status"},
 	} {
@@ -379,13 +381,12 @@ func TestUpdateDictionary_RefusesAFileOnlyOnce(t *testing.T) {
 	}
 }
 
-// covers: spec 0009 AC-4. A download from S3 that stops halfway isn't a bad file.
-func TestLoadDictionary_DroppedConnection(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Length", "1000")
-		_, _ = io.WriteString(w, "<JMdict>")
-	}))
-	defer server.Close()
+// fakeS3 answers every request to S3 with reply, with the settings that Lambda
+// gives and none from this machine.
+func fakeS3(t *testing.T, reply http.HandlerFunc) {
+	t.Helper()
+	server := httptest.NewServer(reply)
+	t.Cleanup(server.Close)
 	missing := filepath.Join(t.TempDir(), "none")
 	for name, value := range map[string]string{
 		"AWS_ENDPOINT_URL_S3":         server.URL,
@@ -399,6 +400,14 @@ func TestLoadDictionary_DroppedConnection(t *testing.T) {
 	} {
 		t.Setenv(name, value)
 	}
+}
+
+// covers: spec 0009 AC-4. A download from S3 that stops halfway isn't a bad file.
+func TestLoadDictionary_DroppedConnection(t *testing.T) {
+	fakeS3(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = io.WriteString(w, "<JMdict>")
+	})
 
 	_, err := loadDictionary(&config.Config{}, "words")(context.Background(), "updates/a.gz", services.LoadOptions{})
 
@@ -408,5 +417,48 @@ func TestLoadDictionary_DroppedConnection(t *testing.T) {
 	var refused LoadRefused
 	if errors.As(markRefused(err), &refused) {
 		t.Errorf("%v is marked as refused, so it would never be tried again", err)
+	}
+}
+
+// covers: spec 0009 AC-5. Neither file gets as far as the database.
+func TestLoadDictionary_BadFile(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		bytes int
+		want  error
+	}{
+		// Not too large, so the next check refuses it.
+		{"exactly the limit, but no dictionary", services.MaxFileBytes, jmdict.ErrNotJMdict},
+		{"one byte too many", services.MaxFileBytes + 1, errFileTooLarge},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fakeS3(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write(bytes.Repeat([]byte("a"), tt.bytes))
+			})
+
+			result, err := loadDictionary(&config.Config{}, "words")(context.Background(), "updates/a.gz", services.LoadOptions{})
+
+			if result != nil || !errors.Is(err, tt.want) {
+				t.Errorf("loadDictionary() = %+v, %v, want %v", result, err, tt.want)
+			}
+		})
+	}
+}
+
+type brokenLog struct{ err error }
+
+func (b brokenLog) Write([]byte) (int, error) { return 0, b.err }
+
+// covers: spec 0009 AC-10. Without the line there is no metric, so the check must
+// not look like it worked.
+func TestAgeCheck_ReportsALineItCouldNotWrite(t *testing.T) {
+	errLog := errors.New("the log is closed")
+	h := handler{
+		mode:          modeDictionary,
+		dictionaryAge: func(context.Context) (*services.Age, error) { return &services.Age{Days: 22}, nil },
+		log:           brokenLog{errLog},
+	}
+	if got, err := h.handle(context.Background(), event{Action: "check_dictionary_age"}); got != nil || !errors.Is(err, errLog) {
+		t.Errorf("handle() = %+v, %v, want %v", got, err, errLog)
 	}
 }

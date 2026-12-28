@@ -99,6 +99,8 @@ resource "aws_sfn_state_machine" "dictionary_update" {
   role_arn = aws_iam_role.dictionary_update.arn
   type     = "STANDARD"
 
+  # Go tests compare the names, retries and time limits in this file with the code:
+  # apps/api/cmd/migrate/workflow_test.go and apps/api/cmd/download/main_test.go.
   definition = templatefile("${path.module}/dictionary_update.asl.json", {
     download_function_arn   = aws_lambda_function.download.arn
     dictionary_function_arn = aws_lambda_function.database_task["dictionary"].arn
@@ -189,7 +191,8 @@ resource "aws_scheduler_schedule" "dictionary_age" {
   target {
     arn      = aws_lambda_function.database_task["dictionary"].arn
     role_arn = aws_iam_role.scheduler.arn
-    input    = jsonencode({ action = "check_dictionary_age" })
+    # Compared with the code by apps/api/cmd/migrate/workflow_test.go.
+    input = jsonencode({ action = "check_dictionary_age" })
   }
 
   depends_on = [aws_iam_role_policy.scheduler]

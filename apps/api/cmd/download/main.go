@@ -18,6 +18,9 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 )
 
+// bucketSetting is the name of the setting in infrastructure/production/functions.tf.
+const bucketSetting = "DICTIONARY_BUCKET"
+
 type result struct {
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
@@ -35,9 +38,9 @@ func handle(service *services.DownloadService) func(context.Context) (*result, e
 }
 
 func main() {
-	bucket := os.Getenv("DICTIONARY_BUCKET")
+	bucket := os.Getenv(bucketSetting)
 	if bucket == "" {
-		fmt.Fprintln(os.Stderr, "DICTIONARY_BUCKET must be set")
+		fmt.Fprintln(os.Stderr, bucketSetting+" must be set")
 		os.Exit(1)
 	}
 	lambda.Start(handle(services.NewDownloadService(edrdg.New(), s3file.Bucket(bucket), clock.System{})))

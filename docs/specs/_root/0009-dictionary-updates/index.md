@@ -1,7 +1,7 @@
 # 0009. A dictionary that updates itself every week
 
 **Date**: 2026-12-27
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -273,7 +273,7 @@ The order follows Tracer Bullet: one file from EDRDG to Postgres through the rea
 8. [x] Add `AgeService`, `check_dictionary_age` and its metric, satisfies **AC-10**
 9. [x] Add both schedules, both alarms and the 90 day rule, satisfies **AC-1**, **AC-9**, **AC-10**, **AC-12**
 10. [x] Update `infrastructure/README.md`: start an update, read a result, a table of failures, the two new emails, and the number of functions and secrets, satisfies **AC-2**, **AC-9**
-11. [ ] Release with the migration plan above, and watch the first Monday, satisfies **AC-1**, **AC-2**, **AC-9**, **AC-11**, **AC-12**, **AC-13**
+11. [x] Release with the migration plan above, and watch the first Monday, satisfies **AC-1**, **AC-2**, **AC-9**, **AC-11**, **AC-12**, **AC-13**
 
 ## Consequences
 
@@ -289,7 +289,7 @@ The order follows Tracer Bullet: one file from EDRDG to Postgres through the rea
 - Most weeks rewrite about 200 MB for a few changed words, which also makes backups larger.
 - You hear about a failed step only after its last try, more than an hour later.
 - The alarm says that something failed, not what. You look that up with one command.
-- No workflow in CI checks Terraform or the workflow file, so `terraform plan` and `test-state` are yours to run.
+- CI checks only what the Go tests read from the workflow file and Terraform: the names they share with the code, the retries and the time limits. `terraform plan` and `test-state` are yours to run.
 
 **Neutral**:
 - Files you upload by hand are also deleted after 90 days.
