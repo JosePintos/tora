@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"reflect"
 	"regexp"
@@ -44,6 +45,8 @@ type state struct {
 	Next           string
 	End            bool
 	Arguments      struct{ Payload map[string]string }
+	Assign         map[string]string
+	Output         map[string]string
 	TimeoutSeconds int
 	Retry          []retrier
 }
@@ -96,6 +99,21 @@ func TestWorkflow_LoadsTheWordsAndThenTheKanji(t *testing.T) {
 	}
 	if want := []string{"Download", "Load", "DownloadKanji", "LoadKanji"}; !slices.Equal(order, want) || !w.States["LoadKanji"].End {
 		t.Errorf("the steps are %v, want %v", order, want)
+	}
+}
+
+// covers: spec 0010 AC-18. The last step replies with both loads. The reply about the
+// words gets there only through a variable that both steps name.
+func TestWorkflow_RepliesWithBothLoads(t *testing.T) {
+	states := readWorkflow(t).States
+	const reply = "{% $states.result.Payload %}"
+
+	if got := states["Load"].Assign["words"]; got != reply {
+		t.Errorf("Load keeps %q as words, want its reply %q", got, reply)
+	}
+	want := map[string]string{"words": "{% $words %}", "kanji": reply}
+	if got := states["LoadKanji"].Output; !maps.Equal(got, want) {
+		t.Errorf("LoadKanji replies with %v, want %v", got, want)
 	}
 }
 

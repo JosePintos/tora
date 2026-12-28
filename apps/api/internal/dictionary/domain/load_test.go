@@ -30,7 +30,7 @@ func TestCheckSize(t *testing.T) {
 	}
 }
 
-// covers: spec 0008 AC-17
+// covers: spec 0010 AC-18
 func TestCheckReadings(t *testing.T) {
 	for _, tt := range []struct {
 		name               string
@@ -52,6 +52,7 @@ func TestCheckReadings(t *testing.T) {
 	}
 }
 
+// covers: spec 0008 AC-17
 func TestCheckDate(t *testing.T) {
 	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {

@@ -96,6 +96,8 @@ func TestReader_BadFiles(t *testing.T) {
 		{"no header", "<kanjidic2><character><literal>世</literal></character></kanjidic2>", ErrNoDate},
 		{"no kanji and no header", "<kanjidic2></kanjidic2>", ErrNoDate},
 		{"no date", strings.Replace(whole, "2026-12-28", "", 1), ErrNoDate},
+		{"cut off before the header", "<kanjidic2>", ErrCutOff},
+		{"cut off inside the header", "<kanjidic2><header><date_of_creation>2026-12-28", ErrCutOff},
 		{"cut off between two kanji", whole[:strings.LastIndex(whole, "<character>")], ErrCutOff},
 		{"cut off inside a kanji", whole[:len(whole)-60], ErrCutOff},
 		{"packed and cut off", packed[:len(packed)-20], ErrCutOff},
