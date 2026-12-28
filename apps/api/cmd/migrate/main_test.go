@@ -419,6 +419,7 @@ func TestUpdateKanji_RefusesAFileOnlyOnce(t *testing.T) {
 		want bool
 	}{
 		{"too small", fmt.Errorf("load: %w", domain.ErrTooSmall), true},
+		{"no readings", fmt.Errorf("read kanji: %w", domain.ErrNoReading), true},
 		{"not KANJIDIC2", kanjidic.ErrNotKanjidic, true},
 		{"no date", kanjidic.ErrNoDate, true},
 		{"cut off", kanjidic.ErrCutOff, true},

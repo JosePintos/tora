@@ -12,6 +12,7 @@ import (
 
 	handlers "github.com/JosePintos/tora/apps/api/internal/platform/server/handlers"
 
+	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
 	dictionaryservices "github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/auth"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/errorpresenter"
@@ -64,6 +65,12 @@ const DictionarySearchCost = 105
 // it. The real number depends on the words that it finds.
 const SearchKanjiEstimate = 10
 
+// KanjiInputCost is the price of each kanji that `createCard` brings in, on top of
+// the card itself. Each one can take three statements, and a word may have 20 of
+// them. Without a price, 500 aliased copies would fit in one request and run about
+// 30,000 statements; at this price only five words with 20 kanji fit.
+const KanjiInputCost = 10
+
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
 // so the cap only stops a client from making the server read and parse an
@@ -110,6 +117,7 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	cfg.Complexity.Query.StudyStats = func(childComplexity int) int { return StudyStatsCost + childComplexity }
 	cfg.Complexity.Mutation.Login = func(childComplexity int, _ model.LoginInput) int { return CredentialsCost + childComplexity }
 	cfg.Complexity.Mutation.Register = func(childComplexity int, _ model.RegisterInput) int { return CredentialsCost + childComplexity }
+	cfg.Complexity.Mutation.CreateCard = createCardComplexity
 	cfg.Complexity.Query.SearchDictionary = func(childComplexity int, _ string) int { return DictionarySearchCost + childComplexity }
 	// The lists inside an entry cost the same as one item, because they arrive in
 	// the entry's own row.
@@ -151,6 +159,12 @@ func pagedComplexity(childComplexity int, first *int32, _ *string) int {
 	}
 	size = max(1, min(size, reviewservices.MaxPageSize))
 	return childComplexity * size
+}
+
+// createCardComplexity adds the price of the kanji to the usual one. More kanji than
+// the maximum are priced at the maximum; the domain rejects them anyway.
+func createCardComplexity(childComplexity int, input model.CreateCardInput) int {
+	return 1 + childComplexity + KanjiInputCost*min(len(input.Kanji), carddomain.MaxWordKanji)
 }
 
 // listComplexity prices a list without pagination as its children times

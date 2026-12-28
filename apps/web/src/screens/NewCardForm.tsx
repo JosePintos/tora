@@ -11,7 +11,9 @@ import styles from './NewCardForm.module.css'
 import type { WordLink } from './wordChoice'
 
 const EMPTY_CARD = { front: '', back: '', reading: null }
-const SAFE_TO_REPEAT = "If this card was already saved, adding it again won't make a second one."
+// Only for the form as it is. After a new search the kanji that were saved with the
+// card say "You have it", which makes it a different card.
+const SAFE_TO_REPEAT = "If this card was already saved, pressing Add card again now won't make a second one."
 
 // Where the texts in the form come from. A word that you add by hand after a
 // search has no link, but still came from it.
@@ -30,7 +32,8 @@ type Props = {
   createCard: ReturnType<typeof useCreateCard>
   // Called when a card is sent, before its reply.
   onSending: () => void
-  // `withKanji` when at least one kanji to learn went with it.
+  // `withKanji` when at least one kanji to learn went with it. It may already have
+  // had a card, which the reply doesn't say.
   onAdded: (card: Card, from: { search: boolean; withKanji: boolean }) => void
   // Where focus goes after a card that came from a search.
   focusSearch: () => void

@@ -145,7 +145,7 @@ describe('the results', () => {
 
     expect(screen.getByRole('link', { name: 'JMdict' })).toHaveAttribute(
       'href',
-      'https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project',
+      'https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html',
     )
     expect(screen.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
       'href',

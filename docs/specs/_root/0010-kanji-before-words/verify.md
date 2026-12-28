@@ -8,7 +8,7 @@ _Steps derived from spec 0010 acceptance criteria. `/check verify` runs these; `
 ## In the form
 
 - [ ] Find `せけん`, press **Use this word** on `世間` → `世` with `せ` and `間` with `けん`, both on **Learn**, each with at most three meanings. Focus is on **Add card** → AC-1
-- [ ] Press Enter → "Added 世間 and its new kanji." The list has `世`, `間` and `世間` → AC-1, AC-8, AC-11
+- [ ] Press Enter → "Added 世間 with its kanji." The list has `世`, `間` and `世間` → AC-1, AC-8, AC-11
 - [ ] Use a word with a new kanji, choose **I know it** and save → no card for it. Use another word with it → "You know it." → AC-2, AC-3
 - [ ] Press **Learn it after all** → focus is in the meaning box. Save → the kanji has a card → AC-3
 - [ ] Use `世界` → `世` says "You have it.", and its reading can still change → AC-3, AC-9
@@ -57,7 +57,7 @@ _Steps derived from spec 0010 acceptance criteria. `/check verify` runs these; `
 - [ ] Save, `kanji_word` → the front of the word, trimmed
 - [ ] Save, `position` in `card_kanji` → the place of the kanji in the front, from 0
 - [ ] Save, `created_at` → the clock, and 1 microsecond earlier for each kanji, counted from the last one
-- [ ] Message, "and its new kanji" → at least one kanji was sent with `LEARN`
+- [ ] Message, "with its kanji" → at least one kanji was sent with `LEARN`
 - [ ] Study and card list, "in 世間" → `cards.kanji_word`, sent as `inWord`
 - [ ] Quality check, which words are common → the `common` flag of the writing in `dictionary_entries.content`
 

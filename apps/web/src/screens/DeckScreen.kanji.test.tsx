@@ -83,8 +83,8 @@ describe('the kanji of a word', () => {
     expect(add()).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    await waitFor(() => expect(notice()).toHaveTextContent('Added 世間 and its new kanji.'))
-    await waitFor(() => expect(announcedNotice()).toHaveTextContent('Added 世間 and its new kanji.'))
+    await waitFor(() => expect(notice()).toHaveTextContent('Added 世間 with its kanji.'))
+    await waitFor(() => expect(announcedNotice()).toHaveTextContent('Added 世間 with its kanji.'))
     expect(inputs()[0].kanji).toEqual([sent('世', 'せ', 'generation; world'), sent('間', 'けん', 'interval; space')])
     expect(section()).not.toBeInTheDocument()
   })

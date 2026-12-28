@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
 	deckservices "github.com/JosePintos/tora/apps/api/internal/deck/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/resolvers"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
@@ -149,6 +150,46 @@ func TestRouter_StudyStatsComplexity(t *testing.T) {
 
 	if got := resp.Errors[0].Extensions["code"]; got != "COMPLEXITY_LIMIT_EXCEEDED" {
 		t.Fatalf("expected code COMPLEXITY_LIMIT_EXCEEDED, got %v (%q)", got, resp.Errors[0].Message)
+	}
+}
+
+// A kanji of a new word costs several statements, so its price must stop one request
+// from saving many big words under aliases. More kanji than allowed still reach the
+// domain, which says what is wrong.
+//
+// covers: spec 0010 AC-8
+func TestRouter_CreateCardComplexity(t *testing.T) {
+	mutation := func(cards, kanji int) string {
+		inputs := strings.Repeat(`{ kanji: "世", readings: ["せ"], choice: LEARN } `, kanji)
+		var query strings.Builder
+		query.WriteString("mutation {")
+		for i := range cards {
+			fmt.Fprintf(&query, ` c%d: createCard(input: { deckId: "%s", front: "世間", back: "x", dictionaryEntryId: "1", kanji: [%s] }) { id }`, i, uuid.New(), inputs)
+		}
+		query.WriteString(" }")
+		return query.String()
+	}
+	for _, tt := range []struct {
+		name         string
+		cards, kanji int
+		refused      bool
+	}{
+		{"one word with the most kanji", 1, carddomain.MaxWordKanji, false},
+		{"one word with far too many", 1, 1000, false},
+		{"five big words", 5, carddomain.MaxWordKanji, false},
+		{"six big words", 6, carddomain.MaxWordKanji, true},
+		{"many cards without kanji", 100, 0, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// Without a token, so an accepted request ends at the resolver.
+			_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), mutation(tt.cards, tt.kanji))
+			if got := strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED"); got != tt.refused {
+				t.Errorf("refused = %v, want %v: %s", got, tt.refused, body)
+			}
+			if got := strings.Contains(body, "UNAUTHENTICATED"); got == tt.refused {
+				t.Errorf("reached the resolver = %v, want %v: %s", got, !tt.refused, body)
+			}
+		})
 	}
 }
 

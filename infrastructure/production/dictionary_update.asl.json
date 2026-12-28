@@ -8,7 +8,10 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Arguments": {
-        "FunctionName": "${download_function_arn}"
+        "FunctionName": "${download_function_arn}",
+        "Payload": {
+          "dictionary": "words"
+        }
       },
       "TimeoutSeconds": 330,
       "Retry": [

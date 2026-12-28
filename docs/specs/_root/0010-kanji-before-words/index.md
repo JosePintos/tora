@@ -40,7 +40,7 @@ Saving
 - **AC-8**: Saving `世間` adds `世`, `間` and `世間`, all in the deck of the word, or adds nothing if any part fails. Study offers them in that order. Sending the same save again after a lost reply adds nothing more.
 - **AC-9**: You never have two kanji cards for one kanji, across all your decks, also when two tabs save at the same moment. A save that asks for one you already have still saves the word, and skips that card.
 - **AC-10**: The reading of each kanji in the word is stored with the word's card, for new, owned and known kanji. A reading must be kana. One you empty is not stored, and its kanji card then asks only for the meaning.
-- **AC-11**: After a save with at least one kanji to learn, the message says "Added 世間 and its new kanji."
+- **AC-11**: After a save with at least one kanji to learn, the message says "Added 世間 with its kanji." It doesn't say "new", because one of them may have got a card in the meantime.
 
 Afterwards
 - **AC-12**: Study shows a kanji card as `間` with "in 世間" under it, before the answer. The answer has the reading and the meaning. The card list shows "in 世間" too.
@@ -209,6 +209,7 @@ The contexts must not import each other, so the card domain has its own small `i
 | `ComplexityLimit` | 1,000 | 1,050 | One more field on 50 cards |
 | `StudyStatsCost` | 200 | 210 | At 200, five would fit in a request, and today four do |
 | `DictionarySearchCost` | 100 | 105 | At 100, ten would fit, and today nine do. A search also does more work now |
+| `KanjiInputCost` | none | 10 | `createCard` pays this for each kanji, at most 20 times. Five words with 20 kanji fit in a request, and six don't |
 
 `DictionarySearch.kanji` costs its children times 10. `parts` counts as one item, like the other lists inside an entry. Two full searches still fit in one request and three don't. Extend the cost tests, and update the comments that name 1,000.
 
@@ -252,6 +253,7 @@ RETURNING card_id;
 - **Keep** `literal`, the readings `ja_on` and `ja_kun`, and the English meanings. Leave out everything else, the SKIP codes above all: they have their own terms, which forbid commercial use.
 - **Load**: one transaction with its own lock number. Delete, copy, compare, commit. Reuse `CheckDate`, `CheckSize` and `SkipUnchanged`. About 13,100 small rows need no `VACUUM` of their own.
 - `kanjidic` has its own errors for a file that is cut off, has no date or isn't KANJIDIC2. Add them to `refusals`, so they become `LoadRefused`.
+- A file in which fewer than half of the kanji have a Japanese reading is refused too (`domain.ErrNoReading`), because its format probably changed. No option skips this check.
 
 | Function and action | Input | Result |
 |---|---|---|
@@ -291,7 +293,7 @@ Kanji in this word
 - **After a save**, the list refreshes as today and brings the kanji cards. The message can't give a number, because the API returns only the word's card.
 - **Study**: "in 世間" is part of the question, so it goes inside the `h2`, on its own line and smaller. `StudyQueue`, `Cards`, `CreateCard` and `UpdateCard` ask for `inWord`, or an edited kanji card would lose the line.
 - **Card list**: "in 世間" under the front, and in the names of the Edit and Delete buttons, so two cards `水` can be told apart. The edit form shows the front of a kanji card as read only, with a short reason.
-- **Credit**: the line under the results stays as it is. The kanji section has its own, because it can outlive the results: "Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4.0, 2026-12-28.", with the same links and `kanjiSourceDate`. The About page adds KANJIDIC2 to its statement. The project page of KANJIDIC2 has moved, so check its link before you publish.
+- **Credit**: the line under the results stays as it is. The kanji section has its own, because it can outlive the results: "Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4.0, 2026-12-28.", with the same links and `kanjiSourceDate`. The About page adds KANJIDIC2 to its statement. The project page of KANJIDIC2 has moved. Its link was checked on 2026-12-28, and works.
 
 ### Value sourcing
 
@@ -309,7 +311,7 @@ Kanji in this word
 | Save | `kanji_word` | The word's front, trimmed |
 | Save | `position` | The place of the kanji in the front |
 | Save | `created_at` | `Clock`, minus the steps above |
-| Message | "and its new kanji" | The request had at least one `LEARN` |
+| Message | "with its kanji" | The request had at least one `LEARN` |
 | Study, card list | "in 世間" | `cards.kanji_word` as `inWord` |
 | Quality check | Which words are common | The `common` flag of the writing in `dictionary_entries.content` |
 

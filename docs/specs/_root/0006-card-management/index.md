@@ -138,7 +138,7 @@ The update changes nothing. It is there because `DO NOTHING` returns no row. The
 - While saving, use `readOnly` on the fields and `aria-disabled` on the buttons, never `disabled`, which can lose focus. Ignore presses in code.
 - After success, clear the fields and focus Front, if `focusIsFree(form)`.
 - **The request ID**: the form remembers the text and the ID of **every** failed attempt, not only the last. If the text to send is exactly the same as one of them, send its ID. Otherwise make a new one with `newId()`, which also works without HTTPS. After success, forget only the attempt that worked. They live in memory, and go when you leave the page.
-- On `NETWORK_ERROR`, show the usual message and add: "If this card was already saved, adding it again won't make a second one."
+- On `NETWORK_ERROR`, show the usual message and add: "If this card was already saved, pressing Add card again now won't make a second one."
 - **Give up after 30 seconds**: pass `AbortSignal.timeout(30_000)` to `graphql()` for adding, saving and deleting. It already reports an aborted request as `NETWORK_ERROR`. On a weak phone connection a request can hang for minutes, and would keep the form or the dialog locked. A second delete is safe, because `NOT_FOUND` counts as success.
 - The app never sends a card again by itself. Only your press does.
 

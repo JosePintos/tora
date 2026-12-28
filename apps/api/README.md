@@ -55,7 +55,7 @@ Prerequisites: Go (see `go.mod`), Docker, and the CLIs `sqlc`, `migrate` and `ai
 
    It refuses to run unless `APP_ENV=development` and the database is on this machine.
 
-6. Optional: load the dictionary, so "Find a word" has words to find. Download `JMdict_e.gz` (about 11 MB) from the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), and keep it outside the repo.
+6. Optional: load the dictionary, so "Find a word" has words to find. Download `JMdict_e.gz` (about 11 MB) from the [JMdict project](https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html), and keep it outside the repo.
 
    ```bash
    go run ./cmd/dictionary <path to JMdict_e.gz>

@@ -226,7 +226,7 @@ An `errorMessage` in the reply means it failed. Don't create users this way: the
 
 **The first time**, run `terraform -chdir=infrastructure/production apply`, and then deploy. The apply adds the bucket, the private route to it and the operator's rights. The deploy brings the tables and the new commands.
 
-1. **Download `JMdict_e.gz`** (about 11 MB) from the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project).
+1. **Download `JMdict_e.gz`** (about 11 MB) from the [JMdict project](https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html).
 2. **Upload it**, with the day in its name. Write the path as `C:/Users/...`: with the setting from [Before you start](#before-you-start), `/c/Users/...` doesn't work.
 
    ```bash
@@ -305,7 +305,7 @@ The step that failed changed nothing, so its old data still works. If it was one
 
 | Message | What to do |
 |---|---|
-| `the server didn't send the file: HTTP ...`, `no such host`, `connection refused` or `deadline exceeded` | EDRDG can't be reached. Try again tomorrow. If it lasts, look on the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) or the [KANJIDIC project](https://www.edrdg.org/wiki/KANJIDIC_Project.html) for a new address, and change it in `edrdg.go` |
+| `the server didn't send the file: HTTP ...`, `no such host`, `connection refused` or `deadline exceeded` | EDRDG can't be reached. Try again tomorrow. If it lasts, look on the [JMdict project](https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html) or the [KANJIDIC project](https://www.edrdg.org/wiki/KANJIDIC_Project.html) for a new address, and change it in `edrdg.go` |
 | `the server sent us to another address` | The file has moved. Check the new address yourself before you put it in `edrdg.go`: it decides what every user reads |
 | `the downloaded file is damaged` | Start it again. If it stays, download the file yourself and look at it |
 | `the file is too large` | It has more than 50 MB, where 11 is normal for the words and 1.5 for the kanji. Look at it before you raise `MaxFileBytes` |
@@ -315,6 +315,7 @@ The step that failed changed nothing, so its old data still works. If it was one
 | `the file has fewer than 90% of the entries you have now` | Look at the file. If it really shrank, load it by hand with `"allowSmaller":true`. An update can never skip this check |
 | `not a JMdict file`, `the file doesn't say when it was created`, `the file ends before </JMdict>` or `the file has no entries` | The file is broken, or its format changed. Wait for the next one. If it stays, the reader in `internal/dictionary/infrastructure/jmdict` needs a change |
 | `not a KANJIDIC2 file`, `the kanji file doesn't say when it was created` or `the file ends before </kanjidic2>` | The same for the kanji file. Its reader is in `internal/dictionary/infrastructure/kanjidic` |
+| `fewer than half of the kanji in the file have a Japanese reading` | The format of the kanji file probably changed, so the `kanjidic` reader needs a change. No option skips this check |
 | `a load is already running` | Another load was still busy after four tries. Wait for it, then start again |
 | `Task timed out` or `States.Timeout` | See the same message in [Load the dictionary](#load-the-dictionary) |
 | `this function only applies migrations` or `exec: "/download"` | The functions still run an image from before this feature: deploy |

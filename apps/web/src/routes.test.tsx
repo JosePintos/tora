@@ -83,7 +83,7 @@ describe('addresses', () => {
     const link = (name: string) => within(page).getByRole('link', { name })
     expect(link('JMdict')).toHaveAttribute(
       'href',
-      'https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project',
+      'https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html',
     )
     expect(link('licence')).toHaveAttribute('href', 'https://www.edrdg.org/edrdg/licence.html')
   })
