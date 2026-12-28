@@ -222,7 +222,7 @@ func TestSearch_EachKanjiOnce(t *testing.T) {
 // one run to the next.
 func TestSplitCheck_Samples(t *testing.T) {
 	content := mockContent{kanji: map[string]domain.Kanji{}}
-	first, second := []rune("一丁七万丈三上下不与"), []rune("世丘丙両並中丸主久乏")
+	first, second := "一丁七万丈三上下不与", "世丘丙両並中丸主久乏"
 	for _, a := range first {
 		for _, b := range second {
 			writing := string(a) + string(b)
