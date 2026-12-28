@@ -19,7 +19,7 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
 | `src/api/decks.ts`, `cards.ts`, `study.ts`, `dictionary.ts` | Queries, mutations, and what each change refreshes |
 | `src/api/generated/` | Generated types. Never edit them by hand |
-| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers. `wordChoice.ts` has the pure rules of the dictionary search: what to send, and what goes on the card |
+| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers. `wordChoice.ts` has the pure rules of the dictionary search: what to send, and what goes on the card. `kanjiChoice.ts` has the ones for the kanji of a word |
 | `src/components/` | Shared pieces: `Button`, `ButtonLink` (a link that looks like a button), and `CardText` for the front, reading or back of a card |
 | `src/styles/tokens.css` | The Paper style's CSS variables, for light and dark |
 | `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
@@ -57,6 +57,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Shortcuts of a single key work only while focus is in their own area, never on the whole document. They ignore held keys, and any press with Ctrl, Alt or Meta.
 - Ratings can't be undone. Send every one through `rate()` in `StudyCard`, which ignores presses for 300 ms after the answer shows and while an answer saves.
 - Keep a live region on the page from the start, and change only its text. One that arrives with its text is often not read.
+- Where a screen shows data from JMdict or KANJIDIC2, name its source with `Credit`. The licence requires it. Saved cards need none.
 - Mark Japanese text and inputs with `lang="ja"`. Use `role="alert"` for errors, `role="status"` for notices, and a real `<label>` for each input.
 
 ## Testing
@@ -66,7 +67,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Open a page with `renderApp('/decks')`. It signs you in unless you pass `token: null`.
 - Name every GraphQL operation, because `mockApi` routes replies by that name.
 - Find elements by role or visible text, and use `userEvent` for interaction.
-- The browser test in `e2e/` studies two cards in Chromium, finds a word in the sample dictionary and saves it, and checks Today, the deck page, About, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
+- The browser test in `e2e/` studies two cards in Chromium, finds a word in the sample dictionary, saves it with its kanji and studies them, and checks Today, the deck page, About, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
 - The browser test allows no exceptions: no retries, no ignored console errors, no excluded accessibility rules. Fix the cause instead.
 - It finds elements by their labels and text, so update it when you change the words on the sign in, Today, decks or study pages.
 - It reads the security headers and address rules from `infrastructure/production/web.tf`. Never copy them into the test. A form that `e2e/webTf.ts` doesn't know stops the run, so teach it the new form.

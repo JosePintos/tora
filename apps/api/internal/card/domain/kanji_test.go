@@ -193,6 +193,24 @@ func TestNewWordKanji_RepeatMarks(t *testing.T) {
 	}
 }
 
+// covers: spec 0010 AC-8. 𠮟 takes four bytes, and is still one kanji.
+func TestNewWordKanji_RareKanji(t *testing.T) {
+	word := newWord(t, "𠮟責")
+
+	got, err := domain.NewWordKanji(uuid.New(), word, []domain.KanjiInput{learn("責", "blame", "せき"), learn("𠮟", "scold", "しっ")})
+
+	want := []domain.KanjiReading{{Position: 0, Kanji: "𠮟", Reading: "しっ"}, {Position: 1, Kanji: "責", Reading: "せき"}}
+	if err != nil || !reflect.DeepEqual(got.Readings, want) {
+		t.Fatalf("got %+v, %v, want %+v", got.Readings, err, want)
+	}
+	if card := got.Chosen[0].Card; card.Front != "𠮟" || card.KanjiWord != "𠮟責" {
+		t.Errorf("got the card %+v, want 𠮟 in 𠮟責", card)
+	}
+	if _, err := domain.NewWordKanji(uuid.New(), newWord(t, "𠮟"), []domain.KanjiInput{learn("𠮟", "scold", "しつ")}); !errors.Is(err, domain.ErrKanjiIsWholeFront) {
+		t.Errorf("a word that is only 𠮟: error = %v, want %v", err, domain.ErrKanjiIsWholeFront)
+	}
+}
+
 // covers: spec 0010 AC-8. A meaning follows the rule for the back of a card.
 func TestNewWordKanji_MeaningTooLong(t *testing.T) {
 	meaning := strings.Repeat("x", domain.MaxCardSideLength+1)

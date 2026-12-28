@@ -67,7 +67,7 @@ describe('addresses', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
 
-  // covers: spec 0008 AC-18
+  // covers: spec 0008 AC-18, spec 0010 AC-19
   it.each(['/', '/decks', '/decks/d1', '/study', '/nowhere'])('%s leads to About, which credits EDRDG', async (address) => {
     const user = userEvent.setup()
     api()
@@ -85,6 +85,7 @@ describe('addresses', () => {
       'href',
       'https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html',
     )
+    expect(link('KANJIDIC2')).toHaveAttribute('href', 'https://www.edrdg.org/wiki/KANJIDIC_Project.html')
     expect(link('licence')).toHaveAttribute('href', 'https://www.edrdg.org/edrdg/licence.html')
   })
 

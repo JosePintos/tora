@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WordForm } from '../api/dictionary'
-import { kanjiInput, wordKanji, type KanjiRow, type WordKanji } from './kanjiChoice'
+import { isOneKanji, kanjiInput, wordKanji, type KanjiRow, type WordKanji } from './kanjiChoice'
 
 type Part = { kanji: string; reading: string }
 const form = (front: string, parts: Part[] | null): WordForm => ({ front, reading: 'x', common: true, notes: [], parts })
@@ -51,6 +51,19 @@ describe('wordKanji', () => {
     ['no kanji data', form('世間', null), { kanjiSourceDate: null, kanji: [] }],
   ])('has nothing to say about %s', (_name, word, found) => {
     expect(wordKanji(word, found)).toBeNull()
+  })
+})
+
+// covers: spec 0010 AC-5
+describe('isOneKanji', () => {
+  it.each([
+    ['水', true],
+    // One character, though JavaScript counts two.
+    ['𠮟', true],
+    ['食べる', false],
+    ['水曜日', false],
+  ])('%s: %s', (front, expected) => {
+    expect(isOneKanji(front)).toBe(expected)
   })
 })
 
