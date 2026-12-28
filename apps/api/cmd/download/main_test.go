@@ -106,22 +106,25 @@ func TestResult_HasWhatTheWorkflowReads(t *testing.T) {
 // covers: spec 0009 AC-1. The function starts this program from the image it shares
 // with cmd/migrate, and gives it the bucket. Run with -count=1, as above.
 func TestFunction_StartsThisProgram(t *testing.T) {
+	dockerfile, err := os.ReadFile("../../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	functions, err := os.ReadFile("../../../../infrastructure/production/functions.tf")
+	if err != nil {
+		t.Fatal(err)
+	}
 	// submatch returns the part in brackets of the only match.
-	submatch := func(name, pattern string) string {
+	submatch := func(content []byte, pattern string) string {
 		t.Helper()
-		content, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
 		found := regexp.MustCompile(pattern).FindAllSubmatch(content, -1)
 		if len(found) != 1 {
-			t.Fatalf("%s has %d matches for %s, want 1", name, len(found), pattern)
+			t.Fatalf("%d matches for %s, want 1", len(found), pattern)
 		}
 		return string(found[0][1])
 	}
-	const functions = "../../../../infrastructure/production/functions.tf"
 
-	program := submatch("../../Dockerfile", `(?m)^COPY --from=build /out/download (\S+)`)
+	program := submatch(dockerfile, `(?m)^COPY --from=build /out/download (\S+)`)
 	if got := submatch(functions, `(?m)^[ \t]*entry_point\s*=\s*\["([^"]*)"\]`); got != program {
 		t.Errorf("the function starts %q, and the image has %q", got, program)
 	}
