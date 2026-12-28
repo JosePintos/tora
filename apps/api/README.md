@@ -82,14 +82,14 @@ In production the server refuses to start when a needed setting is missing or a 
 
 ## Container images
 
-The `Dockerfile` builds two images for AWS Lambda: `api` (the server) and `migrate` (`cmd/migrate`, with the SQL files embedded). The infrastructure is in [`infrastructure/`](../../infrastructure).
+The `Dockerfile` builds two images for AWS Lambda: `api` (the server) and `migrate` (`cmd/migrate`, with the SQL files embedded, and `cmd/download`, which fetches the dictionary file). The infrastructure is in [`infrastructure/`](../../infrastructure).
 
 ```bash
 docker buildx build --platform linux/arm64 --provenance=false --target api -t tora-api .
 docker buildx build --platform linux/arm64 --provenance=false --target migrate -t tora-migrate .
 ```
 
-`cmd/migrate` runs only on Lambda. Locally, keep using the `migrate` CLI.
+`cmd/migrate` and `cmd/download` run only on Lambda. Locally, keep using the `migrate` CLI and `cmd/dictionary`.
 
 ## Tests
 

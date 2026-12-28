@@ -13,6 +13,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
@@ -41,7 +42,9 @@ func main() {
 }
 
 func run() error {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	// The load keeps TimeToReport free at the end, so a minute alone would leave its
+	// clean up no time.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute+ports.TimeToReport)
 	defer cancel()
 
 	if err := recreate(ctx); err != nil {

@@ -175,8 +175,11 @@ func TestReader_RefusesABadFile(t *testing.T) {
 		{"cut off when packed", packed[:len(packed)*9/10], ErrCutOff},
 		{"cut off before the checksum", packed[:len(packed)-4], ErrCutOff},
 		{"changed when packed", corrupt, gzip.ErrChecksum},
-		{"an unknown code", []byte(top + strings.Replace(entry, "<gloss>", "<pos>&nope;</pos><gloss>", 1) + "</JMdict>"), nil},
-		{"a number that is too large", []byte(top + strings.Replace(entry, ">1<", ">99999999999<", 1) + "</JMdict>"), nil},
+		{"an unknown code", []byte(top + strings.Replace(entry, "<gloss>", "<pos>&nope;</pos><gloss>", 1) + "</JMdict>"), ErrNotJMdict},
+		{"a number that is too large", []byte(top + strings.Replace(entry, ">1<", ">99999999999<", 1) + "</JMdict>"), ErrNotJMdict},
+		{"a number that isn't one", []byte(top + strings.Replace(entry, ">1<", ">one<", 1) + "</JMdict>"), ErrNotJMdict},
+		{"broken XML in the middle", []byte(top + entry + "<entry></r_ele>" + entry + "</JMdict>"), ErrNotJMdict},
+		{"broken XML after the end", []byte(top + entry + "</JMdict></oops>"), ErrNotJMdict},
 		{"number 0", []byte(top + strings.Replace(entry, ">1<", ">0<", 1) + "</JMdict>"), ErrNotJMdict},
 		{"something else between entries", []byte(top + entry + "<other/></JMdict>"), ErrNotJMdict},
 		{"a date that doesn't exist", []byte(strings.Replace(top, "2026-12-01", "2026-13-01", 1) + entry + "</JMdict>"), ErrNoDate},
@@ -184,8 +187,12 @@ func TestReader_RefusesABadFile(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, _, err := readAll(bytes.NewReader(tt.file))
-			if err == nil || tt.want != nil && !errors.Is(err, tt.want) {
+			if !errors.Is(err, tt.want) {
 				t.Errorf("error = %v, want %v", err, tt.want)
+			}
+			// covers: spec 0009 AC-4. The update knows a bad file by these three.
+			if !errors.Is(err, ErrNotJMdict) && !errors.Is(err, ErrNoDate) && !errors.Is(err, ErrCutOff) {
+				t.Errorf("error = %v, which looks like one that a new try can solve", err)
 			}
 		})
 	}

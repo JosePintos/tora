@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
+	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
 	"github.com/JosePintos/tora/apps/api/test/database"
 	"github.com/JosePintos/tora/apps/api/test/dictionary"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -372,5 +374,77 @@ func TestEntryExists(t *testing.T) {
 		if got, err := repository.EntryExists(ctx, id); err != nil || got != want {
 			t.Errorf("EntryExists(%d) = %v, %v, want %v", id, got, err, want)
 		}
+	}
+}
+
+func TestMissingEntries(t *testing.T) {
+	repository := New(database.New(t))
+	load(t, repository, word(7, true, "ことば"), word(8, true, "ことば"))
+	for _, tt := range []struct{ ids, want []int32 }{
+		{[]int32{6, 7, 8, 9}, []int32{6, 9}},
+		{[]int32{7, 8}, nil},
+		{nil, nil},
+	} {
+		got, err := repository.MissingEntries(ctx, tt.ids)
+		slices.Sort(got)
+		if err != nil || !slices.Equal(got, tt.want) {
+			t.Errorf("MissingEntries(%v) = %v, %v, want %v", tt.ids, got, err, tt.want)
+		}
+	}
+}
+
+func TestSourceDate(t *testing.T) {
+	repository := New(database.New(t))
+	if got, err := repository.SourceDate(ctx); got != nil || err != nil {
+		t.Errorf("without a dictionary: %v, %v, want nothing", got, err)
+	}
+	load(t, repository, word(1, true, "ことば"))
+	if got, err := repository.SourceDate(ctx); err != nil || got == nil || !got.Equal(date) {
+		t.Errorf("SourceDate() = %v, %v, want %v", got, err, date)
+	}
+}
+
+// covers: spec 0009 AC-3. Even the time of the load stays.
+func TestLoad_UnchangedRewritesNothing(t *testing.T) {
+	db := database.New(t)
+	repository := New(db)
+	load(t, repository, word(1, true, "ふるい"))
+
+	// The same rows get a new xmin when something writes them again.
+	state := func() (state string) {
+		t.Helper()
+		if err := db.QueryRow(ctx, `SELECT s.loaded_at::text || s.xmin::text || e.xmin::text || t.xmin::text
+			FROM dictionary_source s, dictionary_entries e, dictionary_terms t`).Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	before := state()
+
+	result, err := services.NewLoadService(repository, clock.System{}).Load(ctx,
+		&source{entries: []*domain.Entry{word(2, true, "あたらしい")}}, services.LoadOptions{SkipUnchanged: true})
+
+	if err != nil || !result.Unchanged {
+		t.Errorf("Load() = %+v, %v, want unchanged", result, err)
+	}
+	if after := state(); after != before {
+		t.Errorf("the rows were written again: %s, before %s", after, before)
+	}
+}
+
+// covers: spec 0009 AC-8. With less than a minute left the new data still counts,
+// and the caller has time to say what is missing.
+func TestReplace_LeavesTimeToReport(t *testing.T) {
+	repository := New(database.New(t))
+	short, cancel := context.WithTimeout(ctx, ports.TimeToReport-time.Second)
+	defer cancel()
+
+	replaced, err := repository.Replace(short, &source{entries: []*domain.Entry{word(1, true, "ことば")}}, loadedAt, acceptAll)
+
+	if err != nil || !errors.Is(replaced.Warning, context.DeadlineExceeded) {
+		t.Errorf("Replace() = %+v, %v, want a warning about time", replaced, err)
+	}
+	if got := search(t, repository, "ことば", 21); !slices.Equal(got, []int32{1}) {
+		t.Errorf("got %v, want 1", got)
 	}
 }

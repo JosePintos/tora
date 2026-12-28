@@ -23,6 +23,12 @@ ORDER BY found.rank, found.length, e.id;
 -- name: DictionaryEntryExists :one
 SELECT EXISTS (SELECT 1 FROM dictionary_entries WHERE id = @id);
 
+-- name: ListMissingDictionaryEntries :many
+-- Those of the ids that no entry has.
+SELECT wanted.id::int AS id
+FROM unnest(@ids::int[]) AS wanted(id)
+WHERE NOT EXISTS (SELECT 1 FROM dictionary_entries e WHERE e.id = wanted.id);
+
 -- name: GetDictionarySource :one
 SELECT * FROM dictionary_source;
 

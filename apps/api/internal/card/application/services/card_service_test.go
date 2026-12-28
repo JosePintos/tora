@@ -21,6 +21,7 @@ type MockCardRepository struct {
 	UpdateFn       func(context.Context, *domain.Card, bool) (*domain.Card, error)
 	DeleteFn       func(context.Context, uuid.UUID) (bool, error)
 	ListForWordsFn func(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
+	CountByEntryFn func(context.Context) (map[int32]int, error)
 	CreateCalls    int
 	ListCalls      int
 	UpdateCalls    int
@@ -82,6 +83,13 @@ func (m *MockCardRepository) CountByDecks(ctx context.Context, deckIDs []uuid.UU
 	return nil, nil
 }
 
+func (m *MockCardRepository) CountByEntry(ctx context.Context) (map[int32]int, error) {
+	if m.CountByEntryFn != nil {
+		return m.CountByEntryFn(ctx)
+	}
+	return nil, nil
+}
+
 func (m *MockCardRepository) ListForWords(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error) {
 	m.ListCalls++
 	if m.ListForWordsFn != nil {
@@ -101,6 +109,7 @@ func (m *MockCardRepository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]
 // MockDictionaryAccess has every entry, unless a test says otherwise.
 type MockDictionaryAccess struct {
 	EnsureEntryExistsFn func(ctx context.Context, id int32) error
+	MissingEntriesFn    func(ctx context.Context, ids []int32) ([]int32, error)
 }
 
 func (m *MockDictionaryAccess) EnsureEntryExists(ctx context.Context, id int32) error {
@@ -108,6 +117,13 @@ func (m *MockDictionaryAccess) EnsureEntryExists(ctx context.Context, id int32) 
 		return m.EnsureEntryExistsFn(ctx, id)
 	}
 	return nil
+}
+
+func (m *MockDictionaryAccess) MissingEntries(ctx context.Context, ids []int32) ([]int32, error) {
+	if m.MissingEntriesFn != nil {
+		return m.MissingEntriesFn(ctx, ids)
+	}
+	return nil, nil
 }
 
 // newCardService is for the tests that don't care about the dictionary.

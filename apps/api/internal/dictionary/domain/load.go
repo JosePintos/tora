@@ -13,6 +13,10 @@ var (
 	ErrOlder     = errors.New("the file is older than the dictionary you have now")
 )
 
+// ErrUnchanged stops a load of the version that is already there. It isn't a
+// failure: the dictionary is as new as the file.
+var ErrUnchanged = errors.New("the dictionary already has this version")
+
 // CheckSize refuses a new version of the dictionary that lost too many entries,
 // which more likely means a bad file than a real change. before is 0 when there
 // is no dictionary yet.
@@ -35,4 +39,15 @@ func CheckDate(before, after time.Time) error {
 			after.Format(time.DateOnly), before.Format(time.DateOnly))
 	}
 	return nil
+}
+
+// AgeInDays counts the days in UTC from the date of the data to now. The time of
+// day doesn't matter: data of yesterday is one day old from midnight on.
+func AgeInDays(sourceDate, now time.Time) int {
+	return int(startOfDay(now).Sub(startOfDay(sourceDate)) / (24 * time.Hour))
+}
+
+func startOfDay(t time.Time) time.Time {
+	year, month, day := t.UTC().Date()
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }

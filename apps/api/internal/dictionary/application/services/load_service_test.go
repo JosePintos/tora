@@ -101,3 +101,45 @@ func TestLoad_Failure(t *testing.T) {
 		t.Errorf("Load() = %+v, %v, want %v", result, err, ports.ErrLoadRunning)
 	}
 }
+
+// covers: spec 0009 AC-3, AC-5
+func TestLoad_SkipUnchanged(t *testing.T) {
+	today := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+
+	for _, tt := range []struct {
+		name          string
+		skip          bool
+		loaded        time.Time
+		wantUnchanged bool
+		wantErr       error
+	}{
+		{"the same date is skipped", true, today, true, nil},
+		{"the same date loads without the option", false, today, false, nil},
+		{"a newer file loads", true, today.AddDate(0, 0, -1), false, nil},
+		{"an older file is refused", true, today.AddDate(0, 0, 1), false, domain.ErrOlder},
+		{"an older file is refused without the option", false, today.AddDate(0, 0, 1), false, domain.ErrOlder},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// Like the real store: it asks first, and an error stops the load.
+			store := &mockStore{ReplaceFn: func(source ports.EntrySource, _ time.Time, accept ports.Accept) (ports.Replaced, error) {
+				if err := accept.Date(tt.loaded, source.Date()); err != nil {
+					return ports.Replaced{}, err
+				}
+				return ports.Replaced{Entries: 3}, nil
+			}}
+
+			got, err := NewLoadService(store, &steppingClock{now: today}).Load(
+				context.Background(), datedSource{date: today}, LoadOptions{SkipUnchanged: tt.skip})
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Load() error = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr != nil {
+				return
+			}
+			if got.Unchanged != tt.wantUnchanged || !got.SourceDate.Equal(today) || (got.Entries == 0) != tt.wantUnchanged {
+				t.Errorf("Load() = %+v, want unchanged = %v", got, tt.wantUnchanged)
+			}
+		})
+	}
+}

@@ -118,6 +118,19 @@ func (r *Repository) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map
 	return result, nil
 }
 
+func (r *Repository) CountByEntry(ctx context.Context) (map[int32]int, error) {
+	rows, err := r.queries.CountCardsByEntry(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make(map[int32]int, len(rows))
+	for _, row := range rows {
+		result[row.EntryID] = int(row.CardCount)
+	}
+	return result, nil
+}
+
 func (r *Repository) ListForWords(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error) {
 	pgIDs := make([]pgtype.UUID, len(deckIDs))
 	for i, id := range deckIDs {

@@ -20,18 +20,23 @@ func NewLoadService(store ports.DictionaryStore, clock ports.Clock) *LoadService
 	return &LoadService{store: store, clock: clock}
 }
 
-// LoadOptions switches off a check, for one load and on purpose.
+// LoadOptions changes the rules for one load, on purpose.
 type LoadOptions struct {
 	// AllowSmaller accepts a file with fewer than 90% of the entries there are
 	// now. A file without any is still refused.
 	AllowSmaller bool
 	// AllowOlder accepts a file from before the data there is now.
 	AllowOlder bool
+	// SkipUnchanged ends the load early, as a success, if the file has the same
+	// date as the data there is now.
+	SkipUnchanged bool
 }
 
 // LoadResult says what a load did.
 type LoadResult struct {
 	SourceDate time.Time
+	// Unchanged is true when SkipUnchanged ended the load. Nothing was replaced.
+	Unchanged bool
 	ports.Replaced
 	Duration time.Duration
 }
@@ -42,6 +47,9 @@ func (s *LoadService) Load(ctx context.Context, source ports.EntrySource, option
 	start := s.clock.Now()
 	replaced, err := s.store.Replace(ctx, source, start, ports.Accept{
 		Date: func(before, after time.Time) error {
+			if options.SkipUnchanged && after.Equal(before) {
+				return domain.ErrUnchanged
+			}
 			if options.AllowOlder {
 				return nil
 			}
@@ -55,6 +63,9 @@ func (s *LoadService) Load(ctx context.Context, source ports.EntrySource, option
 			return err
 		},
 	})
+	if errors.Is(err, domain.ErrUnchanged) {
+		return &LoadResult{SourceDate: source.Date(), Unchanged: true}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

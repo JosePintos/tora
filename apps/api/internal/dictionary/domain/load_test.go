@@ -49,3 +49,29 @@ func TestCheckDate(t *testing.T) {
 		})
 	}
 }
+
+// covers: spec 0009 AC-10
+func TestAgeInDays(t *testing.T) {
+	date := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	tokyo := time.FixedZone("Tokyo", 9*60*60)
+
+	for _, tt := range []struct {
+		name string
+		now  time.Time
+		want int
+	}{
+		{"the same day", date.Add(23 * time.Hour), 0},
+		{"just before midnight", time.Date(2026, 12, 1, 23, 59, 59, 999, time.UTC), 0},
+		{"just after midnight", time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), 1},
+		{"21 days", time.Date(2026, 12, 22, 23, 59, 59, 0, time.UTC), 21},
+		{"22 days", time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC), 22},
+		{"another time zone still counts in UTC", time.Date(2026, 12, 2, 8, 0, 0, 0, tokyo), 0},
+		{"made in a zone where tomorrow has started", date.Add(-time.Hour), -1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := AgeInDays(date, tt.now); got != tt.want {
+				t.Errorf("AgeInDays() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}

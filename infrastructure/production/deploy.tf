@@ -73,7 +73,7 @@ data "aws_iam_policy_document" "deploy" {
     sid     = "UpdateFunctions"
     actions = ["lambda:GetFunction", "lambda:UpdateFunctionCode"]
     resources = concat(
-      [aws_lambda_function.api.arn, "${aws_lambda_function.api.arn}:*"],
+      [aws_lambda_function.api.arn, "${aws_lambda_function.api.arn}:*", aws_lambda_function.download.arn],
       [for task in aws_lambda_function.database_task : task.arn],
     )
   }
@@ -84,7 +84,8 @@ data "aws_iam_policy_document" "deploy" {
     resources = [aws_lambda_function.api.arn, "${aws_lambda_function.api.arn}:*"]
   }
 
-  # Not operator: its commands create accounts and repair the database.
+  # Not operator: its commands create accounts and repair the database. Not download
+  # or dictionary either: a deploy has no reason to update the dictionary.
   statement {
     sid       = "RunMigrations"
     actions   = ["lambda:InvokeFunction"]

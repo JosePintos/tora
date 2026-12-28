@@ -45,6 +45,10 @@ type Reader struct {
 
 // New opens a JMdict file, packed with gzip or not, and reads up to its first
 // entry.
+//
+// Every error of New and Next is ErrNotJMdict, ErrNoDate or ErrCutOff, so reading
+// the same content again can't help. Give it content that is already here: a
+// connection that drops would look like a bad file.
 func New(file io.Reader) (*Reader, error) {
 	buffered := bufio.NewReader(file)
 	content := io.Reader(buffered)
@@ -52,7 +56,7 @@ func New(file io.Reader) (*Reader, error) {
 	if start, err := buffered.Peek(2); err == nil && start[0] == 0x1f && start[1] == 0x8b {
 		unpacked, err := gzip.NewReader(buffered)
 		if err != nil {
-			return nil, fmt.Errorf("unpack: %w", err)
+			return nil, fmt.Errorf("unpack: %w", contentError(err))
 		}
 		content = unpacked
 	}
@@ -76,7 +80,7 @@ func (r *Reader) readTop() error {
 			if !isJMdict {
 				return fmt.Errorf("%w: %w", ErrNotJMdict, err)
 			}
-			return cutOff(err)
+			return contentError(err)
 		}
 		switch token := token.(type) {
 		case xml.Directive:
@@ -158,7 +162,7 @@ func (r *Reader) nextRaw() (*rawEntry, error) {
 	for start == nil {
 		token, err := r.xml.Token()
 		if err != nil {
-			return nil, cutOff(err)
+			return nil, contentError(err)
 		}
 		switch token := token.(type) {
 		case xml.StartElement:
@@ -173,7 +177,7 @@ func (r *Reader) nextRaw() (*rawEntry, error) {
 	}
 	raw := new(rawEntry)
 	if err := r.xml.DecodeElement(raw, start); err != nil {
-		return nil, fmt.Errorf("read entry after %d bytes: %w", r.xml.InputOffset(), cutOff(err))
+		return nil, fmt.Errorf("read entry after %d bytes: %w", r.xml.InputOffset(), contentError(err))
 	}
 	return raw, nil
 }
@@ -186,14 +190,14 @@ func (r *Reader) readToEnd() error {
 			if errors.Is(err, io.EOF) {
 				return io.EOF
 			}
-			return cutOff(err)
+			return contentError(err)
 		}
 	}
 }
 
-// cutOff names the error of a file that ends too soon. The decoder reports it as
-// a syntax error, and gzip as an unexpected end.
-func cutOff(err error) error {
+// contentError names what is wrong with the content. The decoder reports a file
+// that ends too soon as a syntax error, and gzip as an unexpected end.
+func contentError(err error) error {
 	var syntax *xml.SyntaxError
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
 		errors.As(err, &syntax) && syntax.Msg == "unexpected EOF" {
@@ -201,7 +205,7 @@ func cutOff(err error) error {
 		// take that for the normal end of the file.
 		return ErrCutOff
 	}
-	return err
+	return fmt.Errorf("%w: %w", ErrNotJMdict, err)
 }
 
 type rawEntry struct {

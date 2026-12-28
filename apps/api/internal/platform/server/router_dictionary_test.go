@@ -44,6 +44,10 @@ func (m *mockDictionaryRepository) EntryExists(context.Context, int32) (bool, er
 	return false, nil
 }
 
+func (m *mockDictionaryRepository) MissingEntries(context.Context, []int32) ([]int32, error) {
+	return nil, nil
+}
+
 func searchQuery(text string) string {
 	quoted, _ := json.Marshal(text)
 	return `{ searchDictionary(text: ` + string(quoted) + `) { ` + everyDictionaryField + ` } }`

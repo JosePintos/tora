@@ -30,6 +30,9 @@ type CardRepository interface {
 	// CountByDecks returns how many cards each of the given decks has, in one
 	// query. Decks without cards are left out.
 	CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error)
+	// CountByEntry returns how many cards point to each dictionary entry, over all
+	// users. Cards without an entry don't count.
+	CountByEntry(ctx context.Context) (map[int32]int, error)
 	// ListForWords returns the cards in the given decks that are linked to one of
 	// the dictionary entries, or have exactly one of the fronts, in no particular
 	// order.

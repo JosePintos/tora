@@ -1,7 +1,7 @@
 # 0009. A dictionary that updates itself every week
 
 **Date**: 2026-12-27
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -257,22 +257,22 @@ In production:
 The order follows Tracer Bullet: one file from EDRDG to Postgres through the real workflow first, started by hand. Then the rules, then the parts that work without you.
 
 **Slice 1: one update, started by hand**
-1. [ ] Prove the address: HTTPS, the size, the redirects, and that `jmdict` reads the file. Stop if there is no HTTPS, satisfies **AC-6**
-2. [ ] Add `edrdg`, `s3file.Save`, `DownloadService` with all its checks, and `cmd/download` in the `migrate` image, satisfies **AC-1**, **AC-6**
-3. [ ] Add the `DICTIONARY_ACTIONS` mode with `update_dictionary`, satisfies **AC-1**, **AC-5**, **AC-11**
-4. [ ] Add both functions, their roles and log groups, and the workflow without retries to Terraform. Add both to the deploy workflow, its role and its secrets, satisfies **AC-1**, **AC-2**, **AC-11**, **AC-13**
+1. [x] Prove the address: HTTPS, the size, the redirects, and that `jmdict` reads the file. Stop if there is no HTTPS, satisfies **AC-6**
+2. [x] Add `edrdg`, `s3file.Save`, `DownloadService` with all its checks, and `cmd/download` in the `migrate` image, satisfies **AC-1**, **AC-6**
+3. [x] Add the `DICTIONARY_ACTIONS` mode with `update_dictionary`, satisfies **AC-1**, **AC-5**, **AC-11**
+4. [x] Add both functions, their roles and log groups, and the workflow without retries to Terraform. Add both to the deploy workflow, its role and its secrets, satisfies **AC-1**, **AC-2**, **AC-11**, **AC-13**
 
 **Slice 2: the rules of an update**
 
-5. [ ] Add `SkipUnchanged` and the `unchanged` result, satisfies **AC-3**
-6. [ ] Read the file before parsing it, mark every content error as a refusal, add `LoadRefused`, and add the retries to the workflow, satisfies **AC-4**, **AC-5**
-7. [ ] Add `CountCardsWithoutEntry` and the combined `warning` to both load actions, satisfies **AC-7**, **AC-8**
+5. [x] Add `SkipUnchanged` and the `unchanged` result, satisfies **AC-3**
+6. [x] Read the file before parsing it, mark every content error as a refusal, add `LoadRefused`, and add the retries to the workflow, satisfies **AC-4**, **AC-5**
+7. [x] Add `CountCardsWithoutEntry` and the combined `warning` to both load actions, satisfies **AC-7**, **AC-8**
 
 **Slice 3: without you**
 
-8. [ ] Add `AgeService`, `check_dictionary_age` and its metric, satisfies **AC-10**
-9. [ ] Add both schedules, both alarms and the 90 day rule, satisfies **AC-1**, **AC-9**, **AC-10**, **AC-12**
-10. [ ] Update `infrastructure/README.md`: start an update, read a result, a table of failures, the two new emails, and the number of functions and secrets, satisfies **AC-2**, **AC-9**
+8. [x] Add `AgeService`, `check_dictionary_age` and its metric, satisfies **AC-10**
+9. [x] Add both schedules, both alarms and the 90 day rule, satisfies **AC-1**, **AC-9**, **AC-10**, **AC-12**
+10. [x] Update `infrastructure/README.md`: start an update, read a result, a table of failures, the two new emails, and the number of functions and secrets, satisfies **AC-2**, **AC-9**
 11. [ ] Release with the migration plan above, and watch the first Monday, satisfies **AC-1**, **AC-2**, **AC-9**, **AC-11**, **AC-12**, **AC-13**
 
 ## Consequences

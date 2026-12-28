@@ -19,8 +19,14 @@ locals {
   secrets = { for name, parameter in data.aws_ssm_parameter.secret : name => parameter.value }
 
   functions = {
-    api      = "${local.name}-api"
-    migrate  = "${local.name}-migrate"
-    operator = "${local.name}-operator"
+    api        = "${local.name}-api"
+    dictionary = "${local.name}-dictionary"
+    download   = "${local.name}-download"
+    migrate    = "${local.name}-migrate"
+    operator   = "${local.name}-operator"
   }
+
+  # The licence of JMdict asks for an update once a month. This leaves about a week
+  # to find out why there was none.
+  dictionary_max_age_days = 21
 }

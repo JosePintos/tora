@@ -27,7 +27,8 @@ resource "aws_iam_role_policy_attachment" "functions" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
-# The operator has its own role, because only it may read the dictionary files.
+# The operator has its own role, because it may read all the dictionary files. The
+# roles of download and dictionary are in dictionary_update.tf.
 resource "aws_iam_role" "operator" {
   name               = "${local.name}-operator"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
@@ -113,8 +114,9 @@ resource "aws_lambda_alias" "live" {
   }
 }
 
-# Both run the migrate image as the database owner. The deploy workflow may call
-# migrate, which can only move the schema forward. Only you may call operator.
+# All run the migrate image as the database owner. The deploy workflow may call
+# migrate, which can only move the schema forward. The weekly update may call
+# dictionary, which can only replace the dictionary. Only you may call operator.
 resource "aws_lambda_function" "database_task" {
   for_each = {
     migrate = {
@@ -131,6 +133,15 @@ resource "aws_lambda_function" "database_task" {
       environment = {
         OPERATOR_ACTIONS  = "true"
         DICTIONARY_BUCKET = aws_s3_bucket.dictionary.bucket
+      }
+    }
+    dictionary = {
+      description = "Loads the weekly dictionary update, and checks its age"
+      role        = aws_iam_role.dictionary.arn
+      timeout     = 900
+      environment = {
+        DICTIONARY_ACTIONS = "true"
+        DICTIONARY_BUCKET  = aws_s3_bucket.dictionary.bucket
       }
     }
   }
@@ -155,9 +166,43 @@ resource "aws_lambda_function" "database_task" {
 
   depends_on = [
     aws_cloudwatch_log_group.functions,
+    aws_iam_role_policy.dictionary,
     aws_iam_role_policy.operator,
+    aws_iam_role_policy_attachment.dictionary,
     aws_iam_role_policy_attachment.functions,
     aws_iam_role_policy_attachment.operator,
+  ]
+
+  lifecycle {
+    ignore_changes = [image_uri]
+  }
+}
+
+# Outside the private network, so it has internet. That is why it must never get
+# the address or the password of the database.
+resource "aws_lambda_function" "download" {
+  function_name = local.functions.download
+  description   = "Downloads the newest dictionary file into the bucket"
+  role          = aws_iam_role.download.arn
+  package_type  = "Image"
+  image_uri     = "${data.aws_ecr_repository.main["migrate"].repository_url}:${var.image_tag}"
+  architectures = ["arm64"]
+  memory_size   = 256
+  timeout       = 300
+
+  # The image starts /migrate by itself.
+  image_config {
+    entry_point = ["/download"]
+  }
+
+  environment {
+    variables = { DICTIONARY_BUCKET = aws_s3_bucket.dictionary.bucket }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.functions,
+    aws_iam_role_policy.download,
+    aws_iam_role_policy_attachment.download,
   ]
 
   lifecycle {

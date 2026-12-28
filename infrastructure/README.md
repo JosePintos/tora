@@ -1,11 +1,11 @@
 # Tora on AWS
 
-Terraform for the production site: CloudFront, a private bucket for the web files, another for the dictionary files, API Gateway, three Lambda functions and a private Postgres database, all in `us-east-1`. The design and its cost (about $14 a month) are in [spec 0001](../docs/specs/_root/0001-deploy-to-aws/index.md).
+Terraform for the production site: CloudFront, a private bucket for the web files, another for the dictionary files, API Gateway, five Lambda functions, a workflow that updates the dictionary every week, and a private Postgres database, all in `us-east-1`. The design and its cost (about $14 a month) are in [spec 0001](../docs/specs/_root/0001-deploy-to-aws/index.md).
 
 - `bootstrap/`: the bucket for the Terraform state and the two image repositories. Its own state stays on your laptop, so keep the folder.
 - `production/`: everything else, with its state in that bucket.
 
-To start from nothing, follow **First setup**, **Connect GitHub**, **Deploy** and **Create your account**, in that order. The rest is for later: [the dictionary](#load-the-dictionary), [alerts](#alerts), [registration](#open-or-close-registration), [secrets](#change-a-secret), [a failed migration](#fix-a-failed-migration), [backups](#restore-a-backup) and [tearing it down](#tear-everything-down).
+To start from nothing, follow **First setup**, **Connect GitHub**, **Deploy** and **Create your account**, in that order. The rest is for later: [the dictionary](#load-the-dictionary) and [its weekly update](#update-the-dictionary), [alerts](#alerts), [registration](#open-or-close-registration), [secrets](#change-a-secret), [a failed migration](#fix-a-failed-migration), [backups](#restore-a-backup) and [tearing it down](#tear-everything-down).
 
 ## Before you start
 
@@ -115,7 +115,7 @@ Once, after the first setup. You need the GitHub CLI, signed in as the owner of 
 
    ```bash
    terraform -chdir=infrastructure/production output -raw deploy_secrets | gh secret set --env production --env-file -
-   gh secret list --env production   # 8 names
+   gh secret list --env production   # 10 names
    ```
 
 ## Deploy
@@ -135,6 +135,8 @@ It runs the API and web checks, applies the migrations, switches users to the ne
 | "Upload the web app" | The new API with the old web app, which must keep working | Deploy again |
 
 The old version keeps working only if each migration also suits it: the migrations run before the switch, and nothing here undoes them. So remove or rename a column in a later release than the code that stops using it.
+
+**If the site was set up before the weekly dictionary update**, the two functions `DICTIONARY_FUNCTION` and `DOWNLOAD_FUNCTION` are missing on GitHub, and a deploy stops before the migrations. Follow [Turn it on](#turn-it-on) first.
 
 **If the site was set up before the web app had page addresses** (`/decks`, `/study`), run `terraform -chdir=infrastructure/production apply` once before the next deploy. It adds the CloudFront function that serves the app at those addresses, and the web app that is live keeps working. Without it "Check the site" fails on `/decks`, the old API version comes back, and the web app isn't uploaded: apply, then deploy again. Going back to an earlier API version runs the same check. To undo the pages themselves, revert the merge and deploy, because going back moves only the API. The function can stay.
 
@@ -175,13 +177,15 @@ The reply holds the new user's ID. An `errorMessage` means nothing was created.
 
 ## Alerts
 
-Each one is an email. The first three are CloudWatch alarms in `us-east-1`, the last one is a budget.
+Each one is an email. The first five are CloudWatch alarms in `us-east-1`, the last one is a budget.
 
 | Email about | What it means | Where to look |
 |---|---|---|
 | `tora-production-api-error-logs` | The API answered `INTERNAL_SERVER_ERROR`, or could not start | The command below. The line names the cause |
 | `tora-production-api-failed-invocations` | The API crashed or ran out of its 20 seconds | The same log group, around that time: look for `Task timed out` or `panic` |
 | `tora-production-database-disk` | Less than 2 GB is free. When the disk is full, nothing can be saved | The operator's `verify` shows which table grew. For more space, raise `allocated_storage` in `database.tf`. RDS can't make it smaller again |
+| `tora-production-dictionary-update-failed` | The weekly update used up its tries, was refused, or ran out of time. Searches still work with the old words | [Update the dictionary](#update-the-dictionary): read how the run ended, then use the table there |
+| `tora-production-dictionary-age` | The words are more than 21 days old, or the daily check stopped | [Update the dictionary](#update-the-dictionary), under "When the age alarm writes" |
 | Budget `tora-production-monthly` | This month's spending passed $15, or is on its way to. It covers the whole AWS account and leaves credits out | Cost Explorer, grouped by service |
 
 An alarm writes once, when it starts. It writes again only after it has gone back to normal.
@@ -194,10 +198,10 @@ aws logs filter-log-events --log-group-name /aws/lambda/tora-production-api \
   --query 'events[].message' --output text
 ```
 
-**Test that the emails arrive**, once after the setup. This pretends that each alarm went off. CloudWatch corrects the state by itself within a few minutes.
+**Test that the emails arrive**, once after the setup. This pretends that each alarm went off. CloudWatch corrects the state by itself within a few minutes, and for `dictionary-age` within a day.
 
 ```bash
-for alarm in api-error-logs api-failed-invocations database-disk; do
+for alarm in api-error-logs api-failed-invocations database-disk dictionary-update-failed dictionary-age; do
   aws cloudwatch set-alarm-state --alarm-name "tora-production-$alarm" --state-value ALARM --state-reason "Testing the email"
 done
 ```
@@ -218,7 +222,7 @@ An `errorMessage` in the reply means it failed. Don't create users this way: the
 
 ## Load the dictionary
 
-"Find a word" searches JMdict in your own database. Until the first load, the page says that no dictionary is loaded. Its licence asks for regular updates, so repeat this about once a month. Your cards never change.
+"Find a word" searches JMdict in your own database. Until the first load, the page says that no dictionary is loaded. Your cards never change. The [weekly update](#update-the-dictionary) does all of this by itself, so these steps are for a file you choose, or for when the update doesn't work.
 
 **The first time**, run `terraform -chdir=infrastructure/production apply`, and then deploy. The apply adds the bucket, the private route to it and the operator's rights. The deploy brings the tables and the new commands.
 
@@ -237,7 +241,9 @@ An `errorMessage` in the reply means it failed. Don't create users this way: the
    operator "{\"action\":\"load_dictionary\",\"file\":\"$NAME\"}"
    ```
 
-   The reply has the date of the data, how many entries and search terms it stored, and the size of the tables in bytes. `skipped` counts what no search could ever find. A `warning` means that the new words are there, but cleaning up after the old ones failed: load the same file again.
+   The reply has the date of the data, how many entries and search terms it stored, and the size of the tables in bytes. `skipped` counts what no search could ever find. `cardsWithoutEntry` counts the cards, of all users, whose word is no longer in the dictionary: they still work. A `warning` means that the new words are there, but cleaning up after the old ones or counting those cards failed: load the same file again.
+
+   The bucket deletes every file after 90 days.
 
 4. **Measure it.** This runs 1,000 searches, and gives the time that 50 and 95 of 100 stay within. `p95Ms` should be under 100.
 
@@ -256,6 +262,86 @@ An `errorMessage` means that nothing changed, and the old words are still there:
 | `Task timed out` | The load took more than 15 minutes, the most that Lambda allows. Nothing was saved. Raise `memory_size` in `functions.tf`, which also gives it more CPU |
 
 A load needs free disk for a second copy of the words, about 200 MB. The [disk alert](#alerts) warns you long before that is a problem.
+
+## Update the dictionary
+
+Every Monday at 12:00 UTC, the workflow `tora-production-dictionary-update` downloads the newest file and loads it. It has two steps: the function `download` saves the file in the bucket, and `dictionary` loads it. A failed step is tried again after 10, 20 and 40 minutes. The licence of JMdict asks for an update at least once a month.
+
+### Start one now
+
+```bash
+UPDATE=$(terraform -chdir=infrastructure/production output -raw dictionary_update_arn)
+aws stepfunctions start-execution --state-machine-arn "$UPDATE" --query startDate --output text
+```
+
+It takes a few minutes. Starting it twice does no harm.
+
+### See how the runs ended
+
+AWS keeps them for 90 days. The first command lists them, the newest first. The second one shows how the newest ended:
+
+```bash
+aws stepfunctions list-executions --state-machine-arn "$UPDATE" --no-paginate \
+  --query 'executions[].[startDate,status,executionArn]' --output table
+
+RUN=$(aws stepfunctions list-executions --state-machine-arn "$UPDATE" --no-paginate --query 'executions[0].executionArn' --output text)
+aws stepfunctions describe-execution --execution-arn "$RUN" --query '{status:status,output:output,error:error,cause:cause}'
+```
+
+- `RUNNING` for more than a few minutes means that a step failed and waits for its next try. The logs of both functions, `/aws/lambda/tora-production-download` and `/aws/lambda/tora-production-dictionary`, already show why.
+- `SUCCEEDED` has the result in `output`. With `"unchanged":true` you already had that version. Otherwise it is the same reply as in [Load the dictionary](#load-the-dictionary).
+- `FAILED` has the message in `cause`. An `error` of `LoadRefused` means that the file broke a rule, so it was not tried again.
+- `TIMED_OUT` means that the whole run took more than 4 hours. Start it again, and read the logs if that happens twice.
+
+### Fix a failed update
+
+Nothing changed, and the old words still work. Once the cause is gone, start an update by hand.
+
+| Message | What to do |
+|---|---|
+| `the server didn't send the file: HTTP ...`, `no such host`, `connection refused` or `deadline exceeded` | EDRDG can't be reached. Try again tomorrow. If it lasts, look on the [JMdict project](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) for a new address, and change it in `edrdg.go` |
+| `the server sent us to another address` | The file has moved. Check the new address yourself before you put it in `edrdg.go`: it decides what every user reads |
+| `the downloaded file is damaged` | Start it again. If it stays, download the file yourself and look at it |
+| `the file is too large` | It has more than 50 MB, where 11 is normal. Look at it before you raise `MaxFileBytes` |
+| `save ... in the dictionary bucket` | The right to add files is missing: run `terraform plan` |
+| `check that a file with this name is there` | The file is gone from the bucket, or the right to read it is missing. Start it again, then run `terraform plan` |
+| `the file is older than the dictionary you have now` | EDRDG went back to an earlier version, or you loaded a newer file by hand. Wait for the next one |
+| `the file has fewer than 90% of the words you have now` | Look at the file. If it really shrank, load it by hand with `"allowSmaller":true`. An update can never skip this check |
+| `not a JMdict file`, `the file doesn't say when it was created`, `the file ends before </JMdict>` or `the file has no words` | The file is broken, or its format changed. Wait for the next one. If it stays, the reader in `internal/dictionary/infrastructure/jmdict` needs a change |
+| `a load is already running` | Another load was still busy after four tries. Wait for it, then start again |
+| `Task timed out` or `States.Timeout` | See the same message in [Load the dictionary](#load-the-dictionary) |
+| `this function only applies migrations` or `exec: "/download"` | The functions still run an image from before this feature: deploy |
+
+### When the age alarm writes
+
+A check runs every day at 06:00 UTC. Ask it yourself:
+
+```bash
+aws lambda invoke --function-name tora-production-dictionary --cli-binary-format raw-in-base64-out \
+  --payload '{"action":"check_dictionary_age"}' reply.json; cat reply.json; rm reply.json
+```
+
+- `ageDays` above 21: no update has worked for three weeks. List the runs as above. If there are none, check that the schedule `tora-production-dictionary-update` is on.
+- `ageDays` of 21 or less: the check works, but didn't run. Check that the schedule `tora-production-dictionary-age` is on.
+- `no dictionary is loaded`: start an update.
+
+The alarm needs two bad days before it writes, and goes back to normal up to a day after a good update. In the first two days after you turn it on, it can write once without a reason.
+
+### Turn it on
+
+Once, for a site from before this feature. Do it all on one day, and not shortly before Monday 12:00 UTC: until the deploy, the new functions run an old image and only answer with an error.
+
+1. In `infrastructure/production/terraform.tfvars`, set `image_tag` to the commit that was deployed last. The new functions start from its image, and only the last 10 are kept.
+2. Run `terraform -chdir=infrastructure/production apply`.
+3. [Save the settings as secrets](#connect-github) again. There are 10 names now.
+4. Deploy.
+5. Run the daily check from above once, then start an update and read how it ended.
+
+### Turn it off
+
+In `dictionary_update.tf`, set `state = "DISABLED"` for both schedules, and apply. The age alarm writes a few days later, unless you add `actions_enabled = false` to it in `alerts.tf`.
+
+To go back to older words, turn off the weekly schedule first, or the next run replaces them. Then load an earlier file by hand with `"allowOlder":true`.
 
 ## Open or close registration
 
@@ -277,7 +363,7 @@ Pick the row first. For two of them the site is down until the deploy finishes, 
 | `jwt-secret` | Everyone has to sign in again | Yes |
 | `origin-secret` | The API answers 403 from the apply until the deploy finishes, about 10 minutes | Yes, right away |
 | `db-app-password` | Errors for a minute or two during the deploy, between the migrate step and the switch | Yes, right away |
-| `db-owner-password` | Nothing. Only migrate and operator use it | No |
+| `db-owner-password` | Nothing. Only migrate, operator and dictionary use it | No |
 
 1. Replace the value, and only that one:
 

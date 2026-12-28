@@ -9,21 +9,28 @@ output "deploy_secrets" {
   description = "Secrets for the production environment on GitHub"
   value = join("\n", [
     for name, value in {
-      API_FUNCTION      = local.functions.api
-      AWS_ACCOUNT_ID    = data.aws_caller_identity.current.account_id
-      AWS_DEPLOY_ROLE   = aws_iam_role.deploy.arn
-      DISTRIBUTION_ID   = aws_cloudfront_distribution.main.id
-      MIGRATE_FUNCTION  = local.functions.migrate
-      OPERATOR_FUNCTION = local.functions.operator
-      SITE_URL          = "https://${aws_cloudfront_distribution.main.domain_name}"
-      WEB_BUCKET        = aws_s3_bucket.web.bucket
+      API_FUNCTION        = local.functions.api
+      AWS_ACCOUNT_ID      = data.aws_caller_identity.current.account_id
+      AWS_DEPLOY_ROLE     = aws_iam_role.deploy.arn
+      DICTIONARY_FUNCTION = local.functions.dictionary
+      DISTRIBUTION_ID     = aws_cloudfront_distribution.main.id
+      DOWNLOAD_FUNCTION   = local.functions.download
+      MIGRATE_FUNCTION    = local.functions.migrate
+      OPERATOR_FUNCTION   = local.functions.operator
+      SITE_URL            = "https://${aws_cloudfront_distribution.main.domain_name}"
+      WEB_BUCKET          = aws_s3_bucket.web.bucket
     } : "${name}=${value}"
   ])
 }
 
 output "dictionary_bucket" {
-  description = "Bucket for the dictionary files that the operator loads"
+  description = "Bucket for the dictionary files"
   value       = aws_s3_bucket.dictionary.bucket
+}
+
+output "dictionary_update_arn" {
+  description = "Workflow that updates the dictionary, to start it or list its runs"
+  value       = aws_sfn_state_machine.dictionary_update.arn
 }
 
 output "distribution_id" {

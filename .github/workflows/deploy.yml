@@ -115,6 +115,8 @@ jobs:
       id-token: write # to sign in to AWS
     env:
       API_FUNCTION: ${{ secrets.API_FUNCTION }}
+      DICTIONARY_FUNCTION: ${{ secrets.DICTIONARY_FUNCTION }}
+      DOWNLOAD_FUNCTION: ${{ secrets.DOWNLOAD_FUNCTION }}
       MIGRATE_FUNCTION: ${{ secrets.MIGRATE_FUNCTION }}
       OPERATOR_FUNCTION: ${{ secrets.OPERATOR_FUNCTION }}
       REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
@@ -145,9 +147,9 @@ jobs:
               --target "$target" --tag "$REGISTRY/tora-$target:$GITHUB_SHA" --push apps/api
           done
 
-      - name: Update the migrate and operator functions
+      - name: Update the functions that share the migrate image
         run: |
-          for function in "$MIGRATE_FUNCTION" "$OPERATOR_FUNCTION"; do
+          for function in "$MIGRATE_FUNCTION" "$OPERATOR_FUNCTION" "$DICTIONARY_FUNCTION" "$DOWNLOAD_FUNCTION"; do
             aws lambda update-function-code --function-name "$function" \
               --image-uri "$REGISTRY/tora-migrate:$GITHUB_SHA" --query LastUpdateStatus --output text
             aws lambda wait function-updated-v2 --function-name "$function"

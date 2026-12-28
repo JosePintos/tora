@@ -3,7 +3,8 @@
 # Two images from one commit (docs/specs/_root/0001-deploy-to-aws):
 #
 #   api      the HTTP server, plus the adapter that lets it run on Lambda
-#   migrate  the migration and operator Lambda function
+#   migrate  the other Lambda functions: migrate, operator, dictionary, and
+#            download, which starts /download instead of /migrate
 #
 # They are separate because the adapter would also take over the migrate function.
 #
@@ -21,7 +22,7 @@ RUN go mod download
 COPY . .
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/server ./cmd/migrate
+    go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/server ./cmd/migrate ./cmd/download
 
 # No shell and no package manager, and it runs as a user without root rights.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS base
@@ -43,4 +44,5 @@ ENTRYPOINT ["/server"]
 
 FROM base AS migrate
 COPY --from=build /out/migrate /migrate
+COPY --from=build /out/download /download
 ENTRYPOINT ["/migrate"]

@@ -9,11 +9,16 @@ import (
 )
 
 type mockEntries struct {
-	EntryExistsFn func(ctx context.Context, id int32) (bool, error)
+	EntryExistsFn    func(ctx context.Context, id int32) (bool, error)
+	MissingEntriesFn func(ctx context.Context, ids []int32) ([]int32, error)
 }
 
 func (m *mockEntries) EntryExists(ctx context.Context, id int32) (bool, error) {
 	return m.EntryExistsFn(ctx, id)
+}
+
+func (m *mockEntries) MissingEntries(ctx context.Context, ids []int32) ([]int32, error) {
+	return m.MissingEntriesFn(ctx, ids)
 }
 
 // covers: spec 0008 AC-15

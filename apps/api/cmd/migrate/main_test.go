@@ -1,17 +1,28 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
 	"github.com/JosePintos/tora/apps/api/internal/platform/config"
 	"github.com/JosePintos/tora/apps/api/internal/platform/dbadmin"
+	"github.com/aws/aws-lambda-go/lambda"
 )
 
 // mockAdmin records which task ran. Every task fails with err when it is set.
@@ -69,11 +80,11 @@ func TestHandle(t *testing.T) {
 		{name: "verify", operator: true, event: `{"action":"verify","host":"copy"}`, want: `{"rows":{"users":1}}`, wantCall: "verify copy"},
 		{name: "create_user", operator: true, event: `{"action":"create_user","username":"jose","password":"secret"}`, want: `{"id":"id of jose/secret"}`},
 		{name: "load_dictionary", operator: true, event: `{"action":"load_dictionary","file":"JMdict_e.gz"}`,
-			want: `{"sourceDate":"2026-12-01","entries":3,"terms":5,"bytes":7,"seconds":1.5,"skipped":1}`, wantCall: "load JMdict_e.gz {AllowSmaller:false AllowOlder:false}"},
+			want: `{"sourceDate":"2026-12-01","entries":3,"terms":5,"bytes":7,"seconds":1.5,"skipped":1,"cardsWithoutEntry":0}`, wantCall: "load JMdict_e.gz {AllowSmaller:false AllowOlder:false SkipUnchanged:false}"},
 		{name: "load_dictionary allows smaller, and passes on a warning", operator: true, event: `{"action":"load_dictionary","file":"warn","allowSmaller":true}`,
-			want: `{"sourceDate":"2026-12-01","entries":3,"terms":5,"bytes":7,"seconds":1.5,"skipped":1,"warning":"not cleaned up"}`, wantCall: "load warn {AllowSmaller:true AllowOlder:false}"},
+			want: `{"sourceDate":"2026-12-01","entries":3,"terms":5,"bytes":7,"seconds":1.5,"skipped":1,"cardsWithoutEntry":0,"warning":"not cleaned up"}`, wantCall: "load warn {AllowSmaller:true AllowOlder:false SkipUnchanged:false}"},
 		{name: "load_dictionary allows older, and reports a failure", operator: true, event: `{"action":"load_dictionary","file":"a","allowOlder":true}`,
-			adminErr: errDatabase, wantErr: errDatabase, wantCall: "load a {AllowSmaller:false AllowOlder:true}"},
+			adminErr: errDatabase, wantErr: errDatabase, wantCall: "load a {AllowSmaller:false AllowOlder:true SkipUnchanged:false}"},
 		{name: "load_dictionary without a file", operator: true, event: `{"action":"load_dictionary"}`, wantErr: errFileMissing},
 		{name: "measure_dictionary", operator: true, event: `{"action":"measure_dictionary"}`,
 			want: `{"searches":1000,"p50Ms":1.25,"p95Ms":20,"maxMs":90,"slowest":"し","bytes":7}`, wantCall: "measure"},
@@ -84,9 +95,8 @@ func TestHandle(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			admin := &mockAdmin{err: tt.adminErr}
 			h := handler{
-				admin:           admin,
-				operatorActions: tt.operator,
-				appPassword:     "app-password",
+				admin:       admin,
+				appPassword: "app-password",
 				createUser: func(_ context.Context, username, password string) (string, error) {
 					if !tt.operator {
 						t.Error("createUser ran without operator actions")
@@ -112,6 +122,10 @@ func TestHandle(t *testing.T) {
 						Slowest: "し", Bytes: 7,
 					}, tt.adminErr
 				},
+				countCardsWithoutEntry: func(context.Context) (int, error) { return 0, nil },
+			}
+			if tt.operator {
+				h.mode = modeOperator
 			}
 			var e event
 			if err := json.Unmarshal([]byte(tt.event), &e); err != nil {
@@ -144,5 +158,255 @@ func TestLoadDictionary_WithoutBucket(t *testing.T) {
 	result, err := loadDictionary(&config.Config{}, "")(context.Background(), "JMdict_e.gz", services.LoadOptions{})
 	if result != nil || !errors.Is(err, errBucketMissing) {
 		t.Errorf("loadDictionary() = %+v, %v, want %v", result, err, errBucketMissing)
+	}
+}
+
+func TestReadMode(t *testing.T) {
+	for _, tt := range []struct {
+		operator, dictionary string
+		want                 mode
+		wantErr              error
+	}{
+		{"", "", modeMigrate, nil},
+		{"true", "", modeOperator, nil},
+		{"", "true", modeDictionary, nil},
+		{"yes", "1", modeMigrate, nil},
+		{"true", "true", 0, errTwoModes},
+	} {
+		if got, err := readMode(tt.operator, tt.dictionary); got != tt.want || !errors.Is(err, tt.wantErr) {
+			t.Errorf("readMode(%q, %q) = %v, %v, want %v, %v", tt.operator, tt.dictionary, got, err, tt.want, tt.wantErr)
+		}
+	}
+}
+
+// loaded is the result of a load that worked.
+func loaded() *services.LoadResult {
+	return &services.LoadResult{
+		SourceDate: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		Replaced:   ports.Replaced{Entries: 3, Terms: 5, Skipped: 1, Bytes: 7},
+		Duration:   1500 * time.Millisecond,
+	}
+}
+
+// covers: spec 0009 AC-3, AC-5, AC-7, AC-8, AC-10, AC-11
+func TestHandle_DictionaryActions(t *testing.T) {
+	errDatabase := errors.New("database is down")
+	unchanged := &services.LoadResult{SourceDate: loaded().SourceDate, Unchanged: true}
+	notClean := loaded()
+	notClean.Warning = errors.New("not cleaned up")
+	const values = `"entries":3,"terms":5,"bytes":7,"seconds":1.5,"skipped":1`
+	const countFailed = "the dictionary is loaded, but counting the cards without an entry failed: database is down"
+
+	for _, tt := range []struct {
+		name     string
+		event    string
+		load     *services.LoadResult
+		count    int
+		countErr error
+		ageErr   error
+		want     string
+		wantErr  error
+		wantLoad bool
+		wantLog  string
+	}{
+		{name: "update", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, load: loaded(), count: 2, wantLoad: true,
+			want: `{"sourceDate":"2026-12-01","unchanged":false,` + values + `,"cardsWithoutEntry":2}`},
+		{name: "no card is affected", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, load: loaded(), wantLoad: true,
+			want: `{"sourceDate":"2026-12-01","unchanged":false,` + values + `,"cardsWithoutEntry":0}`},
+		{name: "unchanged", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, load: unchanged, count: 2, wantLoad: true,
+			want: `{"sourceDate":"2026-12-01","unchanged":true}`},
+		{name: "the count fails", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, load: loaded(), countErr: errDatabase, wantLoad: true,
+			want: `{"sourceDate":"2026-12-01","unchanged":false,` + values + `,"warning":"` + countFailed + `"}`},
+		{name: "the count and the cleanup fail", event: `{"action":"update_dictionary","file":"updates/a.gz"}`, load: notClean, countErr: errDatabase, wantLoad: true,
+			want: `{"sourceDate":"2026-12-01","unchanged":false,` + values + `,"warning":"not cleaned up; ` + countFailed + `"}`},
+		{name: "age", event: `{"action":"check_dictionary_age"}`, want: `{"sourceDate":"2026-12-01","ageDays":22}`, wantLog: "{\"dictionaryAgeDays\":22}\n"},
+		// No line, so the alarm sees a check that stopped.
+		{name: "age without a dictionary", event: `{"action":"check_dictionary_age"}`, ageErr: services.ErrNoDictionary, wantErr: services.ErrNoDictionary},
+
+		{name: "an empty event", event: `{}`, wantErr: errDictionaryOnly},
+		{name: "create_user", event: `{"action":"create_user","username":"a","password":"b"}`, wantErr: errDictionaryOnly},
+		{name: "force", event: `{"action":"force","version":1}`, wantErr: errDictionaryOnly},
+		{name: "load_dictionary", event: `{"action":"load_dictionary","file":"a"}`, wantErr: errDictionaryOnly},
+		{name: "without a file", event: `{"action":"update_dictionary"}`, wantErr: errFileMissing},
+		{name: "allow smaller", event: `{"action":"update_dictionary","file":"a","allowSmaller":true}`, wantErr: errChecksStayOn},
+		{name: "allow older", event: `{"action":"update_dictionary","file":"a","allowOlder":true}`, wantErr: errChecksStayOn},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			admin := &mockAdmin{}
+			var log bytes.Buffer
+			didLoad := false
+			h := handler{
+				admin: admin,
+				mode:  modeDictionary,
+				createUser: func(context.Context, string, string) (string, error) {
+					t.Error("createUser ran")
+					return "", nil
+				},
+				loadDictionary: func(_ context.Context, file string, options services.LoadOptions) (*services.LoadResult, error) {
+					didLoad = true
+					if file != "updates/a.gz" || options != (services.LoadOptions{SkipUnchanged: true}) {
+						t.Errorf("loaded %q with %+v", file, options)
+					}
+					return tt.load, nil
+				},
+				countCardsWithoutEntry: func(context.Context) (int, error) { return tt.count, tt.countErr },
+				dictionaryAge: func(context.Context) (*services.Age, error) {
+					return &services.Age{SourceDate: loaded().SourceDate, Days: 22}, tt.ageErr
+				},
+				log: &log,
+			}
+			var e event
+			if err := json.Unmarshal([]byte(tt.event), &e); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := h.handle(context.Background(), e)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr == nil {
+				reply, err := json.Marshal(got)
+				if err != nil || string(reply) != tt.want {
+					t.Errorf("reply = %s, %v\nwant    %s", reply, err, tt.want)
+				}
+			}
+			if didLoad != tt.wantLoad || log.String() != tt.wantLog {
+				t.Errorf("loaded = %v, log = %q", didLoad, log.String())
+			}
+			if len(admin.calls) != 0 {
+				t.Errorf("ran %q on the database", admin.calls)
+			}
+		})
+	}
+}
+
+// covers: spec 0009 AC-8. The count gives up while there is still time to reply.
+func TestReportLoad_LeavesTime(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), ports.TimeToReport+50*time.Millisecond)
+	defer cancel()
+	h := handler{countCardsWithoutEntry: func(ctx context.Context) (int, error) {
+		<-ctx.Done()
+		return 0, ctx.Err()
+	}}
+
+	result := h.reportLoad(ctx, loaded())
+
+	if ctx.Err() != nil {
+		t.Error("the function ran out of time")
+	}
+	if result.CardsWithoutEntry != nil || !strings.Contains(result.Warning, context.DeadlineExceeded.Error()) || result.Entries != 3 {
+		t.Errorf("result = %+v, want the load with a warning", result)
+	}
+}
+
+// lambdaErrorType runs the handler as Lambda does, against a runtime that sends
+// one event, and returns the error type of the reply. Step Functions reads this
+// name, and the library makes it only on this path.
+func lambdaErrorType(t *testing.T, h handler, event string) string {
+	t.Helper()
+	types := make(chan string, 1)
+	var sent atomic.Bool
+	runtime := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/invocation/next") && !sent.Swap(true):
+			w.Header().Set("Lambda-Runtime-Aws-Request-Id", "1")
+			w.Header().Set("Lambda-Runtime-Deadline-Ms", strconv.FormatInt(time.Now().Add(time.Hour).UnixMilli(), 10))
+			_, _ = io.WriteString(w, event)
+		case strings.HasSuffix(r.URL.Path, "/invocation/next"):
+			// The library ends the program when the runtime stops, so this waits
+			// until the tests are over, and the server is never closed.
+			select {}
+		default:
+			var reply struct {
+				ErrorType string `json:"errorType"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&reply); err != nil {
+				t.Error(err)
+			}
+			w.WriteHeader(http.StatusAccepted)
+			types <- reply.ErrorType
+		}
+	}))
+	t.Setenv("AWS_LAMBDA_RUNTIME_API", strings.TrimPrefix(runtime.URL, "http://"))
+	go lambda.Start(h.handle)
+
+	select {
+	case got := <-types:
+		return got
+	case <-time.After(10 * time.Second):
+		t.Fatal("no reply")
+		return ""
+	}
+}
+
+// covers: spec 0009 AC-4
+func TestUpdateDictionary_RefusesAFileOnlyOnce(t *testing.T) {
+	const brokenInTheMiddle = `<!DOCTYPE JMdict []><!-- JMdict created: 2026-12-01 --><JMdict>
+		<entry><ent_seq>1</ent_seq><r_ele><reb>あ</reb></r_ele><sense><gloss>a</gloss></sense></entry>
+		<entry></r_ele></entry></JMdict>`
+
+	for _, tt := range []struct {
+		name string
+		load func() error
+		want bool
+	}{
+		{"too small", func() error { return fmt.Errorf("load: %w", domain.ErrTooSmall) }, true},
+		{"older", func() error { return domain.ErrOlder }, true},
+		{"no entries", func() error { return domain.ErrNoEntries }, true},
+		{"not JMdict", func() error { return jmdict.ErrNotJMdict }, true},
+		{"no date", func() error { return jmdict.ErrNoDate }, true},
+		{"cut off", func() error { return jmdict.ErrCutOff }, true},
+		{"broken XML in the middle", func() error {
+			reader, err := jmdict.New(strings.NewReader(brokenInTheMiddle))
+			for err == nil {
+				_, err = reader.Next()
+			}
+			return fmt.Errorf("read dictionary: %w", err)
+		}, true},
+		{"another load runs", func() error { return ports.ErrLoadRunning }, false},
+		{"the database is down", func() error { return errors.New("connection refused") }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := handler{mode: modeDictionary, loadDictionary: func(context.Context, string, services.LoadOptions) (*services.LoadResult, error) {
+				return nil, tt.load()
+			}}
+			got := lambdaErrorType(t, h, `{"action":"update_dictionary","file":"updates/a.gz"}`)
+			if (got == "LoadRefused") != tt.want {
+				t.Errorf("error type = %q, want LoadRefused: %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// covers: spec 0009 AC-4. A download from S3 that stops halfway isn't a bad file.
+func TestLoadDictionary_DroppedConnection(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = io.WriteString(w, "<JMdict>")
+	}))
+	defer server.Close()
+	missing := filepath.Join(t.TempDir(), "none")
+	for name, value := range map[string]string{
+		"AWS_ENDPOINT_URL_S3":         server.URL,
+		"AWS_REGION":                  "us-east-1",
+		"AWS_ACCESS_KEY_ID":           "test",
+		"AWS_SECRET_ACCESS_KEY":       "test",
+		"AWS_SESSION_TOKEN":           "",
+		"AWS_PROFILE":                 "",
+		"AWS_CONFIG_FILE":             missing,
+		"AWS_SHARED_CREDENTIALS_FILE": missing,
+	} {
+		t.Setenv(name, value)
+	}
+
+	_, err := loadDictionary(&config.Config{}, "words")(context.Background(), "updates/a.gz", services.LoadOptions{})
+
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("error = %v, want %v", err, io.ErrUnexpectedEOF)
+	}
+	var refused LoadRefused
+	if errors.As(markRefused(err), &refused) {
+		t.Errorf("%v is marked as refused, so it would never be tried again", err)
 	}
 }

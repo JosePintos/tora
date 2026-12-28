@@ -46,6 +46,12 @@ func NewDictionaryMeter(db *pgxpool.Pool, clock dictionaryports.Clock) *dictiona
 	return dictionaryservices.NewMeasureService(dictionaryservices.NewDictionaryService(repository), repository, clock)
 }
 
+// NewDictionaryAge wires the use case that tells how old the dictionary is, for
+// the same private commands.
+func NewDictionaryAge(db *pgxpool.Pool, clock dictionaryports.Clock) *dictionaryservices.AgeService {
+	return dictionaryservices.NewAgeService(dictionarypostgres.New(db), clock)
+}
+
 // the bootstrap needs the config because it is responsible for wiring concrete infrastructure, and the JWT adapter needs the secret from configuration.
 // The clock is a parameter so the end-to-end test can move time forward to when a card is due.
 // The login limit uses it too.
