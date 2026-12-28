@@ -327,6 +327,8 @@ type mockCardRepository struct {
 	forWordsCalls    int
 }
 
+func (m *mockCardRepository) CountByEntry(context.Context) (map[int32]int, error) { return nil, nil }
+
 func (m *mockCardRepository) ListForWords(_ context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*carddomain.Card, error) {
 	m.forWordsCalls++
 	var result []*carddomain.Card

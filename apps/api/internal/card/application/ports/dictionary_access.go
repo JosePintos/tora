@@ -17,4 +17,7 @@ type DictionaryAccess interface {
 	// EnsureEntryExists returns nil if the dictionary has an entry with this
 	// number, ErrEntryNotFound if it doesn't, or another error on failure.
 	EnsureEntryExists(ctx context.Context, id int32) error
+	// MissingEntries returns those of the ids that the dictionary doesn't have, in
+	// no particular order.
+	MissingEntries(ctx context.Context, ids []int32) ([]int32, error)
 }

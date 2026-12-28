@@ -10,10 +10,20 @@ import (
 	"testing"
 )
 
-// fakeS3 answers like S3 for a bucket "words" that only holds JMdict_e.gz.
-func fakeS3(t *testing.T) {
+// fakeS3 answers like S3 for a bucket "words" that only holds JMdict_e.gz, and
+// lets you add files under updates/. It returns what was added.
+func fakeS3(t *testing.T) map[string]string {
 	t.Helper()
+	saved := map[string]string{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/words/updates/") {
+			content, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Error(err)
+			}
+			saved[r.URL.Path] = string(content)
+			return
+		}
 		if r.Method != http.MethodGet || r.URL.Path != "/words/JMdict_e.gz" {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, `<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>`)
@@ -37,13 +47,30 @@ func fakeS3(t *testing.T) {
 	} {
 		t.Setenv(name, value)
 	}
+	return saved
+}
+
+// covers: spec 0009 AC-1
+func TestSave(t *testing.T) {
+	saved := fakeS3(t)
+
+	if err := Bucket("words").Save(context.Background(), "updates/new.gz", []byte("the file")); err != nil {
+		t.Fatal(err)
+	}
+	if got := saved["/words/updates/new.gz"]; got != "the file" || len(saved) != 1 {
+		t.Errorf("saved %q", saved)
+	}
+
+	if err := Bucket("words").Save(context.Background(), "new.gz", []byte("the file")); err == nil || !strings.Contains(err.Error(), `"new.gz"`) {
+		t.Errorf("error = %v, want one that names the file", err)
+	}
 }
 
 // covers: spec 0008 AC-16
 func TestOpen(t *testing.T) {
 	fakeS3(t)
 
-	file, err := Open(context.Background(), "words", "JMdict_e.gz")
+	file, err := Bucket("words").Open(context.Background(), "JMdict_e.gz")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +83,7 @@ func TestOpen(t *testing.T) {
 func TestOpen_MissingFile(t *testing.T) {
 	fakeS3(t)
 
-	file, err := Open(context.Background(), "words", "JMdict.gz")
+	file, err := Bucket("words").Open(context.Background(), "JMdict.gz")
 	if err == nil {
 		_ = file.Close()
 		t.Fatal("no error for a file that isn't there")

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -610,6 +611,37 @@ func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
 
 	if deleted, err := repo.Delete(ctx, card.ID); err != nil || !deleted {
 		t.Errorf("Delete() = %v, %v", deleted, err)
+	}
+}
+
+// covers: spec 0009 AC-7. Over every deck, and so over every user.
+func TestCountByEntry(t *testing.T) {
+	ctx := context.Background()
+	queries := sqlc.New(testdb.New(t))
+	repo := New(queries)
+	deckID, othersDeckID := createDeck(t, queries), createDeck(t, queries)
+	first, second := int32(1373970), int32(5)
+
+	if got, err := repo.CountByEntry(ctx); err != nil || len(got) != 0 {
+		t.Errorf("without cards: %v, %v, want nothing", got, err)
+	}
+	for _, c := range []struct {
+		deckID  uuid.UUID
+		entryID *int32
+	}{{deckID, &first}, {othersDeckID, &first}, {deckID, &second}, {deckID, nil}} {
+		card, err := domain.NewCard(c.deckID, "世間", "world")
+		if err != nil {
+			t.Fatal(err)
+		}
+		card.DictionaryEntryID = c.entryID
+		if _, err := repo.Create(ctx, card, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := repo.CountByEntry(ctx)
+	if want := map[int32]int{first: 2, second: 1}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("CountByEntry() = %v, %v, want %v", got, err, want)
 	}
 }
 

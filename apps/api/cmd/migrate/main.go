@@ -1,19 +1,27 @@
 // Command migrate is the AWS Lambda function that applies database migrations.
 //
-// The same image runs as two functions. "migrate" only applies migrations, and
-// the deploy workflow may call it. "operator" runs with OPERATOR_ACTIONS=true
-// and offers the private commands instead: status, force, verify, create_user,
-// load_dictionary, measure_dictionary.
+// It runs as three functions, and a setting tells them apart:
+//
+//   - "migrate" only applies migrations. The deploy workflow may call it.
+//   - "operator", with OPERATOR_ACTIONS=true, offers the private commands: status,
+//     force, verify, create_user, load_dictionary, measure_dictionary.
+//   - "dictionary", with DICTIONARY_ACTIONS=true, offers what runs without the
+//     owner: update_dictionary and check_dictionary_age.
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/s3file"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
@@ -29,10 +37,62 @@ import (
 var (
 	errOperatorOnly   = errors.New("this function only applies migrations: send an empty event, or call the operator function")
 	errUnknownAction  = errors.New("action must be one of: status, force, verify, create_user, load_dictionary, measure_dictionary")
+	errDictionaryOnly = errors.New("action must be one of: update_dictionary, check_dictionary_age. For anything else, call the operator function")
 	errVersionMissing = errors.New("force needs a version")
-	errFileMissing    = errors.New("load_dictionary needs a file: the name of a file in the dictionary bucket")
+	errFileMissing    = errors.New("this action needs a file: the name of a file in the dictionary bucket")
+	errFileTooLarge   = fmt.Errorf("the file has more than %d MB", services.MaxFileBytes>>20)
 	errBucketMissing  = errors.New("DICTIONARY_BUCKET must be set to load a dictionary")
+	errChecksStayOn   = errors.New("update_dictionary can't switch off a check: call load_dictionary on the operator function")
+	errTwoModes       = errors.New("set OPERATOR_ACTIONS or DICTIONARY_ACTIONS, not both")
 )
+
+// mode is what this function may do.
+type mode int
+
+const (
+	modeMigrate mode = iota
+	modeOperator
+	modeDictionary
+)
+
+func readMode(operatorActions, dictionaryActions string) (mode, error) {
+	switch {
+	case operatorActions == "true" && dictionaryActions == "true":
+		return 0, errTwoModes
+	case operatorActions == "true":
+		return modeOperator, nil
+	case dictionaryActions == "true":
+		return modeDictionary, nil
+	default:
+		return modeMigrate, nil
+	}
+}
+
+// LoadRefused is the error for a file that breaks a rule, so the update workflow
+// doesn't try the same file again. Step Functions only sees the name of the
+// outermost type (infrastructure/production/dictionary_update.asl.json), so don't
+// rename it, and don't wrap it.
+type LoadRefused struct{ reason error }
+
+func (e LoadRefused) Error() string { return e.reason.Error() }
+func (e LoadRefused) Unwrap() error { return e.reason }
+
+// refusals are the errors that depend only on the file and the data there is now.
+var refusals = []error{
+	domain.ErrTooSmall, domain.ErrOlder, domain.ErrNoEntries,
+	jmdict.ErrNotJMdict, jmdict.ErrNoDate, jmdict.ErrCutOff,
+}
+
+// markRefused turns a refusal into LoadRefused. Trying again can help with any
+// other error, also with ports.ErrLoadRunning.
+func markRefused(err error) error {
+	for _, refusal := range refusals {
+		if errors.Is(err, refusal) {
+			return LoadRefused{reason: err}
+		}
+	}
+	return err
+}
 
 // event is the function's input. It can hold a password, so never log it.
 type event struct {
@@ -42,10 +102,11 @@ type event struct {
 	Username string `json:"username"` // create_user
 	Password string `json:"password"` // create_user
 
+	// load_dictionary and update_dictionary.
+	File string `json:"file"`
 	// load_dictionary. The two checks stay on unless you switch them off.
-	File         string `json:"file"`
-	AllowSmaller bool   `json:"allowSmaller"`
-	AllowOlder   bool   `json:"allowOlder"`
+	AllowSmaller bool `json:"allowSmaller"`
+	AllowOlder   bool `json:"allowOlder"`
 }
 
 type versionResult struct {
@@ -67,7 +128,22 @@ type loadResult struct {
 	Bytes      int64   `json:"bytes"`
 	Seconds    float64 `json:"seconds"`
 	Skipped    int     `json:"skipped"`
-	Warning    string  `json:"warning,omitempty"`
+	// CardsWithoutEntry is nil only when the count failed: 0 is good news.
+	CardsWithoutEntry *int   `json:"cardsWithoutEntry,omitempty"`
+	Warning           string `json:"warning,omitempty"`
+}
+
+type updateResult struct {
+	SourceDate string `json:"sourceDate"`
+	Unchanged  bool   `json:"unchanged"`
+	// Nil when nothing was loaded, which leaves out its fields. SourceDate is in
+	// both, and Go writes the outer one.
+	*loadResult
+}
+
+type ageResult struct {
+	SourceDate string `json:"sourceDate"`
+	AgeDays    int    `json:"ageDays"`
 }
 
 type measureResult struct {
@@ -88,28 +164,39 @@ type admin interface {
 }
 
 type handler struct {
-	admin             admin
-	operatorActions   bool
-	appPassword       string
-	createUser        func(ctx context.Context, username, password string) (id string, err error)
-	loadDictionary    func(ctx context.Context, file string, options services.LoadOptions) (*services.LoadResult, error)
-	measureDictionary func(ctx context.Context) (*services.Measurement, error)
+	admin                  admin
+	mode                   mode
+	appPassword            string
+	createUser             func(ctx context.Context, username, password string) (id string, err error)
+	loadDictionary         func(ctx context.Context, file string, options services.LoadOptions) (*services.LoadResult, error)
+	countCardsWithoutEntry func(ctx context.Context) (int, error)
+	measureDictionary      func(ctx context.Context) (*services.Measurement, error)
+	dictionaryAge          func(ctx context.Context) (*services.Age, error)
+	// log is where check_dictionary_age writes the line that becomes a metric.
+	log io.Writer
 }
 
 // handle runs one invocation. Lambda reports a returned error as a failed
 // function, with its message in the reply, which is what stops a deploy.
 func (h handler) handle(ctx context.Context, e event) (any, error) {
-	if !h.operatorActions {
-		if e.Action != "" {
-			return nil, errOperatorOnly
-		}
-		status, err := h.admin.Migrate(ctx, h.appPassword)
-		if err != nil {
-			return nil, err
-		}
-		return versionResult{Version: status.Version}, nil
+	switch h.mode {
+	case modeOperator:
+		return h.handleOperator(ctx, e)
+	case modeDictionary:
+		return h.handleDictionary(ctx, e)
 	}
 
+	if e.Action != "" {
+		return nil, errOperatorOnly
+	}
+	status, err := h.admin.Migrate(ctx, h.appPassword)
+	if err != nil {
+		return nil, err
+	}
+	return versionResult{Version: status.Version}, nil
+}
+
+func (h handler) handleOperator(ctx context.Context, e event) (any, error) {
 	switch e.Action {
 	case "status":
 		status, err := h.admin.Status()
@@ -149,18 +236,7 @@ func (h handler) handle(ctx context.Context, e event) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		result := loadResult{
-			SourceDate: loaded.SourceDate.Format(time.DateOnly),
-			Entries:    loaded.Entries,
-			Terms:      loaded.Terms,
-			Bytes:      loaded.Bytes,
-			Seconds:    loaded.Duration.Seconds(),
-			Skipped:    loaded.Skipped,
-		}
-		if loaded.Warning != nil {
-			result.Warning = loaded.Warning.Error()
-		}
-		return result, nil
+		return h.reportLoad(ctx, loaded), nil
 	case "measure_dictionary":
 		measured, err := h.measureDictionary(ctx)
 		if err != nil {
@@ -177,6 +253,75 @@ func (h handler) handle(ctx context.Context, e event) (any, error) {
 	default:
 		return nil, errUnknownAction
 	}
+}
+
+// handleDictionary offers the two actions that run without the owner. An empty
+// event must end here with an error, and never apply migrations.
+func (h handler) handleDictionary(ctx context.Context, e event) (any, error) {
+	switch e.Action {
+	case "update_dictionary":
+		if e.AllowSmaller || e.AllowOlder {
+			return nil, errChecksStayOn
+		}
+		if e.File == "" {
+			return nil, errFileMissing
+		}
+		loaded, err := h.loadDictionary(ctx, e.File, services.LoadOptions{SkipUnchanged: true})
+		if err != nil {
+			return nil, markRefused(err)
+		}
+		result := updateResult{SourceDate: loaded.SourceDate.Format(time.DateOnly), Unchanged: loaded.Unchanged}
+		if !loaded.Unchanged {
+			result.loadResult = h.reportLoad(ctx, loaded)
+		}
+		return result, nil
+	case "check_dictionary_age":
+		age, err := h.dictionaryAge(ctx)
+		if err != nil {
+			return nil, err
+		}
+		// Only this JSON on its line, because a log metric filter reads it
+		// (infrastructure/production/alerts.tf). This function has no route to
+		// CloudWatch to send the metric itself.
+		if _, err := fmt.Fprintf(h.log, "{\"dictionaryAgeDays\":%d}\n", age.Days); err != nil {
+			return nil, fmt.Errorf("write the age: %w", err)
+		}
+		return ageResult{SourceDate: age.SourceDate.Format(time.DateOnly), AgeDays: age.Days}, nil
+	default:
+		return nil, errDictionaryOnly
+	}
+}
+
+// reportLoad describes a load that is saved, and counts the cards that lost their
+// entry. From here on a problem is only a warning.
+func (h handler) reportLoad(ctx context.Context, loaded *services.LoadResult) *loadResult {
+	result := &loadResult{
+		SourceDate: loaded.SourceDate.Format(time.DateOnly),
+		Entries:    loaded.Entries,
+		Terms:      loaded.Terms,
+		Bytes:      loaded.Bytes,
+		Seconds:    loaded.Duration.Seconds(),
+		Skipped:    loaded.Skipped,
+	}
+	var warnings []string
+	if loaded.Warning != nil {
+		warnings = append(warnings, loaded.Warning.Error())
+	}
+
+	// If this function ran out of time now, the next try would only say that the
+	// dictionary is unchanged, and the warning would be lost.
+	if deadline, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline.Add(-ports.TimeToReport))
+		defer cancel()
+	}
+	if count, err := h.countCardsWithoutEntry(ctx); err != nil {
+		warnings = append(warnings, fmt.Sprintf("the dictionary is loaded, but counting the cards without an entry failed: %v", err))
+	} else {
+		result.CardsWithoutEntry = &count
+	}
+	result.Warning = strings.Join(warnings, "; ")
+	return result
 }
 
 func milliseconds(d time.Duration) float64 {
@@ -212,12 +357,11 @@ func loadDictionary(cfg *config.Config, bucket string) func(context.Context, str
 		if bucket == "" {
 			return nil, errBucketMissing
 		}
-		file, err := s3file.Open(ctx, bucket, name)
+		content, err := readFile(ctx, s3file.Bucket(bucket), name)
 		if err != nil {
 			return nil, err
 		}
-		defer func() { _ = file.Close() }()
-		source, err := jmdict.New(file)
+		source, err := jmdict.New(bytes.NewReader(content))
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
@@ -229,6 +373,52 @@ func loadDictionary(cfg *config.Config, bucket string) func(context.Context, str
 		defer db.Close()
 
 		return bootstrap.NewDictionaryLoader(db, clock.System{}).Load(ctx, source, options)
+	}
+}
+
+// readFile reads the whole file before anything looks at it. Read piece by piece
+// during the load, a dropped connection would look like a file that is cut off,
+// which is never tried again.
+func readFile(ctx context.Context, bucket s3file.Bucket, name string) ([]byte, error) {
+	file, err := bucket.Open(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+
+	content, err := io.ReadAll(io.LimitReader(file, services.MaxFileBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read %s from the dictionary bucket: %w", name, err)
+	}
+	if len(content) > services.MaxFileBytes {
+		return nil, fmt.Errorf("read %s: %w", name, errFileTooLarge)
+	}
+	return content, nil
+}
+
+// countCardsWithoutEntry asks the card context, so the dictionary context still
+// knows nothing about cards.
+func countCardsWithoutEntry(cfg *config.Config) func(context.Context) (int, error) {
+	return func(ctx context.Context) (int, error) {
+		db, err := database.New(cfg)
+		if err != nil {
+			return 0, fmt.Errorf("connect to the database: %w", err)
+		}
+		defer db.Close()
+
+		return bootstrap.New(db, cfg, clock.System{}).CardService.CountCardsWithoutEntry(ctx)
+	}
+}
+
+func dictionaryAge(cfg *config.Config) func(context.Context) (*services.Age, error) {
+	return func(ctx context.Context) (*services.Age, error) {
+		db, err := database.New(cfg)
+		if err != nil {
+			return nil, fmt.Errorf("connect to the database: %w", err)
+		}
+		defer db.Close()
+
+		return bootstrap.NewDictionaryAge(db, clock.System{}).Age(ctx)
 	}
 }
 
@@ -247,6 +437,11 @@ func measureDictionary(cfg *config.Config) func(context.Context) (*services.Meas
 }
 
 func main() {
+	mode, err := readMode(os.Getenv("OPERATOR_ACTIONS"), os.Getenv("DICTIONARY_ACTIONS"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	cfg := config.Load()
 	admin, err := dbadmin.New(cfg.Database.URL, migrations.FS)
 	if err != nil {
@@ -255,11 +450,14 @@ func main() {
 	}
 
 	lambda.Start(handler{
-		admin:             admin,
-		operatorActions:   os.Getenv("OPERATOR_ACTIONS") == "true",
-		appPassword:       os.Getenv("APP_DB_PASSWORD"),
-		createUser:        createUser(cfg),
-		loadDictionary:    loadDictionary(cfg, os.Getenv("DICTIONARY_BUCKET")),
-		measureDictionary: measureDictionary(cfg),
+		admin:                  admin,
+		mode:                   mode,
+		appPassword:            os.Getenv("APP_DB_PASSWORD"),
+		createUser:             createUser(cfg),
+		loadDictionary:         loadDictionary(cfg, os.Getenv("DICTIONARY_BUCKET")),
+		countCardsWithoutEntry: countCardsWithoutEntry(cfg),
+		measureDictionary:      measureDictionary(cfg),
+		dictionaryAge:          dictionaryAge(cfg),
+		log:                    os.Stdout,
 	}.handle)
 }

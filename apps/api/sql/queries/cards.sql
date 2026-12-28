@@ -56,6 +56,14 @@ FROM cards
 WHERE deck_id = ANY(@deck_ids::uuid[])
   AND (dictionary_entry_id = ANY(@entry_ids::int[]) OR front = ANY(@fronts::text[]));
 
+-- name: CountCardsByEntry :many
+-- How many cards point to each dictionary entry, over all users. Only the owner's
+-- private commands need it, so it may read the whole table.
+SELECT dictionary_entry_id::int AS entry_id, COUNT(*)::int AS card_count
+FROM cards
+WHERE dictionary_entry_id IS NOT NULL
+GROUP BY dictionary_entry_id;
+
 -- name: GetCardByID :one
 SELECT *
 FROM cards

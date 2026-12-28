@@ -12,6 +12,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/errorpresenter"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
+	"github.com/JosePintos/tora/apps/api/internal/platform/config"
 	"github.com/JosePintos/tora/apps/api/test/database"
 	"github.com/JosePintos/tora/apps/api/test/dictionary"
 	"github.com/google/uuid"
@@ -24,7 +25,7 @@ const taberu = "1358280"
 // card, and then loads a version of the dictionary without that word. The card
 // must keep working.
 //
-// covers: spec 0008 AC-2, AC-10, AC-13, AC-15, AC-16
+// covers: spec 0008 AC-2, AC-10, AC-13, AC-15, AC-16; spec 0009 AC-7
 func TestSavedWordOutlivesItsEntry(t *testing.T) {
 	clock := &movableClock{now: time.Date(2026, time.December, 27, 8, 30, 0, 0, time.UTC)}
 	url := startAPI(t, clock)
@@ -45,6 +46,13 @@ func TestSavedWordOutlivesItsEntry(t *testing.T) {
 	}
 	sample := string(content)
 	load(sample)
+	assertCardsWithoutEntry := func(want int) {
+		t.Helper()
+		cards := bootstrap.New(database.New(t), &config.Config{}, clock).CardService
+		if got, err := cards.CountCardsWithoutEntry(t.Context()); err != nil || got != want {
+			t.Errorf("cards without an entry = %d, %v, want %d", got, err, want)
+		}
+	}
 
 	alice := signUp(t, url, "alice")
 	mallory := signUp(t, url, "mallory")
@@ -86,7 +94,9 @@ func TestSavedWordOutlivesItsEntry(t *testing.T) {
 	if found := len(entry.FindAllString(sample, -1)); found != 1 {
 		t.Fatalf("found the entry %d times in the sample, want 1", found)
 	}
+	assertCardsWithoutEntry(0)
 	load(entry.ReplaceAllString(sample, ""))
+	assertCardsWithoutEntry(1)
 	for _, found := range search(t, alice, "たべる") {
 		if found.ID == taberu {
 			t.Error("the search still finds the entry that is gone")

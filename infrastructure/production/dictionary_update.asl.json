@@ -1,0 +1,54 @@
+{
+  "Comment": "Downloads the newest JMdict file and loads it. Design: docs/specs/_root/0009-dictionary-updates",
+  "QueryLanguage": "JSONata",
+  "StartAt": "Download",
+  "TimeoutSeconds": 14400,
+  "States": {
+    "Download": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${download_function_arn}"
+      },
+      "TimeoutSeconds": 330,
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 600,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Output": {
+        "file": "{% $states.result.Payload.file %}"
+      },
+      "Next": "Load"
+    },
+    "Load": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${dictionary_function_arn}",
+        "Payload": {
+          "action": "update_dictionary",
+          "file": "{% $states.input.file %}"
+        }
+      },
+      "TimeoutSeconds": 930,
+      "Retry": [
+        {
+          "ErrorEquals": ["LoadRefused"],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 600,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Output": "{% $states.result.Payload %}",
+      "End": true
+    }
+  }
+}

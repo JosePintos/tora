@@ -21,6 +21,8 @@ func (m *mockRepository) Search(ctx context.Context, key string, limit int) (por
 
 func (m *mockRepository) EntryExists(context.Context, int32) (bool, error) { return true, nil }
 
+func (m *mockRepository) MissingEntries(context.Context, []int32) ([]int32, error) { return nil, nil }
+
 // covers: spec 0008 AC-2
 func TestSearch_RefusesBadTextBeforeReading(t *testing.T) {
 	service := NewDictionaryService(&mockRepository{SearchFn: func(context.Context, string, int) (ports.Found, error) {

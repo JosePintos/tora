@@ -73,3 +73,8 @@ func (s *DictionaryService) Search(ctx context.Context, text string) (*SearchRes
 func (s *DictionaryService) EntryExists(ctx context.Context, id int32) (bool, error) {
 	return s.repository.EntryExists(ctx, id)
 }
+
+// MissingEntries returns those of the ids that the dictionary doesn't have now.
+func (s *DictionaryService) MissingEntries(ctx context.Context, ids []int32) ([]int32, error) {
+	return s.repository.MissingEntries(ctx, ids)
+}

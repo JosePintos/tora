@@ -10,8 +10,8 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 )
 
-// ErrNoDictionary is returned by Measure when there is nothing to search.
-var ErrNoDictionary = errors.New("no dictionary is loaded, so there is nothing to measure")
+// ErrNoDictionary is returned when there is no dictionary to measure or to date.
+var ErrNoDictionary = errors.New("no dictionary is loaded")
 
 // measureRounds is how often each text is searched.
 const measureRounds = 20

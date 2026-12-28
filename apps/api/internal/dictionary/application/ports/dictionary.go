@@ -16,6 +16,9 @@ type DictionaryRepository interface {
 	// date come from one version of the dictionary, also while a load runs.
 	Search(ctx context.Context, key string, limit int) (Found, error)
 	EntryExists(ctx context.Context, id int32) (bool, error)
+	// MissingEntries returns those of the ids that no entry has, in no particular
+	// order.
+	MissingEntries(ctx context.Context, ids []int32) ([]int32, error)
 }
 
 // Found is the result of a search.
@@ -42,8 +45,14 @@ type DictionaryStore interface {
 	// Replace swaps the whole dictionary for the one in source, in one
 	// transaction, if accept agrees. After any error the old data is still there,
 	// unchanged. Only one load runs at a time: a second one gets ErrLoadRunning.
+	//
+	// The cleanup after the load stops TimeToReport before ctx ends. By then the
+	// new data is saved, and the caller must still be able to say so.
 	Replace(ctx context.Context, source EntrySource, loadedAt time.Time, accept Accept) (Replaced, error)
 }
+
+// TimeToReport is what the work after a load leaves of the caller's time.
+const TimeToReport = time.Minute
 
 // Accept decides whether a new version may replace the one from before. The
 // store calls both functions inside its transaction, and an error from either
@@ -73,6 +82,25 @@ type Replaced struct {
 type DictionarySize interface {
 	// Size returns the bytes of the dictionary's tables, with their indexes.
 	Size(ctx context.Context) (int64, error)
+}
+
+// DictionaryDate tells which version of the dictionary is loaded.
+type DictionaryDate interface {
+	// SourceDate returns the date of the data, or nil when no dictionary is loaded.
+	SourceDate(ctx context.Context) (*time.Time, error)
+}
+
+// DictionaryPublisher offers the newest dictionary file.
+type DictionaryPublisher interface {
+	// Fetch returns the file as it was published. It fails if the file has more
+	// than maxBytes, or didn't arrive whole.
+	Fetch(ctx context.Context, maxBytes int64) ([]byte, error)
+}
+
+// DictionaryFiles keeps the files that a load can read.
+type DictionaryFiles interface {
+	// Save stores the whole file or nothing, and replaces one with the same name.
+	Save(ctx context.Context, name string, content []byte) error
 }
 
 // Clock tells the current time.

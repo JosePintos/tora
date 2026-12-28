@@ -84,6 +84,84 @@ resource "aws_cloudwatch_metric_alarm" "database_disk" {
   alarm_actions = [aws_sns_topic.alerts.arn]
 }
 
+# --- Dictionary ---
+
+# A run that failed for good: it has used up its tries, was refused or ran out of
+# time. AWS counts the last case apart, so this adds the two.
+resource "aws_cloudwatch_metric_alarm" "dictionary_update_failed" {
+  alarm_name        = "${local.name}-dictionary-update-failed"
+  alarm_description = "The weekly dictionary update failed. The old words still work. What to do: infrastructure/README.md, Update the dictionary"
+
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  # No run means no data, which is normal on most days. A schedule that stopped is
+  # for the alarm below.
+  treat_missing_data = "notBreaching"
+
+  metric_query {
+    id          = "total"
+    expression  = "FILL(failed, 0) + FILL(timedOut, 0)"
+    label       = "Updates that failed"
+    return_data = true
+  }
+
+  dynamic "metric_query" {
+    for_each = {
+      failed   = "ExecutionsFailed"
+      timedOut = "ExecutionsTimedOut"
+    }
+
+    content {
+      id = metric_query.key
+
+      metric {
+        namespace   = "AWS/States"
+        metric_name = metric_query.value
+        dimensions  = { StateMachineArn = aws_sfn_state_machine.dictionary_update.arn }
+        stat        = "Sum"
+        period      = 300
+      }
+    }
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# The daily check logs one JSON line with the age. No default value: it would hide
+# a check that stopped.
+resource "aws_cloudwatch_log_metric_filter" "dictionary_age" {
+  name           = "${local.name}-dictionary-age"
+  log_group_name = aws_cloudwatch_log_group.functions["dictionary"].name
+  pattern        = "{ $.dictionaryAgeDays = * }"
+
+  metric_transformation {
+    namespace = "Tora/Production"
+    name      = "DictionaryAgeDays"
+    value     = "$.dictionaryAgeDays"
+  }
+}
+
+# Looks at the result and not at the runs, so it also notices an update that never
+# started.
+resource "aws_cloudwatch_metric_alarm" "dictionary_age" {
+  alarm_name        = "${local.name}-dictionary-age"
+  alarm_description = "The dictionary is older than ${local.dictionary_max_age_days} days, or its daily check stopped. What to do: infrastructure/README.md, Update the dictionary"
+  namespace         = aws_cloudwatch_log_metric_filter.dictionary_age.metric_transformation[0].namespace
+  metric_name       = aws_cloudwatch_log_metric_filter.dictionary_age.metric_transformation[0].name
+
+  statistic           = "Maximum"
+  period              = 86400
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = local.dictionary_max_age_days
+  # Unlike the other alarms: silence means that nobody checks the age.
+  treat_missing_data = "breaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
 # --- Cost ---
 
 # Covers the whole AWS account, not only Tora. AWS updates the numbers a few

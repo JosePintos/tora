@@ -46,6 +46,40 @@ func (q *Queries) CountCardsByDecks(ctx context.Context, deckIds []pgtype.UUID) 
 	return items, nil
 }
 
+const countCardsByEntry = `-- name: CountCardsByEntry :many
+SELECT dictionary_entry_id::int AS entry_id, COUNT(*)::int AS card_count
+FROM cards
+WHERE dictionary_entry_id IS NOT NULL
+GROUP BY dictionary_entry_id
+`
+
+type CountCardsByEntryRow struct {
+	EntryID   int32
+	CardCount int32
+}
+
+// How many cards point to each dictionary entry, over all users. Only the owner's
+// private commands need it, so it may read the whole table.
+func (q *Queries) CountCardsByEntry(ctx context.Context) ([]CountCardsByEntryRow, error) {
+	rows, err := q.db.Query(ctx, countCardsByEntry)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCardsByEntryRow
+	for rows.Next() {
+		var i CountCardsByEntryRow
+		if err := rows.Scan(&i.EntryID, &i.CardCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createCard = `-- name: CreateCard :one
 INSERT INTO cards (id, deck_id, front, back, reading, created_at, request_id, dictionary_entry_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

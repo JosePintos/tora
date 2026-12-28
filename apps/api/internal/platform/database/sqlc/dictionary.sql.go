@@ -92,6 +92,33 @@ func (q *Queries) GetDictionarySource(ctx context.Context) (DictionarySource, er
 	return i, err
 }
 
+const listMissingDictionaryEntries = `-- name: ListMissingDictionaryEntries :many
+SELECT wanted.id::int AS id
+FROM unnest($1::int[]) AS wanted(id)
+WHERE NOT EXISTS (SELECT 1 FROM dictionary_entries e WHERE e.id = wanted.id)
+`
+
+// Those of the ids that no entry has.
+func (q *Queries) ListMissingDictionaryEntries(ctx context.Context, ids []int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listMissingDictionaryEntries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchDictionary = `-- name: SearchDictionary :many
 WITH found AS (
     SELECT entry_id,

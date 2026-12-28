@@ -80,6 +80,21 @@ func (r *Repository) EntryExists(ctx context.Context, id int32) (bool, error) {
 	return r.queries.DictionaryEntryExists(ctx, id)
 }
 
+func (r *Repository) MissingEntries(ctx context.Context, ids []int32) ([]int32, error) {
+	return r.queries.ListMissingDictionaryEntries(ctx, ids)
+}
+
+func (r *Repository) SourceDate(ctx context.Context) (*time.Time, error) {
+	source, err := r.queries.GetDictionarySource(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read dictionary source: %w", err)
+	}
+	return &source.SourceDate.Time, nil
+}
+
 func (r *Repository) Size(ctx context.Context) (int64, error) {
 	return r.queries.GetDictionarySize(ctx)
 }
@@ -153,6 +168,11 @@ func (r *Repository) Replace(ctx context.Context, source ports.EntrySource, load
 	// Deleting leaves dead rows behind. This frees their space for the next load,
 	// and tells the planner about the new rows. It can't run in the transaction,
 	// and the new data is saved by now, so a failure is only a warning.
+	if deadline, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline.Add(-ports.TimeToReport))
+		defer cancel()
+	}
 	if _, err := r.db.Exec(ctx, "VACUUM (ANALYZE) dictionary_entries, dictionary_terms"); err != nil {
 		replaced.Warning = fmt.Errorf("the dictionary is loaded, but cleaning up its tables failed: %w", err)
 	}
@@ -212,6 +232,7 @@ var (
 	_ ports.DictionaryRepository = (*Repository)(nil)
 	_ ports.DictionaryStore      = (*Repository)(nil)
 	_ ports.DictionarySize       = (*Repository)(nil)
+	_ ports.DictionaryDate       = (*Repository)(nil)
 )
 
 func termsToDB(entryID int32, terms []domain.Term) []sqlc.CopyDictionaryTermsParams {

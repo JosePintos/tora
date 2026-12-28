@@ -230,7 +230,7 @@ Type a word you met, pick the right entry and meaning, and save it as a card wit
 
 ### 18. Dictionary updates · in-progress
 Keep the dictionary current. The EDRDG licence asks for a regular update, at least once a month for a web dictionary, so this ships together with feature 17 in production.
-**Done when:** a new version of the data can be loaded at least once a month with a repeatable step; a failed update leaves the old data working; your cards keep their text, and a card whose entry was merged or removed still works. spec [0009](../../specs/_root/0009-dictionary-updates/index.md)
+**Done when:** a new version of the data can be loaded at least once a month with a repeatable step; a failed update leaves the old data working; your cards keep their text, and a card whose entry was merged or removed still works. spec [0009](../../specs/_root/0009-dictionary-updates/index.md) · code in `apps/api/cmd/download/`, `apps/api/cmd/migrate/`, `apps/api/internal/dictionary/` and `infrastructure/production/dictionary_update.tf`
 - [x] Design it (spec): `/architect dictionary updates`
 - [ ] Build it: `/develop dictionary updates`
   - [ ] Download and load one file through the workflow, started by hand (AC-1, AC-2, AC-5, AC-6, AC-11, AC-13)
