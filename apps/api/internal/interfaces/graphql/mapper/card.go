@@ -41,15 +41,21 @@ func ToKanjiInputs(inputs []*model.CardKanjiInput) []domain.KanjiInput {
 	return result
 }
 
-// toKanjiChoice needs no error: gqlgen refuses a value that isn't in the schema.
+// unknownKanjiChoice is no choice of the domain, which refuses it.
+const unknownKanjiChoice domain.KanjiChoice = -1
+
+// toKanjiChoice needs no error: gqlgen refuses a value that isn't in the schema, and
+// the domain refuses one that is new there and missing here.
 func toKanjiChoice(choice *model.KanjiChoice) domain.KanjiChoice {
 	switch {
 	case choice == nil:
 		return domain.KanjiChoiceNone
 	case *choice == model.KanjiChoiceLearn:
 		return domain.KanjiChoiceLearn
-	default:
+	case *choice == model.KanjiChoiceKnown:
 		return domain.KanjiChoiceKnown
+	default:
+		return unknownKanjiChoice
 	}
 }
 
