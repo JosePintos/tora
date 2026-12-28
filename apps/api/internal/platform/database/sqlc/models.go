@@ -17,6 +17,14 @@ type Card struct {
 	RequestID         pgtype.UUID
 	Reading           string
 	DictionaryEntryID pgtype.Int4
+	KanjiWord         string
+}
+
+type CardKanji struct {
+	CardID   pgtype.UUID
+	Position int32
+	Kanji    string
+	Reading  string
 }
 
 type CardSchedule struct {
@@ -44,6 +52,18 @@ type DictionaryEntry struct {
 	Content []byte
 }
 
+type DictionaryKanji struct {
+	Literal string
+	Content []byte
+}
+
+type DictionaryKanjiSource struct {
+	ID         bool
+	SourceDate pgtype.Date
+	LoadedAt   pgtype.Timestamptz
+	KanjiCount int32
+}
+
 type DictionarySource struct {
 	ID         bool
 	SourceDate pgtype.Date
@@ -55,6 +75,12 @@ type DictionaryTerm struct {
 	EntryID int32
 	Term    string
 	Common  bool
+}
+
+type LearnerKanji struct {
+	UserID pgtype.UUID
+	Kanji  string
+	CardID pgtype.UUID
 }
 
 type LoginAttempt struct {

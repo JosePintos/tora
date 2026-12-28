@@ -25,7 +25,10 @@ const AppUser = "tora_app"
 
 // readOnlyTables are the tables AppUser can read but not change. Only a load,
 // signed in as the owner, changes the dictionary.
-var readOnlyTables = []string{"dictionary_entries", "dictionary_terms", "dictionary_source"}
+var readOnlyTables = []string{
+	"dictionary_entries", "dictionary_terms", "dictionary_source",
+	"dictionary_kanji", "dictionary_kanji_source",
+}
 
 // rdsHost matches the RDS addresses Verify may connect to. The whole name must
 // match, so a port, a path or another domain can't be slipped in, and the owner

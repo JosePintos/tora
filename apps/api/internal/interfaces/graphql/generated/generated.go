@@ -48,6 +48,7 @@ type ComplexityRoot struct {
 		DeckID    func(childComplexity int) int
 		Front     func(childComplexity int) int
 		ID        func(childComplexity int) int
+		InWord    func(childComplexity int) int
 		Reading   func(childComplexity int) int
 	}
 
@@ -87,7 +88,14 @@ type ComplexityRoot struct {
 		Common  func(childComplexity int) int
 		Front   func(childComplexity int) int
 		Notes   func(childComplexity int) int
+		Parts   func(childComplexity int) int
 		Reading func(childComplexity int) int
+	}
+
+	DictionaryKanji struct {
+		Literal  func(childComplexity int) int
+		Meanings func(childComplexity int) int
+		Status   func(childComplexity int) int
 	}
 
 	DictionaryMeaning struct {
@@ -98,9 +106,16 @@ type ComplexityRoot struct {
 	}
 
 	DictionarySearch struct {
-		Entries    func(childComplexity int) int
-		HasMore    func(childComplexity int) int
-		SourceDate func(childComplexity int) int
+		Entries         func(childComplexity int) int
+		HasMore         func(childComplexity int) int
+		Kanji           func(childComplexity int) int
+		KanjiSourceDate func(childComplexity int) int
+		SourceDate      func(childComplexity int) int
+	}
+
+	KanjiPart struct {
+		Kanji   func(childComplexity int) int
+		Reading func(childComplexity int) int
 	}
 
 	Mutation struct {
@@ -246,6 +261,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Card.ID(childComplexity), true
+	case "Card.inWord":
+		if e.ComplexityRoot.Card.InWord == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Card.InWord(childComplexity), true
 	case "Card.reading":
 		if e.ComplexityRoot.Card.Reading == nil {
 			break
@@ -395,12 +416,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.DictionaryForm.Notes(childComplexity), true
+	case "DictionaryForm.parts":
+		if e.ComplexityRoot.DictionaryForm.Parts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryForm.Parts(childComplexity), true
 	case "DictionaryForm.reading":
 		if e.ComplexityRoot.DictionaryForm.Reading == nil {
 			break
 		}
 
 		return e.ComplexityRoot.DictionaryForm.Reading(childComplexity), true
+
+	case "DictionaryKanji.literal":
+		if e.ComplexityRoot.DictionaryKanji.Literal == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryKanji.Literal(childComplexity), true
+	case "DictionaryKanji.meanings":
+		if e.ComplexityRoot.DictionaryKanji.Meanings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryKanji.Meanings(childComplexity), true
+	case "DictionaryKanji.status":
+		if e.ComplexityRoot.DictionaryKanji.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionaryKanji.Status(childComplexity), true
 
 	case "DictionaryMeaning.glosses":
 		if e.ComplexityRoot.DictionaryMeaning.Glosses == nil {
@@ -439,12 +485,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.DictionarySearch.HasMore(childComplexity), true
+	case "DictionarySearch.kanji":
+		if e.ComplexityRoot.DictionarySearch.Kanji == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionarySearch.Kanji(childComplexity), true
+	case "DictionarySearch.kanjiSourceDate":
+		if e.ComplexityRoot.DictionarySearch.KanjiSourceDate == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DictionarySearch.KanjiSourceDate(childComplexity), true
 	case "DictionarySearch.sourceDate":
 		if e.ComplexityRoot.DictionarySearch.SourceDate == nil {
 			break
 		}
 
 		return e.ComplexityRoot.DictionarySearch.SourceDate(childComplexity), true
+
+	case "KanjiPart.kanji":
+		if e.ComplexityRoot.KanjiPart.Kanji == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiPart.Kanji(childComplexity), true
+	case "KanjiPart.reading":
+		if e.ComplexityRoot.KanjiPart.Reading == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiPart.Reading(childComplexity), true
 
 	case "Mutation.answerCard":
 		if e.ComplexityRoot.Mutation.AnswerCard == nil {
@@ -717,6 +788,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 	inputUnmarshalers := func() *graphql.InputUnmarshalerIndex {
 		return graphql.NewInputUnmarshalerIndex(
 			graphql.NewInputUnmarshaler("AnswerCardInput", ec.unmarshalInputAnswerCardInput),
+			graphql.NewInputUnmarshaler("CardKanjiInput", ec.unmarshalInputCardKanjiInput),
 			graphql.NewInputUnmarshaler("CreateCardInput", ec.unmarshalInputCreateCardInput),
 			graphql.NewInputUnmarshaler("CreateDeckInput", ec.unmarshalInputCreateDeckInput),
 			graphql.NewInputUnmarshaler("LoginInput", ec.unmarshalInputLoginInput),
@@ -818,6 +890,8 @@ extend type Mutation {
     back: String!
     "How the front is read, in kana. Null when the card has no reading."
     reading: String
+    "The word that brought a kanji card in. Null unless it is a kanji card."
+    inWord: String
     createdAt: String!
 }
 
@@ -843,6 +917,31 @@ input CreateCardInput {
     BAD_USER_INPUT error.
     """
     dictionaryEntryId: ID
+    """
+    What to do with the kanji of the front, at most 20. It needs a dictionaryEntryId.
+    The cards for the kanji to learn go in the same deck, and Study offers them before
+    this card. Everything is saved, or nothing is. A kanji that already has a card gets
+    no second one, and that is no error.
+    """
+    kanji: [CardKanjiInput!]
+}
+
+input CardKanjiInput {
+    "One kanji of the front, and each one once. Never the repeat mark 々, which counts as the kanji before it."
+    kanji: String!
+    "One for each time the kanji is in the front, in order. An empty text: no reading."
+    readings: [String!]!
+    "Left out or null: nothing changes for this kanji. Only its readings are stored."
+    choice: KanjiChoice
+    "The back of the kanji card. Required with LEARN, ignored otherwise."
+    meaning: String
+}
+
+enum KanjiChoice {
+    "Add a card for the kanji. Refused when the front is only that kanji."
+    LEARN
+    "The user knows the kanji already, so it gets no card and isn't offered again."
+    KNOWN
 }
 
 input UpdateCardInput {
@@ -862,7 +961,8 @@ extend type Mutation {
     createCard(input: CreateCardInput!): Card!
     """
     Replaces the front and back of one of the authenticated user's cards, and its reading if you
-    send one. The card keeps its schedule.
+    send one. The card keeps its schedule. The front of a kanji card can't change: another one is
+    a BAD_USER_INPUT error.
     """
     updateCard(input: UpdateCardInput!): Card!
     """
@@ -912,6 +1012,25 @@ extend type Query {
     "Whether more entries match than the 20 returned."
     hasMore: Boolean!
     entries: [DictionaryEntry!]!
+    "The date of the kanji data (YYYY-MM-DD). Null when none is loaded: then ` + "`" + `kanji` + "`" + ` is empty and every ` + "`" + `parts` + "`" + ` is null."
+    kanjiSourceDate: String
+    "Every kanji in any ` + "`" + `parts` + "`" + `, each one once. One that KANJIDIC2 lacks has no meanings, and its real status."
+    kanji: [DictionaryKanji!]!
+}
+
+type DictionaryKanji {
+    literal: String!
+    "The first three at most. Empty when the dictionary has none in English."
+    meanings: [String!]!
+    status: KanjiStatus!
+}
+
+"What the authenticated user has for a kanji."
+enum KanjiStatus {
+    NEW
+    HAS_CARD
+    "The user said that they know it. It has no card."
+    KNOWN
 }
 
 type DictionaryEntry {
@@ -929,6 +1048,15 @@ type DictionaryForm {
     reading: String
     common: Boolean!
     notes: [String!]!
+    "How each kanji of the front sounds, in order. Empty without kanji. Null when the word can't be split."
+    parts: [KanjiPart!]
+}
+
+type KanjiPart {
+    "For the repeat mark 々, the kanji that it repeats."
+    kanji: String!
+    "In hiragana."
+    reading: String!
 }
 
 type DictionaryMeaning {
@@ -1114,6 +1242,8 @@ func (ec *executionContext) childFields_Card(ctx context.Context, field graphql.
 		return ec.fieldContext_Card_back(ctx, field)
 	case "reading":
 		return ec.fieldContext_Card_reading(ctx, field)
+	case "inWord":
+		return ec.fieldContext_Card_inWord(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Card_createdAt(ctx, field)
 	}
@@ -1194,8 +1324,22 @@ func (ec *executionContext) childFields_DictionaryForm(ctx context.Context, fiel
 		return ec.fieldContext_DictionaryForm_common(ctx, field)
 	case "notes":
 		return ec.fieldContext_DictionaryForm_notes(ctx, field)
+	case "parts":
+		return ec.fieldContext_DictionaryForm_parts(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type DictionaryForm", field.Name)
+}
+
+func (ec *executionContext) childFields_DictionaryKanji(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "literal":
+		return ec.fieldContext_DictionaryKanji_literal(ctx, field)
+	case "meanings":
+		return ec.fieldContext_DictionaryKanji_meanings(ctx, field)
+	case "status":
+		return ec.fieldContext_DictionaryKanji_status(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DictionaryKanji", field.Name)
 }
 
 func (ec *executionContext) childFields_DictionaryMeaning(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -1220,8 +1364,22 @@ func (ec *executionContext) childFields_DictionarySearch(ctx context.Context, fi
 		return ec.fieldContext_DictionarySearch_hasMore(ctx, field)
 	case "entries":
 		return ec.fieldContext_DictionarySearch_entries(ctx, field)
+	case "kanjiSourceDate":
+		return ec.fieldContext_DictionarySearch_kanjiSourceDate(ctx, field)
+	case "kanji":
+		return ec.fieldContext_DictionarySearch_kanji(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type DictionarySearch", field.Name)
+}
+
+func (ec *executionContext) childFields_KanjiPart(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kanji":
+		return ec.fieldContext_KanjiPart_kanji(ctx, field)
+	case "reading":
+		return ec.fieldContext_KanjiPart_reading(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type KanjiPart", field.Name)
 }
 
 func (ec *executionContext) childFields_PageInfo(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -1817,6 +1975,29 @@ func (ec *executionContext) _Card_reading(ctx context.Context, field graphql.Col
 	)
 }
 func (ec *executionContext) fieldContext_Card_reading(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
+}
+
+func (ec *executionContext) _Card_inWord(ctx context.Context, field graphql.CollectedField, obj *model.Card) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Card_inWord(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InWord, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Card_inWord(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
 }
 
@@ -2422,6 +2603,107 @@ func (ec *executionContext) fieldContext_DictionaryForm_notes(_ context.Context,
 	return graphql.NewScalarFieldContext("DictionaryForm", field, false, false, "String")
 }
 
+func (ec *executionContext) _DictionaryForm_parts(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryForm) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryForm_parts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Parts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.KanjiPart) graphql.Marshaler {
+			return ec.marshalOKanjiPart2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiPartᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryForm_parts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DictionaryForm",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_KanjiPart(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DictionaryKanji_literal(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryKanji) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryKanji_literal(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Literal, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryKanji_literal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryKanji", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryKanji_meanings(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryKanji) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryKanji_meanings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Meanings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryKanji_meanings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryKanji", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionaryKanji_status(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryKanji) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionaryKanji_status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.KanjiStatus) graphql.Marshaler {
+			return ec.marshalNKanjiStatus2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionaryKanji_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionaryKanji", field, false, false, "KanjiStatus")
+}
+
 func (ec *executionContext) _DictionaryMeaning_wordTypes(ctx context.Context, field graphql.CollectedField, obj *model.DictionaryMeaning) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2590,6 +2872,107 @@ func (ec *executionContext) fieldContext_DictionarySearch_entries(_ context.Cont
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _DictionarySearch_kanjiSourceDate(ctx context.Context, field graphql.CollectedField, obj *model.DictionarySearch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionarySearch_kanjiSourceDate(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.KanjiSourceDate, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DictionarySearch_kanjiSourceDate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DictionarySearch", field, false, false, "String")
+}
+
+func (ec *executionContext) _DictionarySearch_kanji(ctx context.Context, field graphql.CollectedField, obj *model.DictionarySearch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DictionarySearch_kanji(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kanji, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.DictionaryKanji) graphql.Marshaler {
+			return ec.marshalNDictionaryKanji2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryKanjiᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DictionarySearch_kanji(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DictionarySearch",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DictionaryKanji(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _KanjiPart_kanji(ctx context.Context, field graphql.CollectedField, obj *model.KanjiPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiPart_kanji(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kanji, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiPart_kanji(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("KanjiPart", field, false, false, "String")
+}
+
+func (ec *executionContext) _KanjiPart_reading(ctx context.Context, field graphql.CollectedField, obj *model.KanjiPart) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiPart_reading(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reading, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiPart_reading(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("KanjiPart", field, false, false, "String")
 }
 
 func (ec *executionContext) _Mutation_register(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -4850,6 +5233,69 @@ func UnmarshalAnswerCardInput(ctx context.Context, raw any) (model.AnswerCardInp
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputCardKanjiInput(ctx context.Context, obj any) (model.CardKanjiInput, error) {
+	var it model.CardKanjiInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"kanji", "readings", "choice", "meaning"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "kanji":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kanji"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Kanji = data
+		case "readings":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("readings"))
+			data, err := ec.unmarshalNString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Readings = data
+		case "choice":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("choice"))
+			data, err := ec.unmarshalOKanjiChoice2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiChoice(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Choice = data
+		case "meaning":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("meaning"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Meaning = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalCardKanjiInput unmarshals raw into the CardKanjiInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalCardKanjiInput(ctx context.Context, raw any) (model.CardKanjiInput, error) {
+	var out model.CardKanjiInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "CardKanjiInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, obj any) (model.CreateCardInput, error) {
 	var it model.CreateCardInput
 	if obj == nil {
@@ -4861,7 +5307,7 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "requestId", "dictionaryEntryId"}
+	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "requestId", "dictionaryEntryId", "kanji"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -4910,6 +5356,13 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 				return it, err
 			}
 			it.DictionaryEntryID = data
+		case "kanji":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kanji"))
+			data, err := ec.unmarshalOCardKanjiInput2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardKanjiInputᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Kanji = data
 		}
 	}
 	return it, nil
@@ -5256,6 +5709,11 @@ func (ec *executionContext) _Card(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "inWord":
+			out.Values[i] = ec._Card_inWord(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "createdAt":
 			out.Values[i] = ec._Card_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -5523,6 +5981,54 @@ func (ec *executionContext) _DictionaryForm(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "parts":
+			out.Values[i] = ec._DictionaryForm_parts(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var dictionaryKanjiImplementors = []string{"DictionaryKanji"}
+
+func (ec *executionContext) _DictionaryKanji(ctx context.Context, sel ast.SelectionSet, obj *model.DictionaryKanji) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, dictionaryKanjiImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DictionaryKanji")
+		case "literal":
+			out.Values[i] = ec._DictionaryKanji_literal(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "meanings":
+			out.Values[i] = ec._DictionaryKanji_meanings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._DictionaryKanji_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -5611,6 +6117,54 @@ func (ec *executionContext) _DictionarySearch(ctx context.Context, sel ast.Selec
 			}
 		case "entries":
 			out.Values[i] = ec._DictionarySearch_entries(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kanjiSourceDate":
+			out.Values[i] = ec._DictionarySearch_kanjiSourceDate(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "kanji":
+			out.Values[i] = ec._DictionarySearch_kanji(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var kanjiPartImplementors = []string{"KanjiPart"}
+
+func (ec *executionContext) _KanjiPart(ctx context.Context, sel ast.SelectionSet, obj *model.KanjiPart) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, kanjiPartImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("KanjiPart")
+		case "kanji":
+			out.Values[i] = ec._KanjiPart_kanji(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reading":
+			out.Values[i] = ec._KanjiPart_reading(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -6482,6 +7036,11 @@ func (ec *executionContext) marshalNCard2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋa
 	return ec._Card(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalNCardKanjiInput2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardKanjiInput(ctx context.Context, v any) (*model.CardKanjiInput, error) {
+	res, err := ec.unmarshalInputCardKanjiInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNCardSchedule2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardSchedule(ctx context.Context, sel ast.SelectionSet, v *model.CardSchedule) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "CardSchedule!")
@@ -6590,6 +7149,30 @@ func (ec *executionContext) marshalNDictionaryForm2ᚖgithubᚗcomᚋJosePintos�
 	return ec._DictionaryForm(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNDictionaryKanji2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryKanjiᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.DictionaryKanji) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNDictionaryKanji2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryKanji(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNDictionaryKanji2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryKanji(ctx context.Context, sel ast.SelectionSet, v *model.DictionaryKanji) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DictionaryKanji!")
+		return graphql.Null
+	}
+	return ec._DictionaryKanji(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNDictionaryMeaning2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐDictionaryMeaningᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.DictionaryMeaning) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -6677,6 +7260,24 @@ func (ec *executionContext) marshalNInt2int32(ctx context.Context, sel ast.Selec
 		graphql.AddInvalidNullFromMarshaler(ctx, "Int!")
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNKanjiPart2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiPart(ctx context.Context, sel ast.SelectionSet, v *model.KanjiPart) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "KanjiPart!")
+		return graphql.Null
+	}
+	return ec._KanjiPart(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNKanjiStatus2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStatus(ctx context.Context, v any) (model.KanjiStatus, error) {
+	var res model.KanjiStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNKanjiStatus2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStatus(ctx context.Context, sel ast.SelectionSet, v model.KanjiStatus) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNLoginInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐLoginInput(ctx context.Context, v any) (model.LoginInput, error) {
@@ -6988,6 +7589,23 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	return res
 }
 
+func (ec *executionContext) unmarshalOCardKanjiInput2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardKanjiInputᚄ(ctx context.Context, v any) ([]*model.CardKanjiInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]*model.CardKanjiInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNCardKanjiInput2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardKanjiInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
 func (ec *executionContext) unmarshalOID2ᚖstring(ctx context.Context, v any) (*string, error) {
 	if v == nil {
 		return nil, nil
@@ -7022,6 +7640,41 @@ func (ec *executionContext) marshalOInt2ᚖint32(ctx context.Context, sel ast.Se
 	_ = ctx
 	res := graphql.MarshalInt32(*v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOKanjiChoice2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiChoice(ctx context.Context, v any) (*model.KanjiChoice, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.KanjiChoice)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOKanjiChoice2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiChoice(ctx context.Context, sel ast.SelectionSet, v *model.KanjiChoice) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) marshalOKanjiPart2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiPartᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.KanjiPart) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNKanjiPart2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiPart(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalOString2ᚖstring(ctx context.Context, v any) (*string, error) {

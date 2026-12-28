@@ -124,6 +124,16 @@ func (e *Entry) UsualFronts() []string {
 	return fronts
 }
 
+// FirstReading returns the first reading that a card with this writing can have.
+func (e *Entry) FirstReading(writing Writing) (string, bool) {
+	for _, reading := range e.Readings {
+		if !reading.SearchOnly && reading.fits(writing) {
+			return reading.Text, true
+		}
+	}
+	return "", false
+}
+
 func (r Reading) fits(writing Writing) bool {
 	if r.NoWriting {
 		return false

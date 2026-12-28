@@ -9,6 +9,17 @@ export type AnswerCardInput = {
   rating: Rating;
 };
 
+export type CardKanjiInput = {
+  /** Left out or null: nothing changes for this kanji. Only its readings are stored. */
+  choice?: KanjiChoice | null | undefined;
+  /** One kanji of the front, and each one once. Never the repeat mark 々, which counts as the kanji before it. */
+  kanji: string;
+  /** The back of the kanji card. Required with LEARN, ignored otherwise. */
+  meaning?: string | null | undefined;
+  /** One for each time the kanji is in the front, in order. An empty text: no reading. */
+  readings: Array<string>;
+};
+
 /** Where a card is in its learning lifecycle. */
 export type CardState =
   | 'LEARNING'
@@ -27,6 +38,13 @@ export type CreateCardInput = {
   dictionaryEntryId?: string | null | undefined;
   front: string;
   /**
+   * What to do with the kanji of the front, at most 20. It needs a dictionaryEntryId.
+   * The cards for the kanji to learn go in the same deck, and Study offers them before
+   * this card. Everything is saved, or nothing is. A kanji that already has a card gets
+   * no second one, and that is no error.
+   */
+  kanji?: Array<CardKanjiInput> | null | undefined;
+  /**
    * How the front is read: kana, with spaces and punctuation if you need them.
    * Left out, null, empty or only spaces: the card has no reading.
    */
@@ -43,6 +61,19 @@ export type CreateCardInput = {
 export type CreateDeckInput = {
   name: string;
 };
+
+export type KanjiChoice =
+  /** The user knows the kanji already, so it gets no card and isn't offered again. */
+  | 'KNOWN'
+  /** Add a card for the kanji. Refused when the front is only that kanji. */
+  | 'LEARN';
+
+/** What the authenticated user has for a kanji. */
+export type KanjiStatus =
+  | 'HAS_CARD'
+  /** The user said that they know it. It has no card. */
+  | 'KNOWN'
+  | 'NEW';
 
 export type LoginInput = {
   password: string;
@@ -87,21 +118,21 @@ export type CardsQueryVariables = Exact<{
 }>;
 
 
-export type CardsQuery = { cards: Array<{ id: string, front: string, back: string, reading: string | null }> };
+export type CardsQuery = { cards: Array<{ id: string, front: string, back: string, reading: string | null, inWord: string | null }> };
 
 export type CreateCardMutationVariables = Exact<{
   input: CreateCardInput;
 }>;
 
 
-export type CreateCardMutation = { createCard: { id: string, front: string, back: string, reading: string | null } };
+export type CreateCardMutation = { createCard: { id: string, front: string, back: string, reading: string | null, inWord: string | null } };
 
 export type UpdateCardMutationVariables = Exact<{
   input: UpdateCardInput;
 }>;
 
 
-export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string, reading: string | null } };
+export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string, reading: string | null, inWord: string | null } };
 
 export type DeleteCardMutationVariables = Exact<{
   cardId: string;
@@ -134,7 +165,7 @@ export type SearchDictionaryQueryVariables = Exact<{
 }>;
 
 
-export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, entries: Array<{ id: string, savedInDeckIds: Array<string>, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string> }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
+export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, kanjiSourceDate: string | null, kanji: Array<{ literal: string, meanings: Array<string>, status: KanjiStatus }>, entries: Array<{ id: string, savedInDeckIds: Array<string>, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string>, parts: Array<{ kanji: string, reading: string }> | null }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
 
 export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -146,9 +177,9 @@ export type StudyQueueQueryVariables = Exact<{
 }>;
 
 
-export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null }, schedule: { state: CardState } } }> } };
+export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null, inWord: string | null }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null, inWord: string | null }, schedule: { state: CardState } } }> } };
 
-export type StudyFragment = { card: { id: string, front: string, back: string, reading: string | null }, schedule: { state: CardState } };
+export type StudyFragment = { card: { id: string, front: string, back: string, reading: string | null, inWord: string | null }, schedule: { state: CardState } };
 
 export type AnswerCardMutationVariables = Exact<{
   input: AnswerCardInput;
@@ -196,6 +227,7 @@ export const StudyFragmentDoc = new TypedDocumentString(`
     front
     back
     reading
+    inWord
   }
   schedule {
     state
@@ -209,6 +241,7 @@ export const CardsDocument = new TypedDocumentString(`
     front
     back
     reading
+    inWord
   }
 }
     `) as unknown as TypedDocumentString<CardsQuery, CardsQueryVariables>;
@@ -219,6 +252,7 @@ export const CreateCardDocument = new TypedDocumentString(`
     front
     back
     reading
+    inWord
   }
 }
     `) as unknown as TypedDocumentString<CreateCardMutation, CreateCardMutationVariables>;
@@ -229,6 +263,7 @@ export const UpdateCardDocument = new TypedDocumentString(`
     front
     back
     reading
+    inWord
   }
 }
     `) as unknown as TypedDocumentString<UpdateCardMutation, UpdateCardMutationVariables>;
@@ -269,6 +304,12 @@ export const SearchDictionaryDocument = new TypedDocumentString(`
   searchDictionary(text: $text) {
     sourceDate
     hasMore
+    kanjiSourceDate
+    kanji {
+      literal
+      meanings
+      status
+    }
     entries {
       id
       forms {
@@ -276,6 +317,10 @@ export const SearchDictionaryDocument = new TypedDocumentString(`
         reading
         common
         notes
+        parts {
+          kanji
+          reading
+        }
       }
       meanings {
         wordTypes
@@ -331,6 +376,7 @@ export const StudyQueueDocument = new TypedDocumentString(`
     front
     back
     reading
+    inWord
   }
   schedule {
     state

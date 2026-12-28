@@ -1,6 +1,7 @@
 # The weekly update of the dictionary: a timer starts a workflow, which calls two
-# functions. No function has both internet access and the database.
-# Design: docs/specs/_root/0009-dictionary-updates
+# functions, first for the words and then for the kanji. No function has both
+# internet access and the database.
+# Design: docs/specs/_root/0009-dictionary-updates and 0010-kanji-before-words
 
 # --- What the two functions may do ---
 

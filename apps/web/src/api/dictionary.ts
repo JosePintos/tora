@@ -8,9 +8,11 @@ const SEARCH_DICTIONARY = gql(`
     searchDictionary(text: $text) {
       sourceDate
       hasMore
+      kanjiSourceDate
+      kanji { literal meanings status }
       entries {
         id
-        forms { front reading common notes }
+        forms { front reading common notes parts { kanji reading } }
         meanings { wordTypes notes glosses onlyFor }
         savedInDeckIds
       }

@@ -268,8 +268,8 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
   })
 })
 
-// covers: spec 0008 AC-18, AC-21, AC-22
-test('a learner finds a word by typing romaji and saves it with the keyboard, on a phone', async ({
+// covers: spec 0008 AC-18, AC-21, AC-22, and spec 0010 AC-1, AC-8, AC-11, AC-12, AC-19, AC-21
+test('a learner finds a word, saves it with its kanji and studies them, with the keyboard on a phone', async ({
   page,
   request,
 }) => {
@@ -309,14 +309,25 @@ test('a learner finds a word by typing romaji and saves it with the keyboard, on
 
     await expect(page.getByRole('button', { name: 'Add card' })).toBeFocused()
     await expect(page.getByLabel('Front')).toHaveValue('世界')
-    await expect(page.getByLabel('Reading')).toHaveValue('せかい')
+    await expect(page.getByLabel('Reading (optional)')).toHaveValue('せかい')
     await expect(page.getByLabel('Back')).toHaveValue(/^the world; /)
     await expect(page.getByText('From the dictionary: 世界')).toBeVisible()
+    for (const [kanji, reading] of [
+      ['世', 'せ'],
+      ['界', 'かい'],
+    ]) {
+      const row = page.getByRole('group', { name: kanji, exact: true })
+      await expect(row.getByLabel(`Reading of ${kanji}`)).toHaveValue(reading)
+      await expect(row.getByLabel('Learn', { exact: true })).toBeChecked()
+      await expect(row.getByLabel(`Meaning of ${kanji}`)).toHaveValue(/world/)
+    }
+    // The date of the sample.
+    await expect(page.getByText(/^Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4\.0, \d{4}-\d\d-\d\d\.$/)).toBeVisible()
     await expectFitsPhone(page)
     await checkAccessibility(page, 'a card filled from the dictionary, on a phone')
 
     await page.keyboard.press('Enter')
-    await expect(page.getByText('Added 世界.').first()).toBeVisible()
+    await expect(page.getByText('Added 世界 and its new kanji.').first()).toBeVisible()
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('')
     await expect(words).toHaveCount(0)
@@ -333,9 +344,34 @@ test('a learner finds a word by typing romaji and saves it with the keyboard, on
   await test.step('the About page has the full credit', async () => {
     await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click()
     await expect(page.getByRole('heading', { name: 'About' })).toBeFocused()
-    await expect(page.getByText('Tora uses the JMdict dictionary file.')).toBeVisible()
+    await expect(page.getByText('Tora uses the JMdict and KANJIDIC2 dictionary files.')).toBeVisible()
     await expectFitsPhone(page)
     await checkAccessibility(page, 'about, on a phone')
+  })
+
+  await test.step('the deck shows which word each kanji is from', async () => {
+    await page.goto('/decks')
+    await page.getByRole('link', { name: 'Reading list' }).click()
+    const cards = page.getByRole('list', { name: 'Cards' }).getByRole('listitem')
+    await expect(cards).toHaveCount(3)
+    await expect(cards.getByText('in 世界', { exact: true })).toHaveCount(2)
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'kanji cards, on a phone')
+  })
+
+  await test.step('Study asks for the kanji before the word', async () => {
+    await page.goto('/study')
+    for (const front of ['世 in 世界', '界 in 世界', '世界']) {
+      await expectFront(page, front)
+      if (front === '世 in 世界') {
+        await expectFitsPhone(page)
+        await checkAccessibility(page, 'a kanji card, on a phone')
+      }
+      await page.keyboard.press('Space')
+      await expect(page.locator(':focus')).toContainText('world')
+      await rate(page, '4')
+    }
+    await expect(page.getByRole('heading', { name: 'Session summary' })).toBeFocused()
   })
 })
 

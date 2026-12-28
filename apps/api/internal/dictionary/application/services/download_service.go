@@ -23,22 +23,31 @@ const (
 	downloadTime = 4 * time.Minute
 )
 
+// Names of the saved files. The day is filled in.
+const (
+	WordsFile = "JMdict_e-%s.gz"
+	KanjiFile = "kanjidic2-%s.xml.gz"
+)
+
 // ErrDamaged is returned for a file that didn't arrive as it was published.
 // Downloading it again can help.
 var ErrDamaged = errors.New("the downloaded file is damaged")
 
-// DownloadService saves the newest dictionary file, for a later load. It only
+// DownloadService saves the newest file of one dictionary, for a later load. It only
 // checks that the file is whole. Whether it is a good dictionary is for the load
 // to decide.
 type DownloadService struct {
 	publisher   ports.DictionaryPublisher
+	fileName    string
 	files       ports.DictionaryFiles
 	clock       ports.Clock
 	maxUnpacked int64
 }
 
-func NewDownloadService(publisher ports.DictionaryPublisher, files ports.DictionaryFiles, clock ports.Clock) *DownloadService {
-	return &DownloadService{publisher: publisher, files: files, clock: clock, maxUnpacked: maxUnpackedBytes}
+// NewDownloadService takes WordsFile or KanjiFile as fileName, to go with the
+// publisher.
+func NewDownloadService(publisher ports.DictionaryPublisher, fileName string, files ports.DictionaryFiles, clock ports.Clock) *DownloadService {
+	return &DownloadService{publisher: publisher, fileName: fileName, files: files, clock: clock, maxUnpacked: maxUnpackedBytes}
 }
 
 // Download is the file that was saved.
@@ -62,7 +71,7 @@ func (s *DownloadService) Download(ctx context.Context) (*Download, error) {
 		return nil, err
 	}
 
-	name := "updates/JMdict_e-" + s.clock.Now().UTC().Format(time.DateOnly) + ".gz"
+	name := "updates/" + fmt.Sprintf(s.fileName, s.clock.Now().UTC().Format(time.DateOnly))
 	if err := s.files.Save(ctx, name, content); err != nil {
 		return nil, fmt.Errorf("save the dictionary file: %w", err)
 	}

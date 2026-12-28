@@ -16,6 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// created is when the cards of these tests were made.
+var created = time.Date(2026, time.December, 28, 9, 0, 0, 0, time.UTC)
+
 func createDeck(t *testing.T, queries *sqlc.Queries) uuid.UUID {
 	t.Helper()
 
@@ -35,29 +38,29 @@ func createDeck(t *testing.T, queries *sqlc.Queries) uuid.UUID {
 func TestCreateAndListCards(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 
 	deckID := createDeck(t, queries)
 	otherDeckID := createDeck(t, queries)
 
-	first, err := domain.NewCard(deckID, "猫", "cat")
+	first, err := domain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
-	second, err := domain.NewCard(deckID, "犬", "dog")
+	second, err := domain.NewCard(deckID, "犬", "dog", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
 	// Cards built back to back can share a timestamp at Postgres' microsecond
 	// precision; make the intended order explicit so the test isn't flaky.
 	second.CreatedAt = first.CreatedAt.Add(time.Second)
-	other, err := domain.NewCard(otherDeckID, "鳥", "bird")
+	other, err := domain.NewCard(otherDeckID, "鳥", "bird", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
 
 	for _, card := range []*domain.Card{first, second, other} {
-		if _, err := repo.Create(context.Background(), card, nil); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil, domain.WordKanji{}); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}
@@ -82,16 +85,16 @@ func TestCreateAndListCards(t *testing.T) {
 func TestCreate_RequestID(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 	ctx := context.Background()
 
 	create := func(t *testing.T, deckID uuid.UUID, front string, requestID *uuid.UUID) *domain.Card {
 		t.Helper()
-		card, err := domain.NewCard(deckID, front, "back")
+		card, err := domain.NewCard(deckID, front, "back", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		stored, err := repo.Create(ctx, card, requestID)
+		stored, err := repo.Create(ctx, card, requestID, domain.WordKanji{})
 		if err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
@@ -124,13 +127,13 @@ func TestCreate_RequestID(t *testing.T) {
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		for i := range requests {
-			card, err := domain.NewCard(deckID, "猫", "cat")
+			card, err := domain.NewCard(deckID, "猫", "cat", created)
 			if err != nil {
 				t.Fatalf("failed to build card: %v", err)
 			}
 			wg.Go(func() {
 				<-start
-				stored, err := repo.Create(ctx, card, &requestID)
+				stored, err := repo.Create(ctx, card, &requestID, domain.WordKanji{})
 				if err != nil {
 					errs[i] = err
 					return
@@ -198,7 +201,7 @@ func TestListByDeck_EmptyDeckReturnsEmptySlice(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
 
-	cards, err := New(queries).ListByDeck(context.Background(), createDeck(t, queries))
+	cards, err := New(db).ListByDeck(context.Background(), createDeck(t, queries))
 	if err != nil {
 		t.Fatalf("failed to list cards: %v", err)
 	}
@@ -210,29 +213,29 @@ func TestListByDeck_EmptyDeckReturnsEmptySlice(t *testing.T) {
 func TestListByDecks(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 
 	deckA, deckB, otherDeck := createDeck(t, queries), createDeck(t, queries), createDeck(t, queries)
 
-	a1, err := domain.NewCard(deckA, "a1", "back")
+	a1, err := domain.NewCard(deckA, "a1", "back", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
-	a2, err := domain.NewCard(deckA, "a2", "back")
+	a2, err := domain.NewCard(deckA, "a2", "back", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
 	a2.CreatedAt = a1.CreatedAt.Add(time.Second)
-	b1, err := domain.NewCard(deckB, "b1", "back")
+	b1, err := domain.NewCard(deckB, "b1", "back", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
-	other, err := domain.NewCard(otherDeck, "other", "back")
+	other, err := domain.NewCard(otherDeck, "other", "back", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
 	for _, card := range []*domain.Card{a2, b1, a1, other} {
-		if _, err := repo.Create(context.Background(), card, nil); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil, domain.WordKanji{}); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}
@@ -257,18 +260,18 @@ func TestListByDecks(t *testing.T) {
 func TestCountByDecks(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 
 	deckA, emptyDeck, otherDeck := createDeck(t, queries), createDeck(t, queries), createDeck(t, queries)
 	for _, c := range []struct {
 		deckID uuid.UUID
 		front  string
 	}{{deckA, "a1"}, {deckA, "a2"}, {deckA, "a3"}, {otherDeck, "other"}} {
-		card, err := domain.NewCard(c.deckID, c.front, "back")
+		card, err := domain.NewCard(c.deckID, c.front, "back", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		if _, err := repo.Create(context.Background(), card, nil); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil, domain.WordKanji{}); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}
@@ -291,7 +294,7 @@ func TestCountByDecks(t *testing.T) {
 
 func TestCountByDecks_NoDecks(t *testing.T) {
 	db := testdb.New(t)
-	repo := New(sqlc.New(db))
+	repo := New(db)
 
 	counts, err := repo.CountByDecks(context.Background(), []uuid.UUID{})
 	if err != nil {
@@ -305,13 +308,13 @@ func TestCountByDecks_NoDecks(t *testing.T) {
 func TestGetByID(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 
-	card, err := domain.NewCard(createDeck(t, queries), "猫", "cat")
+	card, err := domain.NewCard(createDeck(t, queries), "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
-	if _, err := repo.Create(context.Background(), card, nil); err != nil {
+	if _, err := repo.Create(context.Background(), card, nil, domain.WordKanji{}); err != nil {
 		t.Fatalf("failed to create card: %v", err)
 	}
 
@@ -332,16 +335,16 @@ func TestGetByID(t *testing.T) {
 func TestListByIDs(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 	deckID := createDeck(t, queries)
 
 	var ids []uuid.UUID
 	for _, front := range []string{"猫", "犬", "鳥"} {
-		card, err := domain.NewCard(deckID, front, "animal")
+		card, err := domain.NewCard(deckID, front, "animal", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		if _, err := repo.Create(context.Background(), card, nil); err != nil {
+		if _, err := repo.Create(context.Background(), card, nil, domain.WordKanji{}); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 		ids = append(ids, card.ID)
@@ -382,18 +385,18 @@ func reviewCard(t *testing.T, queries *sqlc.Queries, userID, cardID pgtype.UUID)
 func TestUpdateAndDeleteCard(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 	ctx := context.Background()
 
 	deckID := createDeck(t, queries)
 	learner := fixtures.CreateUser(t, queries).ID
 	var cards [2]*domain.Card
 	for i := range cards {
-		card, err := domain.NewCard(deckID, "猫", "cat")
+		card, err := domain.NewCard(deckID, "猫", "cat", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
-		if _, err := repo.Create(ctx, card, nil); err != nil {
+		if _, err := repo.Create(ctx, card, nil, domain.WordKanji{}); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 		reviewCard(t, queries, learner, pgtype.UUID{Bytes: card.ID, Valid: true})
@@ -458,21 +461,21 @@ func TestUpdateAndDeleteCard(t *testing.T) {
 func TestUpdate_Reading(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
-	repo := New(queries)
+	repo := New(db)
 	ctx := context.Background()
 	deckID := createDeck(t, queries)
 
 	// create stores a card with the reading ねこ, and returns it as loaded.
 	create := func(t *testing.T) *domain.Card {
 		t.Helper()
-		card, err := domain.NewCard(deckID, "猫", "cat")
+		card, err := domain.NewCard(deckID, "猫", "cat", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
 		if err := card.SetReading("ねこ"); err != nil {
 			t.Fatalf("failed to set reading: %v", err)
 		}
-		stored, err := repo.Create(ctx, card, nil)
+		stored, err := repo.Create(ctx, card, nil, domain.WordKanji{})
 		if err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
@@ -520,14 +523,14 @@ func TestUpdate_Reading(t *testing.T) {
 		requestID := uuid.New()
 		var replies []*domain.Card
 		for _, reading := range []string{"ねこ", "にゃんこ", ""} {
-			card, err := domain.NewCard(deckID, "猫", "cat")
+			card, err := domain.NewCard(deckID, "猫", "cat", created)
 			if err != nil {
 				t.Fatalf("failed to build card: %v", err)
 			}
 			if err := card.SetReading(reading); err != nil {
 				t.Fatalf("failed to set reading: %v", err)
 			}
-			stored, err := repo.Create(ctx, card, &requestID)
+			stored, err := repo.Create(ctx, card, &requestID, domain.WordKanji{})
 			if err != nil {
 				t.Fatalf("failed to create card: %v", err)
 			}
@@ -559,7 +562,7 @@ func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
 		pgtype.UUID{Bytes: id, Valid: true}, pgtype.UUID{Bytes: createDeck(t, queries), Valid: true}); err != nil {
 		t.Fatalf("failed to insert card: %v", err)
 	}
-	if got, err := New(queries).GetByID(ctx, id); err != nil || got == nil || got.Reading != "" {
+	if got, err := New(db).GetByID(ctx, id); err != nil || got == nil || got.Reading != "" {
 		t.Fatalf("expected a card without a reading, got %+v, %v", got, err)
 	}
 }
@@ -568,11 +571,12 @@ func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
 // after a load that removed it.
 func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
 	ctx := context.Background()
-	queries := sqlc.New(testdb.New(t))
-	repo := New(queries)
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(db)
 	deckID, requestID, entryID := createDeck(t, queries), uuid.New(), int32(1373970)
 
-	card, err := domain.NewCard(deckID, "世間", "world")
+	card, err := domain.NewCard(deckID, "世間", "world", created)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,15 +591,15 @@ func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
 		}
 	}
 
-	got, err := repo.Create(ctx, card, &requestID)
+	got, err := repo.Create(ctx, card, &requestID, domain.WordKanji{})
 	check("create", got, err)
 
-	repeat, err := domain.NewCard(deckID, "世間", "world")
+	repeat, err := domain.NewCard(deckID, "世間", "world", created)
 	if err != nil {
 		t.Fatal(err)
 	}
 	repeat.DictionaryEntryID = &entryID
-	got, err = repo.Create(ctx, repeat, &requestID)
+	got, err = repo.Create(ctx, repeat, &requestID, domain.WordKanji{})
 	check("the same request again", got, err)
 
 	// As the service does: the card it loaded, with new texts.
@@ -617,8 +621,9 @@ func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
 // covers: spec 0009 AC-7. Over every deck, and so over every user.
 func TestCountByEntry(t *testing.T) {
 	ctx := context.Background()
-	queries := sqlc.New(testdb.New(t))
-	repo := New(queries)
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(db)
 	deckID, othersDeckID := createDeck(t, queries), createDeck(t, queries)
 	first, second := int32(1373970), int32(5)
 
@@ -629,12 +634,12 @@ func TestCountByEntry(t *testing.T) {
 		deckID  uuid.UUID
 		entryID *int32
 	}{{deckID, &first}, {othersDeckID, &first}, {deckID, &second}, {deckID, nil}} {
-		card, err := domain.NewCard(c.deckID, "世間", "world")
+		card, err := domain.NewCard(c.deckID, "世間", "world", created)
 		if err != nil {
 			t.Fatal(err)
 		}
 		card.DictionaryEntryID = c.entryID
-		if _, err := repo.Create(ctx, card, nil); err != nil {
+		if _, err := repo.Create(ctx, card, nil, domain.WordKanji{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -648,8 +653,9 @@ func TestCountByEntry(t *testing.T) {
 // covers: spec 0008 AC-10
 func TestListForWords(t *testing.T) {
 	ctx := context.Background()
-	queries := sqlc.New(testdb.New(t))
-	repo := New(queries)
+	db := testdb.New(t)
+	queries := sqlc.New(db)
+	repo := New(db)
 	deckID, secondDeckID, othersDeckID := createDeck(t, queries), createDeck(t, queries), createDeck(t, queries)
 	wanted, other := int32(1373970), int32(5)
 
@@ -665,12 +671,12 @@ func TestListForWords(t *testing.T) {
 		{deckID, "せけん", nil},
 		{othersDeckID, "世間", &wanted},
 	} {
-		card, err := domain.NewCard(c.deckID, c.front, "back")
+		card, err := domain.NewCard(c.deckID, c.front, "back", created)
 		if err != nil {
 			t.Fatal(err)
 		}
 		card.DictionaryEntryID = c.entryID
-		if _, err := repo.Create(ctx, card, nil); err != nil {
+		if _, err := repo.Create(ctx, card, nil, domain.WordKanji{}); err != nil {
 			t.Fatalf("failed to create card: %v", err)
 		}
 	}

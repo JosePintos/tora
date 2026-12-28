@@ -1,0 +1,26 @@
+/* A radio button or checkbox with its text. The whole label is the target, not
+   only the small box in it. */
+.choice {
+  display: flex;
+  gap: var(--space-s);
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--target-size);
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.choice > span {
+  min-width: 0;
+}

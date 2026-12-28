@@ -5,8 +5,8 @@ import (
 	"time"
 
 	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
+	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
-	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
 	"github.com/JosePintos/tora/apps/api/internal/interfaces/graphql/model"
 	"github.com/google/uuid"
 )
@@ -21,11 +21,37 @@ func ToDictionaryWords(result *services.SearchResult) []cardservices.DictionaryW
 	return words
 }
 
-// ToGraphQLDictionarySearch takes the decks that have each word, by entry number.
-func ToGraphQLDictionarySearch(result *services.SearchResult, savedIn map[int32][]uuid.UUID) *model.DictionarySearch {
+// ToKanjiLiterals returns the kanji to ask the card service about.
+func ToKanjiLiterals(result *services.SearchResult) []string {
+	literals := make([]string, len(result.Kanji))
+	for i, kanji := range result.Kanji {
+		literals[i] = kanji.Literal
+	}
+	return literals
+}
+
+// ToGraphQLDictionarySearch takes the decks that have each word, by entry number,
+// and what the user has for each kanji.
+func ToGraphQLDictionarySearch(
+	result *services.SearchResult,
+	savedIn map[int32][]uuid.UUID,
+	statuses map[string]carddomain.KanjiStatus,
+) *model.DictionarySearch {
 	search := &model.DictionarySearch{
 		HasMore: result.HasMore,
 		Entries: make([]*model.DictionaryEntry, len(result.Words)),
+		Kanji:   make([]*model.DictionaryKanji, len(result.Kanji)),
+	}
+	if result.KanjiSourceDate != nil {
+		date := result.KanjiSourceDate.Format(time.DateOnly)
+		search.KanjiSourceDate = &date
+	}
+	for i, kanji := range result.Kanji {
+		search.Kanji[i] = &model.DictionaryKanji{
+			Literal:  kanji.Literal,
+			Meanings: texts(kanji.FirstMeanings()),
+			Status:   toGraphQLKanjiStatus(statuses[kanji.Literal]),
+		}
 	}
 	if result.SourceDate != nil {
 		date := result.SourceDate.Format(time.DateOnly)
@@ -35,6 +61,17 @@ func ToGraphQLDictionarySearch(result *services.SearchResult, savedIn map[int32]
 		search.Entries[i] = toGraphQLDictionaryEntry(word, savedIn[word.Entry.ID])
 	}
 	return search
+}
+
+func toGraphQLKanjiStatus(status carddomain.KanjiStatus) model.KanjiStatus {
+	switch status {
+	case carddomain.KanjiHasCard:
+		return model.KanjiStatusHasCard
+	case carddomain.KanjiKnown:
+		return model.KanjiStatusKnown
+	default:
+		return model.KanjiStatusNew
+	}
 }
 
 func toGraphQLDictionaryEntry(word services.Word, deckIDs []uuid.UUID) *model.DictionaryEntry {
@@ -62,16 +99,25 @@ func toGraphQLDictionaryEntry(word services.Word, deckIDs []uuid.UUID) *model.Di
 	return entry
 }
 
-func toGraphQLDictionaryForm(form domain.Form) *model.DictionaryForm {
+func toGraphQLDictionaryForm(form services.Form) *model.DictionaryForm {
 	var reading *string
 	if form.Reading != "" {
 		reading = &form.Reading
+	}
+	// Nil stays nil, which is null: the word can't be split.
+	var parts []*model.KanjiPart
+	if form.Parts != nil {
+		parts = make([]*model.KanjiPart, len(form.Parts))
+		for i, part := range form.Parts {
+			parts[i] = &model.KanjiPart{Kanji: part.Kanji, Reading: part.Reading}
+		}
 	}
 	return &model.DictionaryForm{
 		Front:   form.Front,
 		Reading: reading,
 		Common:  form.Common,
 		Notes:   texts(form.Notes),
+		Parts:   parts,
 	}
 }
 

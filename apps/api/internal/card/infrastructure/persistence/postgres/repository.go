@@ -10,33 +10,67 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Repository struct {
+	db      *pgxpool.Pool
 	queries *sqlc.Queries
 }
 
-func New(queries *sqlc.Queries) *Repository {
-	return &Repository{
-		queries: queries,
-	}
+// New takes the pool and not only the queries, because saving a word with its
+// kanji needs a transaction.
+func New(db *pgxpool.Pool) *Repository {
+	return &Repository{db: db, queries: sqlc.New(db)}
 }
 
-func (r *Repository) Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID) (*domain.Card, error) {
-	stored, err := r.queries.CreateCard(ctx, toDB(card, requestID))
+func (r *Repository) Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID, kanji domain.WordKanji) (*domain.Card, error) {
+	var created *domain.Card
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		queries := r.queries.WithTx(tx)
+
+		stored, err := queries.CreateCard(ctx, toDB(card, requestID))
+		if err != nil {
+			return err
+		}
+		created = toDomain(stored)
+		if created.ID != card.ID {
+			// A repeat: the first request already stored the kanji too.
+			return nil
+		}
+		return createKanji(ctx, queries, card.ID, kanji)
+	})
 	if err != nil {
 		return nil, err
 	}
-	return toDomain(stored), nil
+	return created, nil
 }
 
 func (r *Repository) Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
-	stored, err := r.queries.UpdateCard(ctx, sqlc.UpdateCardParams{
-		ID:    pgtype.UUID{Bytes: card.ID, Valid: true},
-		Front: card.Front,
-		Back:  card.Back,
-		// NULL makes the statement keep the column's own value.
-		Reading: pgtype.Text{String: card.Reading, Valid: !keepReading},
+	id := toUUID(card.ID)
+	var updated *domain.Card
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		queries := r.queries.WithTx(tx)
+
+		front, err := queries.LockCardFront(ctx, id)
+		if err != nil {
+			return err
+		}
+		stored, err := queries.UpdateCard(ctx, sqlc.UpdateCardParams{
+			ID:    id,
+			Front: card.Front,
+			Back:  card.Back,
+			// NULL makes the statement keep the column's own value.
+			Reading: pgtype.Text{String: card.Reading, Valid: !keepReading},
+		})
+		if err != nil {
+			return err
+		}
+		updated = toDomain(stored)
+		if front == card.Front {
+			return nil
+		}
+		return queries.DeleteCardKanji(ctx, id)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -44,7 +78,7 @@ func (r *Repository) Update(ctx context.Context, card *domain.Card, keepReading 
 	if err != nil {
 		return nil, err
 	}
-	return toDomain(stored), nil
+	return updated, nil
 }
 
 // Delete relies on ON DELETE CASCADE to remove the card's schedules and reviews

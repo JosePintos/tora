@@ -20,25 +20,31 @@ type CardService struct {
 	cardRepository   ports.CardRepository
 	deckAccess       ports.DeckAccess
 	dictionaryAccess ports.DictionaryAccess
+	clock            ports.Clock
 }
 
 func NewCardService(
 	cardRepository ports.CardRepository,
 	deckAccess ports.DeckAccess,
 	dictionaryAccess ports.DictionaryAccess,
+	clock ports.Clock,
 ) *CardService {
 	return &CardService{
 		cardRepository:   cardRepository,
 		deckAccess:       deckAccess,
 		dictionaryAccess: dictionaryAccess,
+		clock:            clock,
 	}
 }
 
 // Create adds a card to a deck the user owns. If the command repeats a request
 // that already created a card, it returns that card and adds nothing. A command
 // with a dictionary entry that doesn't exist fails with ports.ErrEntryNotFound.
+//
+// The cards for the kanji to learn are added to the same deck, just before the
+// word. It returns only the word's card.
 func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand) (*domain.Card, error) {
-	card, err := domain.NewCard(cmd.DeckID, cmd.Front, cmd.Back)
+	card, err := domain.NewCard(cmd.DeckID, cmd.Front, cmd.Back, s.clock.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +52,11 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 		if err := card.SetReading(*cmd.Reading); err != nil {
 			return nil, err
 		}
+	}
+	card.DictionaryEntryID = cmd.DictionaryEntryID
+	kanji, err := domain.NewWordKanji(cmd.UserID, card, cmd.Kanji)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := s.deckAccess.EnsureOwnsDeck(ctx, cmd.UserID, cmd.DeckID); err != nil {
@@ -58,11 +69,10 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 		if err := s.dictionaryAccess.EnsureEntryExists(ctx, *cmd.DictionaryEntryID); err != nil {
 			return nil, err
 		}
-		card.DictionaryEntryID = cmd.DictionaryEntryID
 	}
 
 	// The stored card, not the one built above: for a repeat they differ.
-	return s.cardRepository.Create(ctx, card, cmd.RequestID)
+	return s.cardRepository.Create(ctx, card, cmd.RequestID, kanji)
 }
 
 // Update replaces the front and back of a card in one of the user's decks, and

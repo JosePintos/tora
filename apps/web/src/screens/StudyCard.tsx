@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { CardState, Rating, ScheduledCard } from '../api/study'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
+import { InWord } from '../components/InWord'
 import { RATINGS } from './ratings'
 import styles from './StudyCard.module.css'
 
@@ -77,6 +78,14 @@ export function StudyCard({ item, saving, error, onRate }: Props) {
         <p className={styles.state}>{STATE_LABEL[item.schedule.state]}</p>
         <h2 id="study-front" className={styles.front}>
           <CardText side="front" text={item.card.front} />
+          {item.card.inWord !== null && (
+            <>
+              {/* The space keeps the two apart when the heading is read as one text. */}{' '}
+              <span className={styles.inWord}>
+                <InWord word={item.card.inWord} />
+              </span>
+            </>
+          )}
         </h2>
         {revealed && (
           <div ref={answerRef} className={styles.answer} tabIndex={-1}>

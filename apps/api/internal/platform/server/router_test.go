@@ -325,6 +325,14 @@ type mockCardRepository struct {
 	listByIDsCalls   int
 	countCalls       int
 	forWordsCalls    int
+	kanji            []carddomain.WordKanji
+	kanjiStatuses    map[uuid.UUID]map[string]carddomain.KanjiStatus
+	kanjiStatusCalls int
+}
+
+func (m *mockCardRepository) ListKanjiStatuses(_ context.Context, userID uuid.UUID, _ []string) (map[string]carddomain.KanjiStatus, error) {
+	m.kanjiStatusCalls++
+	return m.kanjiStatuses[userID], nil
 }
 
 func (m *mockCardRepository) CountByEntry(context.Context) (map[int32]int, error) { return nil, nil }
@@ -389,7 +397,8 @@ func (m *mockCardRepository) ListByIDs(_ context.Context, ids []uuid.UUID) ([]*c
 	return result, nil
 }
 
-func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card, requestID *uuid.UUID) (*carddomain.Card, error) {
+func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card, requestID *uuid.UUID, kanji carddomain.WordKanji) (*carddomain.Card, error) {
+	m.kanji = append(m.kanji, kanji)
 	m.created = append(m.created, card)
 	m.requestIDs = append(m.requestIDs, requestID)
 	return card, nil
@@ -427,6 +436,9 @@ func (m *mockCardRepository) ListByDeck(_ context.Context, deckID uuid.UUID) ([]
 	}
 	return result, nil
 }
+
+// created is when the cards of these tests were made.
+var created = time.Date(2026, time.December, 28, 9, 0, 0, 0, time.UTC)
 
 // newCardTestRouter wires the real deck and card services (and the real
 // deckaccess adapter between them) over in-memory repositories. The token
@@ -471,7 +483,7 @@ func newCardTestContainer(caller uuid.UUID, decks map[uuid.UUID]uuid.UUID, cards
 	return &bootstrap.Container{
 		UserService:       userservices.NewUserService(&mockUserRepository{}, mockPasswordHasher{}, tokens, &mockLoginAttempts{}, clock.System{}, true),
 		DeckService:       deckService,
-		CardService:       cardservices.NewCardService(cards, deckaccess.New(deckService), dictionaryaccess.New(dictionaryService)),
+		CardService:       cardservices.NewCardService(cards, deckaccess.New(deckService), dictionaryaccess.New(dictionaryService), clock.System{}),
 		DictionaryService: dictionaryService,
 		TokenProvider:     tokens,
 	}
@@ -516,6 +528,7 @@ func TestRouter_CardErrors(t *testing.T) {
 		{"create from an entry that isn't a number", "valid", createFromEntry(ownDeck, `"abc"`), "BAD_USER_INPUT", "invalid id"},
 		{"create from an entry number that is too large", "valid", createFromEntry(ownDeck, "2147483648"), "BAD_USER_INPUT", "invalid id"},
 		{"create in another user's deck from an unknown entry", "valid", createFromEntry(strangersDeck, `"5"`), "NOT_FOUND", "deck not found"},
+		{"kanji without an entry", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", kanji: [{ kanji: "猫", readings: ["ねこ"] }] }) { id } }`, "BAD_USER_INPUT", "only a word from the dictionary can bring its kanji"},
 		{"list another user's deck", "valid", `{ cards(deckId: "` + strangersDeck.String() + `") { id } }`, "NOT_FOUND", "deck not found"},
 	}
 
@@ -643,11 +656,11 @@ func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 	}
 	remove := func(cardID string) string { return `mutation { deleteCard(cardId: "` + cardID + `") }` }
 
-	own, err := carddomain.NewCard(ownDeck, "猫", "cat")
+	own, err := carddomain.NewCard(ownDeck, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
-	strangers, err := carddomain.NewCard(strangersDeck, "猫", "cat")
+	strangers, err := carddomain.NewCard(strangersDeck, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -688,7 +701,7 @@ func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 
 func TestRouter_UpdateThenDeleteCard(t *testing.T) {
 	caller, deckID := uuid.New(), uuid.New()
-	card, err := carddomain.NewCard(deckID, "猫", "cat")
+	card, err := carddomain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -780,7 +793,7 @@ func TestRouter_DeckCardsAreBatched(t *testing.T) {
 		deckID := uuid.New()
 		decks[deckID] = caller
 		if i%2 == 0 { // half the decks have a card, half are empty
-			card, err := carddomain.NewCard(deckID, "front-"+deckID.String(), "back")
+			card, err := carddomain.NewCard(deckID, "front-"+deckID.String(), "back", created)
 			if err != nil {
 				t.Fatalf("failed to build card: %v", err)
 			}
@@ -853,7 +866,7 @@ func TestRouter_DeckCardCountsAreBatched(t *testing.T) {
 		deckID := uuid.New()
 		decks[deckID] = caller
 		for range i % 3 { // 0, 1 or 2 cards per deck
-			card, err := carddomain.NewCard(deckID, "front", "back")
+			card, err := carddomain.NewCard(deckID, "front", "back", created)
 			if err != nil {
 				t.Fatalf("failed to build card: %v", err)
 			}

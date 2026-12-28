@@ -39,6 +39,18 @@ func NewDictionaryLoader(db *pgxpool.Pool, clock dictionaryports.Clock) *diction
 	return dictionaryservices.NewLoadService(dictionarypostgres.New(db), clock)
 }
 
+// NewKanjiLoader wires the use case that replaces the kanji dictionary, for the
+// same private commands.
+func NewKanjiLoader(db *pgxpool.Pool, clock dictionaryports.Clock) *dictionaryservices.KanjiLoadService {
+	return dictionaryservices.NewKanjiLoadService(dictionarypostgres.New(db), clock)
+}
+
+// NewSplitCheck wires the use case that measures the splitting of readings, for
+// the local command.
+func NewSplitCheck(db *pgxpool.Pool) *dictionaryservices.SplitCheckService {
+	return dictionaryservices.NewSplitCheckService(dictionarypostgres.New(db))
+}
+
 // NewDictionaryMeter wires the use case that times searches, for the same private
 // commands.
 func NewDictionaryMeter(db *pgxpool.Pool, clock dictionaryports.Clock) *dictionaryservices.MeasureService {
@@ -80,11 +92,12 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 
 	// The card context reaches decks and the dictionary only through its
 	// DeckAccess and DictionaryAccess ports.
-	cardRepository := cardpostgres.New(queries)
+	cardRepository := cardpostgres.New(db)
 	cardService := cardservices.NewCardService(
 		cardRepository,
 		deckaccess.New(deckService),
 		dictionaryaccess.New(dictionaryService),
+		clock,
 	)
 
 	// The review context reaches cards only through its CardAccess port. Its

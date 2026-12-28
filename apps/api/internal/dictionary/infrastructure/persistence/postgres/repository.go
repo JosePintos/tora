@@ -68,7 +68,7 @@ func (r *Repository) Search(ctx context.Context, key string, limit int) (ports.F
 			}
 			found.Entries = append(found.Entries, entry)
 		}
-		return nil
+		return addKanji(ctx, queries, &found)
 	})
 	if err != nil {
 		return ports.Found{}, err

@@ -20,21 +20,21 @@ import {
 const society: Word = {
   id: '1373970',
   forms: [
-    { front: '世間', reading: 'せけん', common: true, notes: [] },
-    { front: 'せけん', reading: null, common: true, notes: [] },
+    { front: '世間', reading: 'せけん', common: true, notes: [], parts: null },
+    { front: 'せけん', reading: null, common: true, notes: [], parts: null },
   ],
   meanings: [{ wordTypes: ['noun'], notes: ['formal'], glosses: ['world', 'society'], onlyFor: [] }],
   savedInDeckIds: [],
 }
 const coffee: Word = {
   id: '1049180',
-  forms: [{ front: 'コーヒー', reading: null, common: true, notes: [] }],
+  forms: [{ front: 'コーヒー', reading: null, common: true, notes: [], parts: null }],
   meanings: [{ wordTypes: ['noun'], notes: [], glosses: ['coffee'], onlyFor: [] }],
   savedInDeckIds: [],
 }
 
 function found(entries: Word[], more: Partial<WordSearchResult> = {}): Reply {
-  return { data: { searchDictionary: { sourceDate: '2026-12-01', hasMore: false, entries, ...more } } }
+  return { data: { searchDictionary: { sourceDate: '2026-12-01', hasMore: false, kanjiSourceDate: null, kanji: [], entries, ...more } } }
 }
 
 type Answer = (op: Operation) => Reply | Promise<Reply> | undefined
@@ -276,8 +276,8 @@ describe('choosing', () => {
   const day: Word = {
     id: '1584660',
     forms: [
-      { front: '明日', reading: 'あした', common: true, notes: [] },
-      { front: '明日', reading: 'あす', common: true, notes: ['formal reading'] },
+      { front: '明日', reading: 'あした', common: true, notes: [], parts: null },
+      { front: '明日', reading: 'あす', common: true, notes: ['formal reading'], parts: null },
     ],
     meanings: [
       { wordTypes: ['noun'], notes: [], glosses: ['near future'], onlyFor: ['あす'] },
@@ -632,7 +632,7 @@ describe('using a word', () => {
     screen.getByRole('link', { name: '← All decks' }).focus()
 
     await act(async () =>
-      reply.resolve({ data: { createCard: { id: 'n1', front: '世間', back: 'world', reading: 'せけん' } } }),
+      reply.resolve({ data: { createCard: { id: 'n1', front: '世間', back: 'world', reading: 'せけん', inWord: null } } }),
     )
 
     expect(screen.getByRole('link', { name: '← All decks' })).toHaveFocus()

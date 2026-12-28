@@ -32,20 +32,9 @@ type LoadOptions struct {
 	SkipUnchanged bool
 }
 
-// LoadResult says what a load did.
-type LoadResult struct {
-	SourceDate time.Time
-	// Unchanged is true when SkipUnchanged ended the load. Nothing was replaced.
-	Unchanged bool
-	ports.Replaced
-	Duration time.Duration
-}
-
-// Load replaces the whole dictionary with the one in source. If it returns an
-// error, the old data is unchanged. Cards never change.
-func (s *LoadService) Load(ctx context.Context, source ports.EntrySource, options LoadOptions) (*LoadResult, error) {
-	start := s.clock.Now()
-	replaced, err := s.store.Replace(ctx, source, start, ports.Accept{
+// accept applies the rules for a new version, for words and kanji alike.
+func (options LoadOptions) accept() ports.Accept {
+	return ports.Accept{
 		Date: func(before, after time.Time) error {
 			if options.SkipUnchanged && after.Equal(before) {
 				return domain.ErrUnchanged
@@ -62,7 +51,23 @@ func (s *LoadService) Load(ctx context.Context, source ports.EntrySource, option
 			}
 			return err
 		},
-	})
+	}
+}
+
+// LoadResult says what a load did.
+type LoadResult struct {
+	SourceDate time.Time
+	// Unchanged is true when SkipUnchanged ended the load. Nothing was replaced.
+	Unchanged bool
+	ports.Replaced
+	Duration time.Duration
+}
+
+// Load replaces the whole dictionary with the one in source. If it returns an
+// error, the old data is unchanged. Cards never change.
+func (s *LoadService) Load(ctx context.Context, source ports.EntrySource, options LoadOptions) (*LoadResult, error) {
+	start := s.clock.Now()
+	replaced, err := s.store.Replace(ctx, source, start, options.accept())
 	if errors.Is(err, domain.ErrUnchanged) {
 		return &LoadResult{SourceDate: source.Date(), Unchanged: true}, nil
 	}

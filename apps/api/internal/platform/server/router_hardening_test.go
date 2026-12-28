@@ -152,11 +152,26 @@ func TestRouter_StudyStatsComplexity(t *testing.T) {
 	}
 }
 
+// A page of 50 due cards with every field costs exactly the limit, so the next
+// field needs a decision.
+//
+// covers: spec 0010 AC-12
+func TestRouter_FullPageOfCardsIsExactlyTheLimit(t *testing.T) {
+	const page = `dueCards(first: 50) { edges { cursor node { card { id deckId front back reading inWord createdAt }
+		schedule { cardId state due reps lapses lastReview } } } pageInfo { hasNextPage endCursor } }`
+	for query, refused := range map[string]bool{"{ " + page + " }": false, "{ " + page + " health }": true} {
+		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
+		if got := strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED"); got != refused {
+			t.Errorf("refused = %v, want %v: %s", got, refused, body)
+		}
+	}
+}
+
 // The web client's own queries must keep fitting the limit.
 func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
 	for _, query := range []string{
 		`{ decks { id name cardCount } }`,
-		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back reading } }`,
+		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back reading inWord } }`,
 		`{ searchDictionary(text: "a") { ` + everyDictionaryField + ` } }`,
 		`{ studyStats { dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } } }`,
 	} {

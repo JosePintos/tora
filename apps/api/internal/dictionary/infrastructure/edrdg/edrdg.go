@@ -1,5 +1,5 @@
-// Package edrdg downloads the JMdict file from the EDRDG, the group that makes
-// it. It is the only place that knows the address.
+// Package edrdg downloads the files of JMdict and KANJIDIC2 from the EDRDG, the
+// group that makes them. It is the only place that knows the addresses.
 package edrdg
 
 import (
@@ -12,8 +12,12 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/ports"
 )
 
-// address is the English edition, packed with gzip. EDRDG makes it every day.
-const address = "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz"
+// Both are packed with gzip, and EDRDG makes them every day. JMdict is the English
+// edition.
+const (
+	wordsAddress = "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz"
+	kanjiAddress = "https://www.edrdg.org/pub/Nihongo/kanjidic2.xml.gz"
+)
 
 const userAgent = "Tora dictionary update"
 
@@ -28,7 +32,13 @@ type Client struct {
 	http    *http.Client
 }
 
-func New() *Client {
+// NewWords returns a client for JMdict.
+func NewWords() *Client { return newFixed(wordsAddress) }
+
+// NewKanji returns a client for KANJIDIC2.
+func NewKanji() *Client { return newFixed(kanjiAddress) }
+
+func newFixed(address string) *Client {
 	return newClient(address, http.DefaultTransport.(*http.Transport).Clone())
 }
 

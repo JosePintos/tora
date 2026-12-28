@@ -97,7 +97,9 @@ func TestMigrate_SetsUpTheAppUser(t *testing.T) {
 	if _, err := connect(t, target).Exec(ctx, `
 		INSERT INTO dictionary_entries (id, content) VALUES (1, '{}');
 		INSERT INTO dictionary_terms (entry_id, term, common) VALUES (1, 'a', true);
-		INSERT INTO dictionary_source (source_date, loaded_at, entry_count) VALUES (now(), now(), 1)`); err != nil {
+		INSERT INTO dictionary_source (source_date, loaded_at, entry_count) VALUES (now(), now(), 1);
+		INSERT INTO dictionary_kanji (literal, content) VALUES ('世', '{}');
+		INSERT INTO dictionary_kanji_source (source_date, loaded_at, kanji_count) VALUES (now(), now(), 1)`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,6 +114,7 @@ func TestMigrate_SetsUpTheAppUser(t *testing.T) {
 		`DELETE FROM users`,
 		`INSERT INTO later VALUES (1)`,
 		`SELECT * FROM dictionary_entries JOIN dictionary_terms ON entry_id = id, dictionary_source`,
+		`SELECT * FROM dictionary_kanji, dictionary_kanji_source`,
 	} {
 		if _, err := app.Exec(ctx, allowed); err != nil {
 			t.Errorf("%s: %v", allowed, err)
@@ -133,6 +136,12 @@ func TestMigrate_SetsUpTheAppUser(t *testing.T) {
 		`INSERT INTO dictionary_source (source_date, loaded_at, entry_count) VALUES (now(), now(), 1)`,
 		`UPDATE dictionary_source SET entry_count = 2`,
 		`DELETE FROM dictionary_source`,
+		`INSERT INTO dictionary_kanji (literal, content) VALUES ('間', '{}')`,
+		`UPDATE dictionary_kanji SET content = '[]'`,
+		`DELETE FROM dictionary_kanji`,
+		`INSERT INTO dictionary_kanji_source (source_date, loaded_at, kanji_count) VALUES (now(), now(), 1)`,
+		`UPDATE dictionary_kanji_source SET kanji_count = 2`,
+		`DELETE FROM dictionary_kanji_source`,
 	} {
 		_, err := app.Exec(ctx, refused)
 		var pgErr *pgconn.PgError

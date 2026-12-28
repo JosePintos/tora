@@ -24,8 +24,21 @@ type Card struct {
 	Front  string `json:"front"`
 	Back   string `json:"back"`
 	// How the front is read, in kana. Null when the card has no reading.
-	Reading   *string `json:"reading,omitempty"`
+	Reading *string `json:"reading,omitempty"`
+	// The word that brought a kanji card in. Null unless it is a kanji card.
+	InWord    *string `json:"inWord,omitempty"`
 	CreatedAt string  `json:"createdAt"`
+}
+
+type CardKanjiInput struct {
+	// One kanji of the front, and each one once. Never the repeat mark 々, which counts as the kanji before it.
+	Kanji string `json:"kanji"`
+	// One for each time the kanji is in the front, in order. An empty text: no reading.
+	Readings []string `json:"readings"`
+	// Left out or null: nothing changes for this kanji. Only its readings are stored.
+	Choice *KanjiChoice `json:"choice,omitempty"`
+	// The back of the kanji card. Required with LEARN, ignored otherwise.
+	Meaning *string `json:"meaning,omitempty"`
 }
 
 // One user's progress on one card, and when to review it next.
@@ -67,6 +80,11 @@ type CreateCardInput struct {
 	// Left out or null: the card was typed by hand. An entry that doesn't exist is a
 	// BAD_USER_INPUT error.
 	DictionaryEntryID *string `json:"dictionaryEntryId,omitempty"`
+	// What to do with the kanji of the front, at most 20. It needs a dictionaryEntryId.
+	// The cards for the kanji to learn go in the same deck, and Study offers them before
+	// this card. Everything is saved, or nothing is. A kanji that already has a card gets
+	// no second one, and that is no error.
+	Kanji []*CardKanjiInput `json:"kanji,omitempty"`
 }
 
 type CreateDeckInput struct {
@@ -99,6 +117,15 @@ type DictionaryForm struct {
 	Reading *string  `json:"reading,omitempty"`
 	Common  bool     `json:"common"`
 	Notes   []string `json:"notes"`
+	// How each kanji of the front sounds, in order. Empty without kanji. Null when the word can't be split.
+	Parts []*KanjiPart `json:"parts,omitempty"`
+}
+
+type DictionaryKanji struct {
+	Literal string `json:"literal"`
+	// The first three at most. Empty when the dictionary has none in English.
+	Meanings []string    `json:"meanings"`
+	Status   KanjiStatus `json:"status"`
 }
 
 type DictionaryMeaning struct {
@@ -115,6 +142,17 @@ type DictionarySearch struct {
 	// Whether more entries match than the 20 returned.
 	HasMore bool               `json:"hasMore"`
 	Entries []*DictionaryEntry `json:"entries"`
+	// The date of the kanji data (YYYY-MM-DD). Null when none is loaded: then `kanji` is empty and every `parts` is null.
+	KanjiSourceDate *string `json:"kanjiSourceDate,omitempty"`
+	// Every kanji in any `parts`, each one once. One that KANJIDIC2 lacks has no meanings, and its real status.
+	Kanji []*DictionaryKanji `json:"kanji"`
+}
+
+type KanjiPart struct {
+	// For the repeat mark 々, the kanji that it repeats.
+	Kanji string `json:"kanji"`
+	// In hiragana.
+	Reading string `json:"reading"`
 }
 
 type LoginInput struct {
@@ -252,6 +290,122 @@ func (e *CardState) UnmarshalJSON(b []byte) error {
 }
 
 func (e CardState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type KanjiChoice string
+
+const (
+	// Add a card for the kanji. Refused when the front is only that kanji.
+	KanjiChoiceLearn KanjiChoice = "LEARN"
+	// The user knows the kanji already, so it gets no card and isn't offered again.
+	KanjiChoiceKnown KanjiChoice = "KNOWN"
+)
+
+var AllKanjiChoice = []KanjiChoice{
+	KanjiChoiceLearn,
+	KanjiChoiceKnown,
+}
+
+func (e KanjiChoice) IsValid() bool {
+	switch e {
+	case KanjiChoiceLearn, KanjiChoiceKnown:
+		return true
+	}
+	return false
+}
+
+func (e KanjiChoice) String() string {
+	return string(e)
+}
+
+func (e *KanjiChoice) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = KanjiChoice(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid KanjiChoice", str)
+	}
+	return nil
+}
+
+func (e KanjiChoice) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *KanjiChoice) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e KanjiChoice) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What the authenticated user has for a kanji.
+type KanjiStatus string
+
+const (
+	KanjiStatusNew     KanjiStatus = "NEW"
+	KanjiStatusHasCard KanjiStatus = "HAS_CARD"
+	// The user said that they know it. It has no card.
+	KanjiStatusKnown KanjiStatus = "KNOWN"
+)
+
+var AllKanjiStatus = []KanjiStatus{
+	KanjiStatusNew,
+	KanjiStatusHasCard,
+	KanjiStatusKnown,
+}
+
+func (e KanjiStatus) IsValid() bool {
+	switch e {
+	case KanjiStatusNew, KanjiStatusHasCard, KanjiStatusKnown:
+		return true
+	}
+	return false
+}
+
+func (e KanjiStatus) String() string {
+	return string(e)
+}
+
+func (e *KanjiStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = KanjiStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid KanjiStatus", str)
+	}
+	return nil
+}
+
+func (e KanjiStatus) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *KanjiStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e KanjiStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

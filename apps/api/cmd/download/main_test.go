@@ -31,38 +31,52 @@ type fixedClock struct{}
 
 func (fixedClock) Now() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) }
 
-// covers: spec 0009 AC-1. Through the Lambda library, with input that is ignored.
+// covers: spec 0009 AC-1, spec 0010 AC-18. Through the Lambda library.
 func TestHandle(t *testing.T) {
 	var packed bytes.Buffer
 	if err := gzip.NewWriter(&packed).Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	run := func(p publisher) ([]byte, error) {
-		service := services.NewDownloadService(p, files{}, fixedClock{})
-		return lambda.NewHandler(handle(service)).Invoke(context.Background(), []byte(`{"file":"other.gz"}`))
+	run := func(p publisher, event string) ([]byte, error) {
+		words := services.NewDownloadService(p, services.WordsFile, files{}, fixedClock{})
+		kanji := services.NewDownloadService(p, services.KanjiFile, files{}, fixedClock{})
+		return lambda.NewHandler(handle(words, kanji)).Invoke(context.Background(), []byte(event))
 	}
 
-	reply, err := run(publisher{content: packed.Bytes()})
-	if err != nil {
-		t.Fatal(err)
+	for event, file := range map[string]string{
+		// Only the choice counts, never another file.
+		`{"file":"other.gz"}`:    "updates/JMdict_e-2026-12-28.gz",
+		`{"dictionary":"words"}`: "updates/JMdict_e-2026-12-28.gz",
+		`{"dictionary":"kanji"}`: "updates/kanjidic2-2026-12-28.xml.gz",
+	} {
+		reply, err := run(publisher{content: packed.Bytes()}, event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got result
+		if err := json.Unmarshal(reply, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got != (result{File: file, Bytes: packed.Len()}) || !strings.Contains(string(reply), `"file":`) {
+			t.Errorf("%s: reply = %s, want %s", event, reply, file)
+		}
 	}
-	var got result
-	if err := json.Unmarshal(reply, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got != (result{File: "updates/JMdict_e-2026-12-28.gz", Bytes: packed.Len()}) || !strings.Contains(string(reply), `"file":`) {
-		t.Errorf("reply = %s", reply)
+
+	for _, event := range []string{`{"dictionary":"https://example.com/a.gz"}`, `{"dictionary":"Kanji"}`} {
+		if reply, err := run(publisher{content: packed.Bytes()}, event); !errors.Is(err, errUnknownDictionary) {
+			t.Errorf("%s: reply = %s, %v, want %v", event, reply, err, errUnknownDictionary)
+		}
 	}
 
 	errNetwork := errors.New("the network is down")
-	if _, err := run(publisher{err: errNetwork}); !errors.Is(err, errNetwork) {
+	if _, err := run(publisher{err: errNetwork}, `{}`); !errors.Is(err, errNetwork) {
 		t.Errorf("error = %v, want %v", err, errNetwork)
 	}
 }
 
-// covers: spec 0009 AC-1. The workflow hands the name of the file to the load, and
-// finds it in this reply only by the name of its field.
+// covers: spec 0009 AC-1, spec 0010 AC-18. The workflow hands the name of each file
+// to its load, and finds it in this reply only by the name of its field.
 //
 // Go doesn't notice changes to files outside the module, so after editing the
 // workflow run this with -count=1, as CI does.
@@ -72,22 +86,41 @@ func TestResult_HasWhatTheWorkflowReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	var workflow struct {
-		States struct {
-			Download struct {
-				Output map[string]string
-				Next   string
-			}
+		States map[string]struct {
+			Arguments struct{ Payload event }
+			Output    any
+			Next      string
 		}
 	}
 	if err := json.Unmarshal(content, &workflow); err != nil {
 		t.Fatal(err)
 	}
-	download := workflow.States.Download
+	for _, tt := range []struct{ state, dictionary, next string }{
+		{"Download", "", "Load"},
+		{"DownloadKanji", "kanji", "LoadKanji"},
+	} {
+		t.Run(tt.state, func(t *testing.T) {
+			step := workflow.States[tt.state]
+			if step.Arguments.Payload.Dictionary != tt.dictionary {
+				t.Errorf("downloads %q, want %q", step.Arguments.Payload.Dictionary, tt.dictionary)
+			}
+			output, _ := step.Output.(map[string]any)
+			file, _ := output["file"].(string)
+			testReplyHas(t, file)
+			if step.Next != tt.next {
+				t.Errorf("passes the file on to %q, want %q", step.Next, tt.next)
+			}
+		})
+	}
+}
 
-	field, isReply := strings.CutPrefix(download.Output["file"], "{% $states.result.Payload.")
+// testReplyHas checks that the expression reads the name of the file from a reply.
+func testReplyHas(t *testing.T, expression string) {
+	t.Helper()
+	field, isReply := strings.CutPrefix(expression, "{% $states.result.Payload.")
 	field, isWhole := strings.CutSuffix(field, " %}")
-	if !isReply || !isWhole || download.Next != "Load" {
-		t.Fatalf("Download passes on %q to %q", download.Output["file"], download.Next)
+	if !isReply || !isWhole {
+		t.Fatalf("the step passes on %q", expression)
 	}
 
 	reply, err := json.Marshal(result{File: "updates/a.gz"})

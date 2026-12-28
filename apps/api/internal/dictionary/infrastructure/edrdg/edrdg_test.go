@@ -78,9 +78,12 @@ func TestFetch(t *testing.T) {
 	}
 }
 
-// The address decides what every user reads, so it must stay on HTTPS.
-func TestNew_UsesHTTPS(t *testing.T) {
-	if client := New(); !strings.HasPrefix(client.address, "https://") {
-		t.Errorf("address = %q", client.address)
+// covers: spec 0010 AC-18. The addresses decide what every user reads, so they must
+// stay on EDRDG's site, on HTTPS.
+func TestAddresses(t *testing.T) {
+	for client, file := range map[*Client]string{NewWords(): "JMdict_e.gz", NewKanji(): "kanjidic2.xml.gz"} {
+		if want := "https://www.edrdg.org/pub/Nihongo/" + file; client.address != want {
+			t.Errorf("address = %q, want %q", client.address, want)
+		}
 	}
 }

@@ -4,9 +4,9 @@
 //
 //   - "migrate" only applies migrations. The deploy workflow may call it.
 //   - "operator", with OPERATOR_ACTIONS=true, offers the private commands: status,
-//     force, verify, create_user, load_dictionary, measure_dictionary.
+//     force, verify, create_user, load_dictionary, load_kanji, measure_dictionary.
 //   - "dictionary", with DICTIONARY_ACTIONS=true, offers what runs without the
-//     owner: update_dictionary and check_dictionary_age.
+//     owner: update_dictionary, update_kanji and check_dictionary_age.
 package main
 
 import (
@@ -23,6 +23,7 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/domain"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/jmdict"
+	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/kanjidic"
 	"github.com/JosePintos/tora/apps/api/internal/dictionary/infrastructure/s3file"
 	"github.com/JosePintos/tora/apps/api/internal/platform/bootstrap"
 	"github.com/JosePintos/tora/apps/api/internal/platform/clock"
@@ -43,13 +44,13 @@ const (
 
 var (
 	errOperatorOnly   = errors.New("this function only applies migrations: send an empty event, or call the operator function")
-	errUnknownAction  = errors.New("action must be one of: status, force, verify, create_user, load_dictionary, measure_dictionary")
-	errDictionaryOnly = errors.New("action must be one of: update_dictionary, check_dictionary_age. For anything else, call the operator function")
+	errUnknownAction  = errors.New("action must be one of: status, force, verify, create_user, load_dictionary, load_kanji, measure_dictionary")
+	errDictionaryOnly = errors.New("action must be one of: update_dictionary, update_kanji, check_dictionary_age. For anything else, call the operator function")
 	errVersionMissing = errors.New("force needs a version")
 	errFileMissing    = errors.New("this action needs a file: the name of a file in the dictionary bucket")
 	errFileTooLarge   = fmt.Errorf("the file has more than %d MB", services.MaxFileBytes>>20)
 	errBucketMissing  = errors.New(bucketSetting + " must be set to load a dictionary")
-	errChecksStayOn   = errors.New("update_dictionary can't switch off a check: call load_dictionary on the operator function")
+	errChecksStayOn   = errors.New("an update can't switch off a check: call load_dictionary or load_kanji on the operator function")
 	errTwoModes       = errors.New("set " + operatorActionsSetting + " or " + dictionaryActionsSetting + ", not both")
 )
 
@@ -88,6 +89,7 @@ func (e LoadRefused) Unwrap() error { return e.reason }
 var refusals = []error{
 	domain.ErrTooSmall, domain.ErrOlder, domain.ErrNoEntries,
 	jmdict.ErrNotJMdict, jmdict.ErrNoDate, jmdict.ErrCutOff,
+	kanjidic.ErrNotKanjidic, kanjidic.ErrNoDate, kanjidic.ErrCutOff,
 }
 
 // markRefused turns a refusal into LoadRefused. Trying again can help with any
@@ -109,9 +111,9 @@ type event struct {
 	Username string `json:"username"` // create_user
 	Password string `json:"password"` // create_user
 
-	// load_dictionary and update_dictionary.
+	// load_dictionary, load_kanji, update_dictionary and update_kanji.
 	File string `json:"file"`
-	// load_dictionary. The two checks stay on unless you switch them off.
+	// load_dictionary and load_kanji. The two checks stay on unless you switch them off.
 	AllowSmaller bool `json:"allowSmaller"`
 	AllowOlder   bool `json:"allowOlder"`
 }
@@ -148,6 +150,19 @@ type updateResult struct {
 	*loadResult
 }
 
+type kanjiResult struct {
+	SourceDate string  `json:"sourceDate"`
+	Kanji      int     `json:"kanji"`
+	Seconds    float64 `json:"seconds"`
+}
+
+// updateKanjiResult works like updateResult.
+type updateKanjiResult struct {
+	SourceDate string `json:"sourceDate"`
+	Unchanged  bool   `json:"unchanged"`
+	*kanjiResult
+}
+
 type ageResult struct {
 	SourceDate string `json:"sourceDate"`
 	AgeDays    int    `json:"ageDays"`
@@ -176,6 +191,7 @@ type handler struct {
 	appPassword            string
 	createUser             func(ctx context.Context, username, password string) (id string, err error)
 	loadDictionary         func(ctx context.Context, file string, options services.LoadOptions) (*services.LoadResult, error)
+	loadKanji              func(ctx context.Context, file string, options services.LoadOptions) (*services.KanjiLoadResult, error)
 	countCardsWithoutEntry func(ctx context.Context) (int, error)
 	measureDictionary      func(ctx context.Context) (*services.Measurement, error)
 	dictionaryAge          func(ctx context.Context) (*services.Age, error)
@@ -244,6 +260,18 @@ func (h handler) handleOperator(ctx context.Context, e event) (any, error) {
 			return nil, err
 		}
 		return h.reportLoad(ctx, loaded), nil
+	case "load_kanji":
+		if e.File == "" {
+			return nil, errFileMissing
+		}
+		loaded, err := h.loadKanji(ctx, e.File, services.LoadOptions{
+			AllowSmaller: e.AllowSmaller,
+			AllowOlder:   e.AllowOlder,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return reportKanji(loaded), nil
 	case "measure_dictionary":
 		measured, err := h.measureDictionary(ctx)
 		if err != nil {
@@ -262,7 +290,7 @@ func (h handler) handleOperator(ctx context.Context, e event) (any, error) {
 	}
 }
 
-// handleDictionary offers the two actions that run without the owner. An empty
+// handleDictionary offers the actions that run without the owner. An empty
 // event must end here with an error, and never apply migrations.
 func (h handler) handleDictionary(ctx context.Context, e event) (any, error) {
 	switch e.Action {
@@ -280,6 +308,22 @@ func (h handler) handleDictionary(ctx context.Context, e event) (any, error) {
 		result := updateResult{SourceDate: loaded.SourceDate.Format(time.DateOnly), Unchanged: loaded.Unchanged}
 		if !loaded.Unchanged {
 			result.loadResult = h.reportLoad(ctx, loaded)
+		}
+		return result, nil
+	case "update_kanji":
+		if e.AllowSmaller || e.AllowOlder {
+			return nil, errChecksStayOn
+		}
+		if e.File == "" {
+			return nil, errFileMissing
+		}
+		loaded, err := h.loadKanji(ctx, e.File, services.LoadOptions{SkipUnchanged: true})
+		if err != nil {
+			return nil, markRefused(err)
+		}
+		result := updateKanjiResult{SourceDate: loaded.SourceDate.Format(time.DateOnly), Unchanged: loaded.Unchanged}
+		if !loaded.Unchanged {
+			result.kanjiResult = reportKanji(loaded)
 		}
 		return result, nil
 	case "check_dictionary_age":
@@ -331,6 +375,14 @@ func (h handler) reportLoad(ctx context.Context, loaded *services.LoadResult) *l
 	return result
 }
 
+func reportKanji(loaded *services.KanjiLoadResult) *kanjiResult {
+	return &kanjiResult{
+		SourceDate: loaded.SourceDate.Format(time.DateOnly),
+		Kanji:      loaded.Kanji,
+		Seconds:    loaded.Duration.Seconds(),
+	}
+}
+
 func milliseconds(d time.Duration) float64 {
 	return float64(d.Microseconds()) / 1000
 }
@@ -380,6 +432,31 @@ func loadDictionary(cfg *config.Config, bucket string) func(context.Context, str
 		defer db.Close()
 
 		return bootstrap.NewDictionaryLoader(db, clock.System{}).Load(ctx, source, options)
+	}
+}
+
+// loadKanji does the same for the kanji dictionary.
+func loadKanji(cfg *config.Config, bucket string) func(context.Context, string, services.LoadOptions) (*services.KanjiLoadResult, error) {
+	return func(ctx context.Context, name string, options services.LoadOptions) (*services.KanjiLoadResult, error) {
+		if bucket == "" {
+			return nil, errBucketMissing
+		}
+		content, err := readFile(ctx, s3file.Bucket(bucket), name)
+		if err != nil {
+			return nil, err
+		}
+		source, err := kanjidic.New(bytes.NewReader(content))
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", name, err)
+		}
+
+		db, err := database.New(cfg)
+		if err != nil {
+			return nil, fmt.Errorf("connect to the database: %w", err)
+		}
+		defer db.Close()
+
+		return bootstrap.NewKanjiLoader(db, clock.System{}).Load(ctx, source, options)
 	}
 }
 
@@ -462,6 +539,7 @@ func main() {
 		appPassword:            os.Getenv("APP_DB_PASSWORD"),
 		createUser:             createUser(cfg),
 		loadDictionary:         loadDictionary(cfg, os.Getenv(bucketSetting)),
+		loadKanji:              loadKanji(cfg, os.Getenv(bucketSetting)),
 		countCardsWithoutEntry: countCardsWithoutEntry(cfg),
 		measureDictionary:      measureDictionary(cfg),
 		dictionaryAge:          dictionaryAge(cfg),

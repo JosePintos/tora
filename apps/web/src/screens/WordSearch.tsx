@@ -13,9 +13,9 @@ import { useWordSearch, type WordSearchResult } from '../api/dictionary'
 import { errorMessage } from '../api/graphql'
 import { Button } from '../components/Button'
 import fields from '../components/Field.module.css'
-import { JMDICT_URL, LICENCE_URL } from '../edrdg'
 import { ignoreHeldEnter } from '../ignoreHeldEnter'
 import type { CardTexts } from './CardForm'
+import { Credit } from './Credit'
 import { resultNews, searchText, type WordLink } from './wordChoice'
 import { WordResult } from './WordResult'
 import styles from './WordSearch.module.css'
@@ -168,10 +168,10 @@ export function WordSearch({ ref, decks, busy, onSearch, onUse, onAddByHand }: P
             onKeyDown={ignoreHeldEnter}
           >
             {results.entries.map((word) => (
-              <WordResult key={word.id} word={word} decks={decks} busy={busy} onUse={onUse} />
+              <WordResult key={word.id} word={word} found={results} decks={decks} busy={busy} onUse={onUse} />
             ))}
           </ul>
-          <Credit date={results.sourceDate} />
+          <Credit of="words" date={results.sourceDate} />
         </>
       )}
     </div>
@@ -187,15 +187,5 @@ function news({ sourceDate, entries, hasMore }: WordSearchResult): ReactNode {
       No words found. Try the dictionary form, such as <span lang="ja">食べる</span> and not{' '}
       <span lang="ja">食べました</span>.
     </>
-  )
-}
-
-// The licence asks for this wherever words from the dictionary are shown.
-function Credit({ date }: { date: string | null }) {
-  return (
-    <p className={styles.hint}>
-      Data: <a href={JMDICT_URL}>JMdict</a> by EDRDG, <a href={LICENCE_URL}>CC BY-SA 4.0</a>
-      {date && `, ${date}`}.
-    </p>
   )
 }

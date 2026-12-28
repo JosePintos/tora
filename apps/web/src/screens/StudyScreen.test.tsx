@@ -6,7 +6,7 @@ import { apiError, count, deferred, mockApi, studyStats, type Operation, type Re
 import { renderApp } from '../test/app'
 
 function scheduled(id: string, state: CardState = 'NEW'): ScheduledCard {
-  return { card: { id, front: `front ${id}`, back: `back ${id}`, reading: null }, schedule: { state } }
+  return { card: { id, front: `front ${id}`, back: `back ${id}`, reading: null, inWord: null }, schedule: { state } }
 }
 
 function queue(due: ScheduledCard[], fresh: ScheduledCard[], moreDue = false): Reply {
@@ -131,6 +131,16 @@ describe('StudyScreen', () => {
       await screen.findByRole('heading', { name: 'front b' })
       await user.click(screen.getByRole('button', { name: 'Show answer' }))
       expect([...document.activeElement!.children].map((line) => line.textContent)).toEqual(['back b'])
+    })
+
+    // covers: spec 0010 AC-12
+    it('says which word a kanji is from, before the answer', async () => {
+      const kanji = scheduled('a')
+      api({ queue: [queue([], [{ ...kanji, card: { ...kanji.card, front: '間', inWord: '世間' } }])] })
+      renderStudy()
+
+      expect(await screen.findByRole('heading', { name: '間 in 世間' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument()
     })
 
     it('studies due cards before new cards', async () => {

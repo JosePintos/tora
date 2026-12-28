@@ -50,19 +50,25 @@ func pack(t *testing.T, content []byte) []byte {
 	return packed.Bytes()
 }
 
-// covers: spec 0009 AC-1. The day is in UTC, also when the clock isn't.
+// covers: spec 0009 AC-1, spec 0010 AC-18. The day is in UTC, also when the clock isn't.
 func TestDownload(t *testing.T) {
 	content := pack(t, []byte("a dictionary"))
-	files := &mockFiles{}
 	clock := &manualClock{now: time.Date(2026, 12, 29, 1, 0, 0, 0, time.FixedZone("Tokyo", 9*60*60))}
 
-	got, err := NewDownloadService(mockPublisher{content: content}, files, clock).Download(context.Background())
+	for fileName, want := range map[string]string{
+		WordsFile: "updates/JMdict_e-2026-12-28.gz",
+		KanjiFile: "updates/kanjidic2-2026-12-28.xml.gz",
+	} {
+		files := &mockFiles{}
 
-	if err != nil || *got != (Download{File: "updates/JMdict_e-2026-12-28.gz", Bytes: len(content)}) {
-		t.Errorf("Download() = %+v, %v", got, err)
-	}
-	if files.name != "updates/JMdict_e-2026-12-28.gz" || !bytes.Equal(files.content, content) {
-		t.Errorf("saved %d bytes as %q, want the file as it came", len(files.content), files.name)
+		got, err := NewDownloadService(mockPublisher{content: content}, fileName, files, clock).Download(context.Background())
+
+		if err != nil || *got != (Download{File: want, Bytes: len(content)}) {
+			t.Errorf("Download() = %+v, %v, want %s", got, err, want)
+		}
+		if files.name != want || !bytes.Equal(files.content, content) {
+			t.Errorf("saved %d bytes as %q, want the file as it came as %s", len(files.content), files.name, want)
+		}
 	}
 }
 
@@ -89,7 +95,7 @@ func TestDownload_SavesNothingBad(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			files := &mockFiles{}
-			service := NewDownloadService(tt.publisher, files, &manualClock{})
+			service := NewDownloadService(tt.publisher, WordsFile, files, &manualClock{})
 			service.maxUnpacked = maxUnpacked
 
 			_, err := service.Download(context.Background())
@@ -106,7 +112,7 @@ func TestDownload_SavesNothingBad(t *testing.T) {
 
 func TestDownload_SaveFails(t *testing.T) {
 	errBucket := errors.New("no such bucket")
-	service := NewDownloadService(mockPublisher{content: pack(t, nil)}, &mockFiles{err: errBucket}, &manualClock{})
+	service := NewDownloadService(mockPublisher{content: pack(t, nil)}, WordsFile, &mockFiles{err: errBucket}, &manualClock{})
 	if got, err := service.Download(context.Background()); got != nil || !errors.Is(err, errBucket) {
 		t.Errorf("Download() = %+v, %v, want %v", got, err, errBucket)
 	}

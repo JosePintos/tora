@@ -31,5 +31,10 @@ func (r *queryResolver) SearchDictionary(ctx context.Context, text string) (*mod
 		return nil, err
 	}
 
-	return mapper.ToGraphQLDictionarySearch(result, savedIn), nil
+	statuses, err := r.Container.CardService.KanjiStatuses(ctx, userID, mapper.ToKanjiLiterals(result))
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.ToGraphQLDictionarySearch(result, savedIn, statuses), nil
 }

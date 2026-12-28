@@ -65,3 +65,36 @@ SET source_date = EXCLUDED.source_date,
 SELECT (pg_total_relation_size('dictionary_entries') +
         pg_total_relation_size('dictionary_terms') +
         pg_total_relation_size('dictionary_source'))::bigint AS bytes;
+
+-- name: ListDictionaryEntriesAfter :many
+-- One page of all entries, for a check that reads the whole dictionary.
+SELECT id, content FROM dictionary_entries
+WHERE id > @after
+ORDER BY id
+LIMIT @max_results;
+
+-- name: GetDictionaryKanjiSource :one
+SELECT * FROM dictionary_kanji_source;
+
+-- name: ListDictionaryKanji :many
+SELECT literal, content FROM dictionary_kanji WHERE literal = ANY(@literals::text[]);
+
+-- name: ListAllDictionaryKanji :many
+SELECT literal, content FROM dictionary_kanji;
+
+-- name: CountDictionaryKanji :one
+SELECT count(*) FROM dictionary_kanji;
+
+-- name: DeleteDictionaryKanji :exec
+DELETE FROM dictionary_kanji;
+
+-- name: CopyDictionaryKanji :copyfrom
+INSERT INTO dictionary_kanji (literal, content) VALUES ($1, $2);
+
+-- name: SetDictionaryKanjiSource :exec
+INSERT INTO dictionary_kanji_source (source_date, loaded_at, kanji_count)
+VALUES ($1, $2, $3)
+ON CONFLICT (id) DO UPDATE
+SET source_date = EXCLUDED.source_date,
+    loaded_at   = EXCLUDED.loaded_at,
+    kanji_count = EXCLUDED.kanji_count;

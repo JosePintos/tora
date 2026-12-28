@@ -1,0 +1,1918 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE kanjidic2 [
+	<!-- Version 1.6 - April 2008
+	This is the DTD of the XML-format kanji file combining information from
+	the KANJIDIC and KANJD212 files. It is intended to be largely self-
+	documenting, with each field being accompanied by an explanatory
+	comment.
+
+	The file covers the following kanji:
+	(a) the 6,355 kanji from JIS X 0208;
+	(b) the 5,801 kanji from JIS X 0212;
+	(c) the 3,693 kanji from JIS X 0213 as follows:
+		(i) the 2,741 kanji which are also in JIS X 0212 have
+		JIS X 0213 code-points (kuten) added to the existing entry;
+		(ii) the 952 "new" kanji have new entries.
+
+	At the end of the explanation for a number of fields there is a tag
+	with the format [N]. This indicates the leading letter(s) of the
+	equivalent field in the KANJIDIC and KANJD212 files.
+
+	The KANJIDIC documentation should also be read for additional 
+	information about the information in the file.
+	-->
+<!ELEMENT kanjidic2 (header,character*)>
+<!ELEMENT header (file_version,database_version,date_of_creation)>
+<!--
+	The single header element will contain identification information
+	about the version of the file 
+	-->
+<!ELEMENT file_version (#PCDATA)>
+<!--
+	This field denotes the version of kanjidic2 structure, as more
+	than one version may exist.
+	-->
+<!ELEMENT database_version (#PCDATA)>
+<!--
+	The version of the file, in the format YYYY-NN, where NN will be
+	a number starting with 01 for the first version released in a
+	calendar year, then increasing for each version in that year.
+	-->
+<!ELEMENT date_of_creation (#PCDATA)>
+<!--
+	The date the file was created in international format (YYYY-MM-DD).
+	-->
+<!ELEMENT character (literal,codepoint, radical, misc, dic_number?, query_code?, reading_meaning?)>
+<!ELEMENT literal (#PCDATA)>
+<!--
+	The character itself in UTF8 coding.
+	-->
+<!ELEMENT codepoint (cp_value+)>
+	<!-- 
+	The codepoint element states the code of the character in the various
+	character set standards.
+	-->
+<!ELEMENT cp_value (#PCDATA)>
+	<!-- 
+	The cp_value contains the codepoint of the character in a particular
+	standard. The standard will be identified in the cp_type attribute.
+	-->
+<!ATTLIST cp_value cp_type CDATA #REQUIRED>
+	<!-- 
+	The cp_type attribute states the coding standard applying to the
+	element. The values assigned so far are:
+		jis208 - JIS X 0208-1997 - kuten coding (p-nn-nn)
+		jis212 - JIS X 0212-1990 - kuten coding (p-nn-nn)
+		jis213 - JIS X 0213-2000 - kuten coding (p-nn-nn)
+		ucs - Unicode 4.0 - hex coding (4 or 5 hexadecimal digits)
+	-->
+<!ELEMENT radical (rad_value+)>
+<!ELEMENT rad_value (#PCDATA)>
+	<!-- 
+	The radical number, in the range 1 to 214. The particular
+	classification type is stated in the rad_type attribute.
+	-->
+<!ATTLIST rad_value rad_type CDATA #REQUIRED>
+	<!-- 
+	The rad_type attribute states the type of radical classification.
+		classical - based on the system first used in the KangXi Zidian.
+		The Shibano "JIS Kanwa Jiten" is used as the reference source.
+		nelson_c - as used in the Nelson "Modern Japanese-English 
+		Character Dictionary" (i.e. the Classic, not the New Nelson).
+		This will only be used where Nelson reclassified the kanji.
+	-->
+<!ELEMENT misc (grade?, stroke_count+, variant*, freq?, rad_name*,jlpt?)>
+<!ELEMENT grade (#PCDATA)>
+	<!-- 
+	The kanji grade level. 1 through 6 indicates a Kyouiku kanji
+	and the grade in which the kanji is taught in Japanese schools. 
+	8 indicates it is one of the remaining Jouyou Kanji to be learned 
+	in junior high school. 9 indicates it is a Jinmeiyou (for use 
+	in names) kanji which in addition  to the Jouyou kanji are approved 
+	for use in family name registers and other official documents. 10
+	also indicates a Jinmeiyou kanji which is a variant of a
+	Jouyou kanji. [G]
+	-->
+<!ELEMENT stroke_count (#PCDATA)>
+	<!-- 
+	The stroke count of the kanji, including the radical. If more than 
+	one, the first is considered the accepted count, while subsequent ones 
+	are common miscounts. (See Appendix E. of the KANJIDIC documentation
+	for some of the rules applied when counting strokes in some of the 
+	radicals.) [S]
+	-->
+<!ELEMENT variant (#PCDATA)>
+	<!-- 
+	Either a cross-reference code to another kanji, usually regarded as a 
+	variant, or an alternative indexing code for the current kanji.
+	The type of variant is given in the var_type attribute.
+	-->
+<!ATTLIST variant var_type CDATA #REQUIRED>
+	<!-- 
+	The var_type attribute indicates the type of variant code. The current
+	values are: 
+		jis208 - in JIS X 0208 - kuten coding
+		jis212 - in JIS X 0212 - kuten coding
+		jis213 - in JIS X 0213 - kuten coding
+		  (most of the above relate to "shinjitai/kyuujitai" 
+		  alternative character glyphs)
+		deroo - De Roo number - numeric
+		njecd - Halpern NJECD index number - numeric
+		s_h - The Kanji Dictionary (Spahn & Hadamitzky) - descriptor
+		nelson_c - "Classic" Nelson - numeric
+		oneill - Japanese Names (O'Neill) - numeric
+		ucs - Unicode codepoint- hex
+	-->
+<!ELEMENT freq (#PCDATA)>
+	<!-- 
+	A frequency-of-use ranking. The 2,500 most-used characters have a 
+	ranking; those characters that lack this field are not ranked. The 
+	frequency is a number from 1 to 2,500 that expresses the relative 
+	frequency of occurrence of a character in modern Japanese. This is
+	based on a survey in newspapers, so it is biassed towards kanji
+	used in newspaper articles. The discrimination between the less
+	frequently used kanji is not strong. (Actually there are 2,501
+	kanji ranked as there was a tie.)
+	-->
+<!ELEMENT rad_name (#PCDATA)>
+	<!-- 
+	When the kanji is itself a radical and has a name, this element
+	contains the name (in hiragana.) [T2]
+	-->
+<!ELEMENT jlpt (#PCDATA)>
+	<!--
+	The (former) Japanese Language Proficiency test level for this kanji. 
+	Values range from 1 (most advanced) to 4 (most elementary). This field 
+	does not appear for kanji that were not required for any JLPT level.
+	Note that the JLPT test levels changed in 2010, with a new 5-level
+	system (N1 to N5) being introduced. No official kanji lists are
+	available for the new levels. The new levels are regarded as
+	being similar to the old levels except that the old level 2 is
+	now divided between N2 and N3.
+	-->
+<!ELEMENT dic_number (dic_ref+)>
+	<!-- 
+	This element contains the index numbers and similar unstructured
+	information such as page numbers in a number of published dictionaries,
+	and instructional books on kanji.
+	-->
+<!ELEMENT dic_ref (#PCDATA)>
+	<!-- 
+	Each dic_ref contains an index number. The particular dictionary,
+	etc. is defined by the dr_type attribute.
+	-->
+<!ATTLIST dic_ref dr_type CDATA #REQUIRED>
+	<!-- 
+	The dr_type defines the dictionary or reference book, etc. to which
+	dic_ref element applies. The initial allocation is:
+	  nelson_c - "Modern Reader's Japanese-English Character Dictionary",  
+	  	edited by Andrew Nelson (now published as the "Classic" 
+	  	Nelson).
+	  nelson_n - "The New Nelson Japanese-English Character Dictionary", 
+	  	edited by John Haig.
+	  halpern_njecd - "New Japanese-English Character Dictionary", 
+	  	edited by Jack Halpern.
+	  halpern_kkd - "Kodansha Kanji Dictionary", (2nd Ed. of the NJECD)
+	  	edited by Jack Halpern.
+	  halpern_kkld - "Kanji Learners Dictionary" (Kodansha) edited by 
+	  	Jack Halpern.
+	  halpern_kkld_2ed - "Kanji Learners Dictionary" (Kodansha), 2nd edition
+	    (2013) edited by Jack Halpern.
+	  heisig - "Remembering The  Kanji"  by  James Heisig.
+	  heisig6 - "Remembering The  Kanji, Sixth Ed."  by  James Heisig.
+	  gakken - "A  New Dictionary of Kanji Usage" (Gakken)
+	  oneill_names - "Japanese Names", by P.G. O'Neill. 
+	  oneill_kk - "Essential Kanji" by P.G. O'Neill.
+	  moro - "Daikanwajiten" compiled by Morohashi. For some kanji two
+	  	additional attributes are used: m_vol:  the volume of the
+	  	dictionary in which the kanji is found, and m_page: the page
+	  	number in the volume.
+	  henshall - "A Guide To Remembering Japanese Characters" by
+	  	Kenneth G.  Henshall.
+	  sh_kk - "Kanji and Kana" by Spahn and Hadamitzky.
+	  sh_kk2 - "Kanji and Kana" by Spahn and Hadamitzky (2011 edition).
+	  sakade - "A Guide To Reading and Writing Japanese" edited by
+	  	Florence Sakade.
+	  jf_cards - Japanese Kanji Flashcards, by Max Hodges and
+		Tomoko Okazaki. (Series 1)
+	  henshall3 - "A Guide To Reading and Writing Japanese" 3rd
+		edition, edited by Henshall, Seeley and De Groot.
+	  tutt_cards - Tuttle Kanji Cards, compiled by Alexander Kask.
+	  crowley - "The Kanji Way to Japanese Language Power" by
+	  	Dale Crowley.
+	  kanji_in_context - "Kanji in Context" by Nishiguchi and Kono.
+	  busy_people - "Japanese For Busy People" vols I-III, published
+		by the AJLT. The codes are the volume.chapter.
+	  kodansha_compact - the "Kodansha Compact Kanji Guide".
+	  maniette - codes from Yves Maniette's "Les Kanjis dans la tete" French adaptation of Heisig.
+	-->
+<!ATTLIST dic_ref m_vol CDATA #IMPLIED>
+	<!-- 
+	See above under "moro".
+	-->
+<!ATTLIST dic_ref m_page CDATA #IMPLIED>
+	<!-- 
+	See above under "moro".
+	-->
+<!ELEMENT query_code (q_code+)>
+	<!-- 
+	These codes contain information relating to the glyph, and can be used
+	for finding a required kanji. The type of code is defined by the
+	qc_type attribute.
+	-->
+<!ELEMENT q_code (#PCDATA)>
+	<!--
+	The q_code contains the actual query-code value, according to the
+	qc_type attribute.
+	-->
+<!ATTLIST q_code qc_type CDATA #REQUIRED>
+	<!-- 
+	The qc_type attribute defines the type of query code. The current values
+	are:
+	  skip -  Halpern's SKIP (System  of  Kanji  Indexing  by  Patterns) 
+	  	code. The  format is n-nn-nn.  See the KANJIDIC  documentation 
+	  	for  a description of the code and restrictions on  the 
+	  	commercial  use  of this data. [P]  There are also
+		a number of misclassification codes, indicated by the
+		"skip_misclass" attribute.
+	  sh_desc - the descriptor codes for The Kanji Dictionary (Tuttle 
+	  	1996) by Spahn and Hadamitzky. They are in the form nxnn.n,  
+	  	e.g.  3k11.2, where the  kanji has 3 strokes in the 
+	  	identifying radical, it is radical "k" in the SH 
+	  	classification system, there are 11 other strokes, and it is 
+	  	the 2nd kanji in the 3k11 sequence. (I am very grateful to 
+	  	Mark Spahn for providing the list of these descriptor codes 
+	  	for the kanji in this file.) [I]
+	  four_corner - the "Four Corner" code for the kanji. This is a code 
+	  	invented by Wang Chen in 1928. See the KANJIDIC documentation 
+	  	for  an overview of  the Four Corner System. [Q]
+
+	  deroo - the codes developed by the late Father Joseph De Roo, and 
+	  	published in  his book "2001 Kanji" (Bonjinsha). Fr De Roo 
+	  	gave his permission for these codes to be included. [DR]
+	  misclass - a possible misclassification of the kanji according
+		to one of the code types. (See the "Z" codes in the KANJIDIC
+		documentation for more details.)
+	  
+	-->
+<!ATTLIST q_code skip_misclass CDATA #IMPLIED>
+	<!--
+	The values of this attribute indicate the type if
+	misclassification:
+	- posn - a mistake in the division of the kanji
+	- stroke_count - a mistake in the number of strokes
+	- stroke_and_posn - mistakes in both division and strokes
+	- stroke_diff - ambiguous stroke counts depending on glyph
+	-->
+
+<!ELEMENT reading_meaning (rmgroup*, nanori*)>
+	<!-- 
+	The readings for the kanji in several languages, and the meanings, also
+	in several languages. The readings and meanings are grouped to enable
+	the handling of the situation where the meaning is differentiated by 
+	reading. [T1]
+	-->
+<!ELEMENT rmgroup (reading*, meaning*)>
+<!ELEMENT reading (#PCDATA)>
+	<!-- 
+	The reading element contains the reading or pronunciation
+	of the kanji.
+	-->
+<!ATTLIST reading r_type CDATA #REQUIRED>
+	<!-- 
+	The r_type attribute defines the type of reading in the reading
+	element. The current values are:
+	  pinyin - the modern PinYin romanization of the Chinese reading 
+	  	of the kanji. The tones are represented by a concluding 
+	  	digit. [Y]
+	  korean_r - the romanized form of the Korean reading(s) of the 
+	  	kanji.  The readings are in the (Republic of Korea) Ministry 
+	  	of Education style of romanization. [W]
+	  korean_h - the Korean reading(s) of the kanji in hangul.
+	  vietnam - the Vietnamese readings supplied by Minh Chau Pham.
+	  ja_on - the "on" Japanese reading of the kanji, in katakana. 
+	  	Another attribute r_status, if present, will indicate with
+	  	a value of "jy" whether the reading is approved for a
+	  	"Jouyou kanji". (The r_status attribute is not currently used.)
+		A further attribute on_type, if present,  will indicate with 
+		a value of kan, go, tou or kan'you the type of on-reading.
+		(The on_type attribute is not currently used.)
+	  ja_kun - the "kun" Japanese reading of the kanji, usually in 
+		hiragana. 
+	  	Where relevant the okurigana is also included separated by a 
+	  	".". Readings associated with prefixes and suffixes are 
+	  	marked with a "-". A second attribute r_status, if present, 
+	  	will indicate with a value of "jy" whether the reading is 
+	  	approved for a "Jouyou kanji". (The r_status attribute is 
+		not currently used.)
+	-->
+<!ATTLIST reading on_type CDATA #IMPLIED>
+	<!-- 
+	See under ja_on above.
+	-->
+<!ATTLIST reading r_status CDATA #IMPLIED>
+	<!-- 
+	See under ja_on and ja_kun above.
+	-->
+<!ELEMENT meaning (#PCDATA)>
+	<!-- 
+	The meaning associated with the kanji.
+	-->
+<!ATTLIST meaning m_lang CDATA #IMPLIED>
+	<!-- 
+	The m_lang attribute defines the target language of the meaning. It 
+	will be coded using the two-letter language code from the ISO 639-1 
+	standard. When absent, the value "en" (i.e. English) is implied. [{}]
+	-->
+<!ELEMENT nanori (#PCDATA)>
+	<!-- 
+	Japanese readings that are now only associated with names.
+	-->
+]>
+<kanjidic2>
+<header>
+<!-- KANJIDIC 2 - XML format kanji database combining the KANJIDIC
+	and KANJD212 files plus the kanji from JIS X 0213.
+-->
+<file_version>4</file_version>
+<database_version>2026-362</database_version>
+<date_of_creation>2026-12-28</date_of_creation>
+</header>
+<!-- Entry for Kanji: 一 -->
+<character>
+<literal>一</literal>
+<codepoint>
+<cp_value cp_type="ucs">4e00</cp_value>
+<cp_value cp_type="jis208">1-16-76</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">1</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>1</stroke_count>
+<variant var_type="jis208">1-48-01</variant>
+<freq>2</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">1</dic_ref>
+<dic_ref dr_type="nelson_n">1</dic_ref>
+<dic_ref dr_type="halpern_njecd">3341</dic_ref>
+<dic_ref dr_type="halpern_kkd">4148</dic_ref>
+<dic_ref dr_type="halpern_kkld">2105</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2850</dic_ref>
+<dic_ref dr_type="heisig">1</dic_ref>
+<dic_ref dr_type="heisig6">1</dic_ref>
+<dic_ref dr_type="gakken">4</dic_ref>
+<dic_ref dr_type="oneill_names">3</dic_ref>
+<dic_ref dr_type="oneill_kk">1</dic_ref>
+<dic_ref dr_type="moro" m_vol="1" m_page="0001">1</dic_ref>
+<dic_ref dr_type="henshall">1</dic_ref>
+<dic_ref dr_type="sh_kk">2</dic_ref>
+<dic_ref dr_type="sh_kk2">2</dic_ref>
+<dic_ref dr_type="sakade">1</dic_ref>
+<dic_ref dr_type="jf_cards">1</dic_ref>
+<dic_ref dr_type="henshall3">1</dic_ref>
+<dic_ref dr_type="tutt_cards">1</dic_ref>
+<dic_ref dr_type="crowley">1</dic_ref>
+<dic_ref dr_type="kanji_in_context">1</dic_ref>
+<dic_ref dr_type="busy_people">1.A</dic_ref>
+<dic_ref dr_type="kodansha_compact">1</dic_ref>
+<dic_ref dr_type="maniette">1</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">0a1.1</q_code>
+<q_code qc_type="four_corner">1000.0</q_code>
+<q_code qc_type="deroo">3072</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">yi1</reading>
+<reading r_type="korean_r">il</reading>
+<reading r_type="korean_h">일</reading>
+<reading r_type="vietnam">Nhất</reading>
+<reading r_type="ja_on">イチ</reading>
+<reading r_type="ja_on">イツ</reading>
+<reading r_type="ja_kun">ひと-</reading>
+<reading r_type="ja_kun">ひと.つ</reading>
+<meaning>one</meaning>
+<meaning>one radical (no.1)</meaning>
+<meaning m_lang="fr">un</meaning>
+<meaning m_lang="fr">radical un (no. 1)</meaning>
+<meaning m_lang="es">uno</meaning>
+<meaning m_lang="es">1</meaning>
+<meaning m_lang="pt">um</meaning>
+</rmgroup>
+<nanori>かず</nanori>
+<nanori>い</nanori>
+<nanori>いっ</nanori>
+<nanori>いる</nanori>
+<nanori>かつ</nanori>
+<nanori>かづ</nanori>
+<nanori>てん</nanori>
+<nanori>はじめ</nanori>
+<nanori>ひ</nanori>
+<nanori>ひとつ</nanori>
+<nanori>まこと</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 会 -->
+<character>
+<literal>会</literal>
+<codepoint>
+<cp_value cp_type="ucs">4f1a</cp_value>
+<cp_value cp_type="jis208">1-18-81</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">9</rad_value>
+</radical>
+<misc>
+<grade>2</grade>
+<stroke_count>6</stroke_count>
+<variant var_type="jis208">1-48-82</variant>
+<freq>4</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">381</dic_ref>
+<dic_ref dr_type="nelson_n">143</dic_ref>
+<dic_ref dr_type="halpern_njecd">2020</dic_ref>
+<dic_ref dr_type="halpern_kkd">2512</dic_ref>
+<dic_ref dr_type="halpern_kkld">1275</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">1741</dic_ref>
+<dic_ref dr_type="heisig">752</dic_ref>
+<dic_ref dr_type="heisig6">814</dic_ref>
+<dic_ref dr_type="gakken">12</dic_ref>
+<dic_ref dr_type="oneill_names">454</dic_ref>
+<dic_ref dr_type="oneill_kk">116</dic_ref>
+<dic_ref dr_type="moro" m_vol="1" m_page="0668">460</dic_ref>
+<dic_ref dr_type="henshall">87</dic_ref>
+<dic_ref dr_type="sh_kk">158</dic_ref>
+<dic_ref dr_type="sh_kk2">158</dic_ref>
+<dic_ref dr_type="sakade">54</dic_ref>
+<dic_ref dr_type="jf_cards">14</dic_ref>
+<dic_ref dr_type="henshall3">93</dic_ref>
+<dic_ref dr_type="tutt_cards">119</dic_ref>
+<dic_ref dr_type="crowley">16</dic_ref>
+<dic_ref dr_type="kanji_in_context">59</dic_ref>
+<dic_ref dr_type="busy_people">2.1</dic_ref>
+<dic_ref dr_type="kodansha_compact">47</dic_ref>
+<dic_ref dr_type="maniette">759</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">2a4.19</q_code>
+<q_code qc_type="four_corner">8073.1</q_code>
+<q_code qc_type="deroo">2871</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">hui4</reading>
+<reading r_type="pinyin">kuai4</reading>
+<reading r_type="korean_r">hoe</reading>
+<reading r_type="korean_r">goe</reading>
+<reading r_type="korean_r">gwal</reading>
+<reading r_type="korean_h">회</reading>
+<reading r_type="korean_h">괴</reading>
+<reading r_type="korean_h">괄</reading>
+<reading r_type="vietnam">Cối</reading>
+<reading r_type="vietnam">Hội</reading>
+<reading r_type="vietnam">Hụi</reading>
+<reading r_type="ja_on">カイ</reading>
+<reading r_type="ja_on">エ</reading>
+<reading r_type="ja_kun">あ.う</reading>
+<reading r_type="ja_kun">あ.わせる</reading>
+<reading r_type="ja_kun">あつ.まる</reading>
+<meaning>meeting</meaning>
+<meaning>meet</meaning>
+<meaning>party</meaning>
+<meaning>association</meaning>
+<meaning>interview</meaning>
+<meaning>join</meaning>
+<meaning m_lang="fr">réunion</meaning>
+<meaning m_lang="fr">rencontre</meaning>
+<meaning m_lang="fr">meeting</meaning>
+<meaning m_lang="fr">parti</meaning>
+<meaning m_lang="fr">association</meaning>
+<meaning m_lang="fr">entrevue</meaning>
+<meaning m_lang="fr">rejoindre</meaning>
+<meaning m_lang="es">asociación</meaning>
+<meaning m_lang="es">reunión</meaning>
+<meaning m_lang="es">encontrarse con</meaning>
+<meaning m_lang="es">reunirse</meaning>
+<meaning m_lang="pt">encontro</meaning>
+<meaning m_lang="pt">reunião</meaning>
+<meaning m_lang="pt">festa</meaning>
+<meaning m_lang="pt">associação</meaning>
+<meaning m_lang="pt">entrevista</meaning>
+<meaning m_lang="pt">une</meaning>
+</rmgroup>
+<nanori>あい</nanori>
+<nanori>い</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 界 -->
+<character>
+<literal>界</literal>
+<codepoint>
+<cp_value cp_type="ucs">754c</cp_value>
+<cp_value cp_type="jis208">1-19-06</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">102</rad_value>
+</radical>
+<misc>
+<grade>3</grade>
+<stroke_count>9</stroke_count>
+<freq>158</freq>
+<jlpt>3</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2998</dic_ref>
+<dic_ref dr_type="nelson_n">3739</dic_ref>
+<dic_ref dr_type="halpern_njecd">2563</dic_ref>
+<dic_ref dr_type="halpern_kkd">3172</dic_ref>
+<dic_ref dr_type="halpern_kkld">1632</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2220</dic_ref>
+<dic_ref dr_type="heisig">251</dic_ref>
+<dic_ref dr_type="heisig6">266</dic_ref>
+<dic_ref dr_type="gakken">170</dic_ref>
+<dic_ref dr_type="oneill_names">967</dic_ref>
+<dic_ref dr_type="oneill_kk">269</dic_ref>
+<dic_ref dr_type="moro" m_vol="7" m_page="1086">21775</dic_ref>
+<dic_ref dr_type="henshall">240</dic_ref>
+<dic_ref dr_type="sh_kk">454</dic_ref>
+<dic_ref dr_type="sh_kk2">461</dic_ref>
+<dic_ref dr_type="sakade">170</dic_ref>
+<dic_ref dr_type="jf_cards">223</dic_ref>
+<dic_ref dr_type="henshall3">260</dic_ref>
+<dic_ref dr_type="tutt_cards">320</dic_ref>
+<dic_ref dr_type="crowley">164</dic_ref>
+<dic_ref dr_type="kanji_in_context">157</dic_ref>
+<dic_ref dr_type="busy_people">3.8</dic_ref>
+<dic_ref dr_type="kodansha_compact">1336</dic_ref>
+<dic_ref dr_type="maniette">257</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">5f4.7</q_code>
+<q_code qc_type="four_corner">6022.8</q_code>
+<q_code qc_type="deroo">3654</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">jie4</reading>
+<reading r_type="korean_r">gye</reading>
+<reading r_type="korean_h">계</reading>
+<reading r_type="vietnam">Giới</reading>
+<reading r_type="ja_on">カイ</reading>
+<meaning>world</meaning>
+<meaning>boundary</meaning>
+<meaning m_lang="fr">monde</meaning>
+<meaning m_lang="es">borde</meaning>
+<meaning m_lang="es">frontera</meaning>
+<meaning m_lang="es">extensión</meaning>
+<meaning m_lang="es">ámbito</meaning>
+<meaning m_lang="pt">mundo</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 間 -->
+<character>
+<literal>間</literal>
+<codepoint>
+<cp_value cp_type="ucs">9593</cp_value>
+<cp_value cp_type="jis208">1-20-54</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">169</rad_value>
+</radical>
+<misc>
+<grade>2</grade>
+<stroke_count>12</stroke_count>
+<variant var_type="deroo">3853</variant>
+<freq>33</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">4949</dic_ref>
+<dic_ref dr_type="nelson_n">6391</dic_ref>
+<dic_ref dr_type="halpern_njecd">3323</dic_ref>
+<dic_ref dr_type="halpern_kkd">4122</dic_ref>
+<dic_ref dr_type="halpern_kkld">2094</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2836</dic_ref>
+<dic_ref dr_type="heisig">1620</dic_ref>
+<dic_ref dr_type="heisig6">1747</dic_ref>
+<dic_ref dr_type="gakken">27</dic_ref>
+<dic_ref dr_type="oneill_names">1822</dic_ref>
+<dic_ref dr_type="oneill_kk">174</dic_ref>
+<dic_ref dr_type="moro" m_vol="11" m_page="0733">41249</dic_ref>
+<dic_ref dr_type="henshall">92</dic_ref>
+<dic_ref dr_type="sh_kk">43</dic_ref>
+<dic_ref dr_type="sh_kk2">43</dic_ref>
+<dic_ref dr_type="sakade">58</dic_ref>
+<dic_ref dr_type="jf_cards">96</dic_ref>
+<dic_ref dr_type="henshall3">100</dic_ref>
+<dic_ref dr_type="tutt_cards">215</dic_ref>
+<dic_ref dr_type="crowley">31</dic_ref>
+<dic_ref dr_type="kanji_in_context">161</dic_ref>
+<dic_ref dr_type="busy_people">2.7</dic_ref>
+<dic_ref dr_type="kodansha_compact">1841</dic_ref>
+<dic_ref dr_type="maniette">1634</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">8e4.3</q_code>
+<q_code qc_type="four_corner">7760.7</q_code>
+<q_code qc_type="deroo">3878</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">jian1</reading>
+<reading r_type="pinyin">jian4</reading>
+<reading r_type="korean_r">gan</reading>
+<reading r_type="korean_h">간</reading>
+<reading r_type="vietnam">Gian</reading>
+<reading r_type="ja_on">カン</reading>
+<reading r_type="ja_on">ケン</reading>
+<reading r_type="ja_kun">あいだ</reading>
+<reading r_type="ja_kun">ま</reading>
+<reading r_type="ja_kun">あい</reading>
+<meaning>interval</meaning>
+<meaning>space</meaning>
+<meaning m_lang="fr">intervalle</meaning>
+<meaning m_lang="fr">espace</meaning>
+<meaning m_lang="es">intervalo</meaning>
+<meaning m_lang="es">espacio</meaning>
+<meaning m_lang="es">habitación</meaning>
+<meaning m_lang="pt">intervalo</meaning>
+<meaning m_lang="pt">espaço</meaning>
+</rmgroup>
+<nanori>ちか</nanori>
+<nanori>は</nanori>
+<nanori>はざ</nanori>
+<nanori>はし</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 強 -->
+<character>
+<literal>強</literal>
+<codepoint>
+<cp_value cp_type="ucs">5f37</cp_value>
+<cp_value cp_type="jis208">1-22-15</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">57</rad_value>
+</radical>
+<misc>
+<grade>2</grade>
+<stroke_count>11</stroke_count>
+<freq>112</freq>
+<jlpt>3</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">1571</dic_ref>
+<dic_ref dr_type="nelson_n">1695</dic_ref>
+<dic_ref dr_type="halpern_njecd">475</dic_ref>
+<dic_ref dr_type="halpern_kkd">574</dic_ref>
+<dic_ref dr_type="halpern_kkld">349</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">432</dic_ref>
+<dic_ref dr_type="heisig">1235</dic_ref>
+<dic_ref dr_type="heisig6">1321</dic_ref>
+<dic_ref dr_type="gakken">112</dic_ref>
+<dic_ref dr_type="oneill_names">1878</dic_ref>
+<dic_ref dr_type="oneill_kk">332</dic_ref>
+<dic_ref dr_type="moro" m_vol="4" m_page="0759">9815</dic_ref>
+<dic_ref dr_type="henshall">100</dic_ref>
+<dic_ref dr_type="sh_kk">217</dic_ref>
+<dic_ref dr_type="sh_kk2">217</dic_ref>
+<dic_ref dr_type="sakade">192</dic_ref>
+<dic_ref dr_type="jf_cards">170</dic_ref>
+<dic_ref dr_type="henshall3">111</dic_ref>
+<dic_ref dr_type="tutt_cards">201</dic_ref>
+<dic_ref dr_type="crowley">133</dic_ref>
+<dic_ref dr_type="kanji_in_context">111</dic_ref>
+<dic_ref dr_type="busy_people">2.11</dic_ref>
+<dic_ref dr_type="kodansha_compact">611</dic_ref>
+<dic_ref dr_type="maniette">1243</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">3h8.3</q_code>
+<q_code qc_type="four_corner">1323.6</q_code>
+<q_code qc_type="deroo">3571</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">qiang2</reading>
+<reading r_type="pinyin">jiang4</reading>
+<reading r_type="pinyin">qiang3</reading>
+<reading r_type="korean_r">gang</reading>
+<reading r_type="korean_h">강</reading>
+<reading r_type="vietnam">Cường</reading>
+<reading r_type="vietnam">Cưỡng</reading>
+<reading r_type="vietnam">Càng</reading>
+<reading r_type="vietnam">Cướng</reading>
+<reading r_type="vietnam">Cượng</reading>
+<reading r_type="vietnam">Gàn</reading>
+<reading r_type="vietnam">Gàng</reading>
+<reading r_type="vietnam">Gắng</reading>
+<reading r_type="vietnam">Gương</reading>
+<reading r_type="vietnam">Gượng</reading>
+<reading r_type="vietnam">Ngượng</reading>
+<reading r_type="ja_on">キョウ</reading>
+<reading r_type="ja_on">ゴウ</reading>
+<reading r_type="ja_kun">つよ.い</reading>
+<reading r_type="ja_kun">つよ.まる</reading>
+<reading r_type="ja_kun">つよ.める</reading>
+<reading r_type="ja_kun">し.いる</reading>
+<reading r_type="ja_kun">こわ.い</reading>
+<meaning>strong</meaning>
+<meaning m_lang="fr">fort</meaning>
+<meaning m_lang="es">fuerte</meaning>
+<meaning m_lang="es">coacción</meaning>
+<meaning m_lang="es">poderoso</meaning>
+<meaning m_lang="es">obligar</meaning>
+<meaning m_lang="es">forzar</meaning>
+<meaning m_lang="es">coaccionar</meaning>
+<meaning m_lang="pt">Forte</meaning>
+<meaning m_lang="pt">poderoso</meaning>
+<meaning m_lang="pt">forçar</meaning>
+</rmgroup>
+<nanori>すね</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 時 -->
+<character>
+<literal>時</literal>
+<codepoint>
+<cp_value cp_type="ucs">6642</cp_value>
+<cp_value cp_type="jis208">1-27-94</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">72</rad_value>
+</radical>
+<misc>
+<grade>2</grade>
+<stroke_count>10</stroke_count>
+<variant var_type="jis212">1-33-82</variant>
+<freq>16</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2126</dic_ref>
+<dic_ref dr_type="nelson_n">2462</dic_ref>
+<dic_ref dr_type="halpern_njecd">924</dic_ref>
+<dic_ref dr_type="halpern_kkd">1155</dic_ref>
+<dic_ref dr_type="halpern_kkld">625</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">830</dic_ref>
+<dic_ref dr_type="heisig">159</dic_ref>
+<dic_ref dr_type="heisig6">171</dic_ref>
+<dic_ref dr_type="gakken">19</dic_ref>
+<dic_ref dr_type="oneill_names">1086</dic_ref>
+<dic_ref dr_type="oneill_kk">46</dic_ref>
+<dic_ref dr_type="moro" m_vol="5" m_page="0848">13890</dic_ref>
+<dic_ref dr_type="henshall">135</dic_ref>
+<dic_ref dr_type="sh_kk">42</dic_ref>
+<dic_ref dr_type="sh_kk2">42</dic_ref>
+<dic_ref dr_type="sakade">87</dic_ref>
+<dic_ref dr_type="jf_cards">57</dic_ref>
+<dic_ref dr_type="henshall3">151</dic_ref>
+<dic_ref dr_type="tutt_cards">195</dic_ref>
+<dic_ref dr_type="crowley">24</dic_ref>
+<dic_ref dr_type="kanji_in_context">25</dic_ref>
+<dic_ref dr_type="busy_people">2.1</dic_ref>
+<dic_ref dr_type="kodansha_compact">988</dic_ref>
+<dic_ref dr_type="maniette">161</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">4c6.2</q_code>
+<q_code qc_type="four_corner">6404.1</q_code>
+<q_code qc_type="deroo">3848</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">shi2</reading>
+<reading r_type="korean_r">si</reading>
+<reading r_type="korean_h">시</reading>
+<reading r_type="vietnam">Thì</reading>
+<reading r_type="vietnam">Thời</reading>
+<reading r_type="ja_on">ジ</reading>
+<reading r_type="ja_kun">とき</reading>
+<reading r_type="ja_kun">-どき</reading>
+<meaning>time</meaning>
+<meaning>hour</meaning>
+<meaning m_lang="fr">temps</meaning>
+<meaning m_lang="fr">heure</meaning>
+<meaning m_lang="es">tiempo</meaning>
+<meaning m_lang="es">hora</meaning>
+<meaning m_lang="es">ocasión</meaning>
+<meaning m_lang="pt">tempo</meaning>
+<meaning m_lang="pt">hora</meaning>
+</rmgroup>
+<nanori>と</nanori>
+<nanori>とぎ</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 食 -->
+<character>
+<literal>食</literal>
+<codepoint>
+<cp_value cp_type="ucs">98df</cp_value>
+<cp_value cp_type="jis208">1-31-09</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">184</rad_value>
+</radical>
+<misc>
+<grade>2</grade>
+<stroke_count>9</stroke_count>
+<freq>328</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">5154</dic_ref>
+<dic_ref dr_type="nelson_n">6674</dic_ref>
+<dic_ref dr_type="halpern_njecd">2075</dic_ref>
+<dic_ref dr_type="halpern_kkd">2578</dic_ref>
+<dic_ref dr_type="halpern_kkld">1316</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">1787</dic_ref>
+<dic_ref dr_type="heisig">1472</dic_ref>
+<dic_ref dr_type="heisig6">1582</dic_ref>
+<dic_ref dr_type="gakken">269</dic_ref>
+<dic_ref dr_type="oneill_names">1159</dic_ref>
+<dic_ref dr_type="oneill_kk">283</dic_ref>
+<dic_ref dr_type="moro" m_vol="12" m_page="0371">44014</dic_ref>
+<dic_ref dr_type="henshall">146</dic_ref>
+<dic_ref dr_type="sh_kk">322</dic_ref>
+<dic_ref dr_type="sh_kk2">322</dic_ref>
+<dic_ref dr_type="sakade">253</dic_ref>
+<dic_ref dr_type="jf_cards">99</dic_ref>
+<dic_ref dr_type="henshall3">163</dic_ref>
+<dic_ref dr_type="tutt_cards">180</dic_ref>
+<dic_ref dr_type="crowley">207</dic_ref>
+<dic_ref dr_type="kanji_in_context">131</dic_ref>
+<dic_ref dr_type="busy_people">2.13</dic_ref>
+<dic_ref dr_type="kodansha_compact">1900</dic_ref>
+<dic_ref dr_type="maniette">1484</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">8b0.1</q_code>
+<q_code qc_type="four_corner">8073.2</q_code>
+<q_code qc_type="deroo">2865</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">shi2</reading>
+<reading r_type="pinyin">si4</reading>
+<reading r_type="korean_r">sig</reading>
+<reading r_type="korean_r">sa</reading>
+<reading r_type="korean_h">식</reading>
+<reading r_type="korean_h">사</reading>
+<reading r_type="vietnam">Thực</reading>
+<reading r_type="vietnam">Tự</reading>
+<reading r_type="ja_on">ショク</reading>
+<reading r_type="ja_on">ジキ</reading>
+<reading r_type="ja_kun">く.う</reading>
+<reading r_type="ja_kun">く.らう</reading>
+<reading r_type="ja_kun">た.べる</reading>
+<reading r_type="ja_kun">は.む</reading>
+<meaning>eat</meaning>
+<meaning>food</meaning>
+<meaning m_lang="fr">manger</meaning>
+<meaning m_lang="fr">nourriture</meaning>
+<meaning m_lang="es">alimento</meaning>
+<meaning m_lang="es">comida</meaning>
+<meaning m_lang="es">eclipse</meaning>
+<meaning m_lang="es">comer</meaning>
+<meaning m_lang="pt">comer</meaning>
+<meaning m_lang="pt">comida</meaning>
+<meaning m_lang="pt">alimento</meaning>
+</rmgroup>
+<nanori>ぐい</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 人 -->
+<character>
+<literal>人</literal>
+<codepoint>
+<cp_value cp_type="ucs">4eba</cp_value>
+<cp_value cp_type="jis208">1-31-45</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">9</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>2</stroke_count>
+<freq>5</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">339</dic_ref>
+<dic_ref dr_type="nelson_n">99</dic_ref>
+<dic_ref dr_type="halpern_njecd">3368</dic_ref>
+<dic_ref dr_type="halpern_kkd">4175</dic_ref>
+<dic_ref dr_type="halpern_kkld">2111</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2857</dic_ref>
+<dic_ref dr_type="heisig">951</dic_ref>
+<dic_ref dr_type="heisig6">1023</dic_ref>
+<dic_ref dr_type="gakken">9</dic_ref>
+<dic_ref dr_type="oneill_names">14</dic_ref>
+<dic_ref dr_type="oneill_kk">4</dic_ref>
+<dic_ref dr_type="moro" m_vol="1" m_page="0556">344</dic_ref>
+<dic_ref dr_type="henshall">39</dic_ref>
+<dic_ref dr_type="sh_kk">1</dic_ref>
+<dic_ref dr_type="sh_kk2">1</dic_ref>
+<dic_ref dr_type="sakade">30</dic_ref>
+<dic_ref dr_type="jf_cards">11</dic_ref>
+<dic_ref dr_type="henshall3">39</dic_ref>
+<dic_ref dr_type="tutt_cards">7</dic_ref>
+<dic_ref dr_type="crowley">2</dic_ref>
+<dic_ref dr_type="kanji_in_context">15</dic_ref>
+<dic_ref dr_type="busy_people">2.5</dic_ref>
+<dic_ref dr_type="kodansha_compact">42</dic_ref>
+<dic_ref dr_type="maniette">960</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">2a0.1</q_code>
+<q_code qc_type="four_corner">8000.0</q_code>
+<q_code qc_type="deroo">1262</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">ren2</reading>
+<reading r_type="korean_r">in</reading>
+<reading r_type="korean_h">인</reading>
+<reading r_type="vietnam">Nhân</reading>
+<reading r_type="ja_on">ジン</reading>
+<reading r_type="ja_on">ニン</reading>
+<reading r_type="ja_kun">ひと</reading>
+<reading r_type="ja_kun">-り</reading>
+<reading r_type="ja_kun">-と</reading>
+<meaning>person</meaning>
+<meaning m_lang="fr">être humain</meaning>
+<meaning m_lang="fr">personne</meaning>
+<meaning m_lang="es">persona</meaning>
+<meaning m_lang="pt">pessoa</meaning>
+</rmgroup>
+<nanori>じ</nanori>
+<nanori>と</nanori>
+<nanori>ね</nanori>
+<nanori>ひこ</nanori>
+<nanori>ふみ</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 水 -->
+<character>
+<literal>水</literal>
+<codepoint>
+<cp_value cp_type="ucs">6c34</cp_value>
+<cp_value cp_type="jis208">1-31-69</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">85</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>4</stroke_count>
+<freq>223</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2482</dic_ref>
+<dic_ref dr_type="nelson_n">3030</dic_ref>
+<dic_ref dr_type="halpern_njecd">10</dic_ref>
+<dic_ref dr_type="halpern_kkd">10</dic_ref>
+<dic_ref dr_type="halpern_kkld">3</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">3</dic_ref>
+<dic_ref dr_type="heisig">130</dic_ref>
+<dic_ref dr_type="heisig6">137</dic_ref>
+<dic_ref dr_type="gakken">144</dic_ref>
+<dic_ref dr_type="oneill_names">54</dic_ref>
+<dic_ref dr_type="oneill_kk">16</dic_ref>
+<dic_ref dr_type="moro" m_vol="6" m_page="0854">17083</dic_ref>
+<dic_ref dr_type="henshall">40</dic_ref>
+<dic_ref dr_type="sh_kk">21</dic_ref>
+<dic_ref dr_type="sh_kk2">21</dic_ref>
+<dic_ref dr_type="sakade">14</dic_ref>
+<dic_ref dr_type="jf_cards">68</dic_ref>
+<dic_ref dr_type="henshall3">16</dic_ref>
+<dic_ref dr_type="tutt_cards">31</dic_ref>
+<dic_ref dr_type="crowley">166</dic_ref>
+<dic_ref dr_type="kanji_in_context">19</dic_ref>
+<dic_ref dr_type="busy_people">1.A</dic_ref>
+<dic_ref dr_type="kodansha_compact">1151</dic_ref>
+<dic_ref dr_type="maniette">132</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">3a0.1</q_code>
+<q_code qc_type="four_corner">1223.0</q_code>
+<q_code qc_type="deroo">1142</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">shui3</reading>
+<reading r_type="korean_r">su</reading>
+<reading r_type="korean_h">수</reading>
+<reading r_type="vietnam">Thủy</reading>
+<reading r_type="ja_on">スイ</reading>
+<reading r_type="ja_kun">みず</reading>
+<reading r_type="ja_kun">みず-</reading>
+<meaning>water</meaning>
+<meaning m_lang="fr">eau</meaning>
+<meaning m_lang="es">agua</meaning>
+<meaning m_lang="pt">água</meaning>
+</rmgroup>
+<nanori>うず</nanori>
+<nanori>ずみ</nanori>
+<nanori>つ</nanori>
+<nanori>ど</nanori>
+<nanori>み</nanori>
+<nanori>みさ</nanori>
+<nanori>みつ</nanori>
+<nanori>みな</nanori>
+<nanori>みん</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 世 -->
+<character>
+<literal>世</literal>
+<codepoint>
+<cp_value cp_type="ucs">4e16</cp_value>
+<cp_value cp_type="jis208">1-32-04</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">1</rad_value>
+<rad_value rad_type="nelson_c">2</rad_value>
+</radical>
+<misc>
+<grade>3</grade>
+<stroke_count>5</stroke_count>
+<variant var_type="jis208">1-50-34</variant>
+<variant var_type="jis212">1-20-24</variant>
+<freq>135</freq>
+<jlpt>3</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">95</dic_ref>
+<dic_ref dr_type="nelson_n">20</dic_ref>
+<dic_ref dr_type="halpern_njecd">3496</dic_ref>
+<dic_ref dr_type="halpern_kkd">4308</dic_ref>
+<dic_ref dr_type="halpern_kkld">2178</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2932</dic_ref>
+<dic_ref dr_type="heisig">28</dic_ref>
+<dic_ref dr_type="heisig6">28</dic_ref>
+<dic_ref dr_type="gakken">152</dic_ref>
+<dic_ref dr_type="oneill_names">335</dic_ref>
+<dic_ref dr_type="oneill_kk">177</dic_ref>
+<dic_ref dr_type="moro" m_vol="1" m_page="0268">31</dic_ref>
+<dic_ref dr_type="henshall">327</dic_ref>
+<dic_ref dr_type="sh_kk">252</dic_ref>
+<dic_ref dr_type="sh_kk2">252</dic_ref>
+<dic_ref dr_type="sakade">263</dic_ref>
+<dic_ref dr_type="jf_cards">105</dic_ref>
+<dic_ref dr_type="henshall3">344</dic_ref>
+<dic_ref dr_type="tutt_cards">254</dic_ref>
+<dic_ref dr_type="crowley">81</dic_ref>
+<dic_ref dr_type="kanji_in_context">156</dic_ref>
+<dic_ref dr_type="busy_people">2.13</dic_ref>
+<dic_ref dr_type="kodansha_compact">13</dic_ref>
+<dic_ref dr_type="maniette">28</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">0a5.37</q_code>
+<q_code qc_type="four_corner">4471.7</q_code>
+<q_code qc_type="deroo">1975</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">shi4</reading>
+<reading r_type="korean_r">se</reading>
+<reading r_type="korean_h">세</reading>
+<reading r_type="vietnam">Thế</reading>
+<reading r_type="ja_on">セイ</reading>
+<reading r_type="ja_on">セ</reading>
+<reading r_type="ja_on">ソウ</reading>
+<reading r_type="ja_kun">よ</reading>
+<meaning>generation</meaning>
+<meaning>world</meaning>
+<meaning>society</meaning>
+<meaning>public</meaning>
+<meaning m_lang="fr">génération</meaning>
+<meaning m_lang="fr">monde</meaning>
+<meaning m_lang="fr">société</meaning>
+<meaning m_lang="fr">public</meaning>
+<meaning m_lang="es">generación</meaning>
+<meaning m_lang="es">mundo</meaning>
+<meaning m_lang="es">edad</meaning>
+<meaning m_lang="pt">geração</meaning>
+<meaning m_lang="pt">mundo</meaning>
+<meaning m_lang="pt">sociedade</meaning>
+<meaning m_lang="pt">pública</meaning>
+</rmgroup>
+<nanori>とし</nanori>
+<nanori>ゆ</nanori>
+<nanori>ゆき</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 生 -->
+<character>
+<literal>生</literal>
+<codepoint>
+<cp_value cp_type="ucs">751f</cp_value>
+<cp_value cp_type="jis208">1-32-24</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">100</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>5</stroke_count>
+<freq>29</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2991</dic_ref>
+<dic_ref dr_type="nelson_n">3715</dic_ref>
+<dic_ref dr_type="halpern_njecd">3497</dic_ref>
+<dic_ref dr_type="halpern_kkd">4309</dic_ref>
+<dic_ref dr_type="halpern_kkld">2179</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2933</dic_ref>
+<dic_ref dr_type="heisig">1555</dic_ref>
+<dic_ref dr_type="heisig6">1675</dic_ref>
+<dic_ref dr_type="gakken">29</dic_ref>
+<dic_ref dr_type="oneill_names">214</dic_ref>
+<dic_ref dr_type="oneill_kk">67</dic_ref>
+<dic_ref dr_type="moro" m_vol="7" m_page="1027">21670</dic_ref>
+<dic_ref dr_type="henshall">42</dic_ref>
+<dic_ref dr_type="sh_kk">44</dic_ref>
+<dic_ref dr_type="sh_kk2">44</dic_ref>
+<dic_ref dr_type="sakade">34</dic_ref>
+<dic_ref dr_type="jf_cards">71</dic_ref>
+<dic_ref dr_type="henshall3">44</dic_ref>
+<dic_ref dr_type="tutt_cards">43</dic_ref>
+<dic_ref dr_type="crowley">9</dic_ref>
+<dic_ref dr_type="kanji_in_context">49</dic_ref>
+<dic_ref dr_type="busy_people">2.4</dic_ref>
+<dic_ref dr_type="kodansha_compact">1327</dic_ref>
+<dic_ref dr_type="maniette">1569</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">0a5.29</q_code>
+<q_code qc_type="four_corner">2510.0</q_code>
+<q_code qc_type="deroo">2472</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">sheng1</reading>
+<reading r_type="korean_r">saeng</reading>
+<reading r_type="korean_h">생</reading>
+<reading r_type="vietnam">Sanh</reading>
+<reading r_type="vietnam">Sinh</reading>
+<reading r_type="ja_on">セイ</reading>
+<reading r_type="ja_on">ショウ</reading>
+<reading r_type="ja_kun">い.きる</reading>
+<reading r_type="ja_kun">い.かす</reading>
+<reading r_type="ja_kun">い.ける</reading>
+<reading r_type="ja_kun">う.まれる</reading>
+<reading r_type="ja_kun">うま.れる</reading>
+<reading r_type="ja_kun">う.まれ</reading>
+<reading r_type="ja_kun">うまれ</reading>
+<reading r_type="ja_kun">う.む</reading>
+<reading r_type="ja_kun">お.う</reading>
+<reading r_type="ja_kun">は.える</reading>
+<reading r_type="ja_kun">は.やす</reading>
+<reading r_type="ja_kun">き</reading>
+<reading r_type="ja_kun">なま</reading>
+<reading r_type="ja_kun">なま-</reading>
+<reading r_type="ja_kun">な.る</reading>
+<reading r_type="ja_kun">な.す</reading>
+<reading r_type="ja_kun">む.す</reading>
+<reading r_type="ja_kun">-う</reading>
+<meaning>life</meaning>
+<meaning>genuine</meaning>
+<meaning>birth</meaning>
+<meaning m_lang="fr">vie</meaning>
+<meaning m_lang="fr">naissance</meaning>
+<meaning m_lang="fr">authentique</meaning>
+<meaning m_lang="fr">cru</meaning>
+<meaning m_lang="es">vida</meaning>
+<meaning m_lang="es">nacimiento</meaning>
+<meaning m_lang="es">vivir</meaning>
+<meaning m_lang="es">existir</meaning>
+<meaning m_lang="es">nacer</meaning>
+<meaning m_lang="es">dar a luz</meaning>
+<meaning m_lang="es">puro</meaning>
+<meaning m_lang="es">crudo</meaning>
+<meaning m_lang="pt">vida</meaning>
+<meaning m_lang="pt">genuína</meaning>
+<meaning m_lang="pt">nascimento</meaning>
+</rmgroup>
+<nanori>あさ</nanori>
+<nanori>いき</nanori>
+<nanori>いく</nanori>
+<nanori>いけ</nanori>
+<nanori>うぶ</nanori>
+<nanori>うまい</nanori>
+<nanori>え</nanori>
+<nanori>おい</nanori>
+<nanori>ぎゅう</nanori>
+<nanori>くるみ</nanori>
+<nanori>ごせ</nanori>
+<nanori>さ</nanori>
+<nanori>じょう</nanori>
+<nanori>すぎ</nanori>
+<nanori>そ</nanori>
+<nanori>そう</nanori>
+<nanori>ちる</nanori>
+<nanori>なば</nanori>
+<nanori>にう</nanori>
+<nanori>にゅう</nanori>
+<nanori>ふ</nanori>
+<nanori>み</nanori>
+<nanori>もう</nanori>
+<nanori>よい</nanori>
+<nanori>りゅう</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 先 -->
+<character>
+<literal>先</literal>
+<codepoint>
+<cp_value cp_type="ucs">5148</cp_value>
+<cp_value cp_type="jis208">1-32-72</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">10</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>6</stroke_count>
+<freq>173</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">571</dic_ref>
+<dic_ref dr_type="nelson_n">350</dic_ref>
+<dic_ref dr_type="halpern_njecd">2394</dic_ref>
+<dic_ref dr_type="halpern_kkd">3046</dic_ref>
+<dic_ref dr_type="halpern_kkld">1552</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2123</dic_ref>
+<dic_ref dr_type="heisig">248</dic_ref>
+<dic_ref dr_type="heisig6">263</dic_ref>
+<dic_ref dr_type="gakken">201</dic_ref>
+<dic_ref dr_type="oneill_names">280</dic_ref>
+<dic_ref dr_type="oneill_kk">65</dic_ref>
+<dic_ref dr_type="moro" m_vol="1" m_page="1003">1349</dic_ref>
+<dic_ref dr_type="henshall">49</dic_ref>
+<dic_ref dr_type="sh_kk">50</dic_ref>
+<dic_ref dr_type="sh_kk2">50</dic_ref>
+<dic_ref dr_type="sakade">33</dic_ref>
+<dic_ref dr_type="jf_cards">16</dic_ref>
+<dic_ref dr_type="henshall3">43</dic_ref>
+<dic_ref dr_type="tutt_cards">54</dic_ref>
+<dic_ref dr_type="crowley">115</dic_ref>
+<dic_ref dr_type="kanji_in_context">48</dic_ref>
+<dic_ref dr_type="busy_people">2.18</dic_ref>
+<dic_ref dr_type="kodansha_compact">145</dic_ref>
+<dic_ref dr_type="maniette">254</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">3b3.7</q_code>
+<q_code qc_type="four_corner">2421.1</q_code>
+<q_code qc_type="deroo">2457</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">xian1</reading>
+<reading r_type="korean_r">seon</reading>
+<reading r_type="korean_h">선</reading>
+<reading r_type="vietnam">Tiên</reading>
+<reading r_type="vietnam">Tiến</reading>
+<reading r_type="ja_on">セン</reading>
+<reading r_type="ja_kun">さき</reading>
+<reading r_type="ja_kun">ま.ず</reading>
+<meaning>before</meaning>
+<meaning>ahead</meaning>
+<meaning>previous</meaning>
+<meaning>future</meaning>
+<meaning>precedence</meaning>
+<meaning m_lang="fr">avant</meaning>
+<meaning m_lang="fr">devant</meaning>
+<meaning m_lang="fr">précédent</meaning>
+<meaning m_lang="fr">futur</meaning>
+<meaning m_lang="fr">antériorité</meaning>
+<meaning m_lang="es">antes</meaning>
+<meaning m_lang="es">adelante</meaning>
+<meaning m_lang="es">previo</meaning>
+<meaning m_lang="es">precedencia</meaning>
+<meaning m_lang="es">extremo</meaning>
+<meaning m_lang="es">punta</meaning>
+<meaning m_lang="es">final</meaning>
+<meaning m_lang="es">anterior</meaning>
+<meaning m_lang="pt">antes</meaning>
+<meaning m_lang="pt">prévio</meaning>
+<meaning m_lang="pt">na frente</meaning>
+<meaning m_lang="pt">futuro</meaning>
+<meaning m_lang="pt">precedência</meaning>
+</rmgroup>
+<nanori>ぽん</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 大 -->
+<character>
+<literal>大</literal>
+<codepoint>
+<cp_value cp_type="ucs">5927</cp_value>
+<cp_value cp_type="jis208">1-34-71</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">37</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>3</stroke_count>
+<freq>7</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">1171</dic_ref>
+<dic_ref dr_type="nelson_n">1133</dic_ref>
+<dic_ref dr_type="halpern_njecd">3416</dic_ref>
+<dic_ref dr_type="halpern_kkd">4224</dic_ref>
+<dic_ref dr_type="halpern_kkld">2133</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2882</dic_ref>
+<dic_ref dr_type="heisig">107</dic_ref>
+<dic_ref dr_type="heisig6">112</dic_ref>
+<dic_ref dr_type="gakken">7</dic_ref>
+<dic_ref dr_type="oneill_names">48</dic_ref>
+<dic_ref dr_type="oneill_kk">32</dic_ref>
+<dic_ref dr_type="moro" m_vol="3" m_page="0367">5831</dic_ref>
+<dic_ref dr_type="henshall">53</dic_ref>
+<dic_ref dr_type="sh_kk">26</dic_ref>
+<dic_ref dr_type="sh_kk2">26</dic_ref>
+<dic_ref dr_type="sakade">22</dic_ref>
+<dic_ref dr_type="jf_cards">40</dic_ref>
+<dic_ref dr_type="henshall3">25</dic_ref>
+<dic_ref dr_type="tutt_cards">14</dic_ref>
+<dic_ref dr_type="crowley">5</dic_ref>
+<dic_ref dr_type="kanji_in_context">87</dic_ref>
+<dic_ref dr_type="busy_people">2.2</dic_ref>
+<dic_ref dr_type="kodansha_compact">408</dic_ref>
+<dic_ref dr_type="maniette">108</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">0a3.18</q_code>
+<q_code qc_type="four_corner">4003.0</q_code>
+<q_code qc_type="deroo">1463</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">da4</reading>
+<reading r_type="pinyin">dai4</reading>
+<reading r_type="korean_r">dae</reading>
+<reading r_type="korean_r">da</reading>
+<reading r_type="korean_r">tae</reading>
+<reading r_type="korean_h">대</reading>
+<reading r_type="korean_h">다</reading>
+<reading r_type="korean_h">태</reading>
+<reading r_type="vietnam">Đại</reading>
+<reading r_type="vietnam">Thái</reading>
+<reading r_type="ja_on">ダイ</reading>
+<reading r_type="ja_on">タイ</reading>
+<reading r_type="ja_kun">おお-</reading>
+<reading r_type="ja_kun">おお.きい</reading>
+<reading r_type="ja_kun">-おお.いに</reading>
+<meaning>large</meaning>
+<meaning>big</meaning>
+<meaning m_lang="fr">grand</meaning>
+<meaning m_lang="es">grande</meaning>
+<meaning m_lang="es">muy</meaning>
+<meaning m_lang="es">mucho</meaning>
+<meaning m_lang="pt">grande</meaning>
+<meaning m_lang="pt">enorme</meaning>
+</rmgroup>
+<nanori>うふ</nanori>
+<nanori>お</nanori>
+<nanori>おう</nanori>
+<nanori>た</nanori>
+<nanori>たかし</nanori>
+<nanori>とも</nanori>
+<nanori>はじめ</nanori>
+<nanori>ひろ</nanori>
+<nanori>ひろし</nanori>
+<nanori>まさ</nanori>
+<nanori>まさる</nanori>
+<nanori>もと</nanori>
+<nanori>わ</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 的 -->
+<character>
+<literal>的</literal>
+<codepoint>
+<cp_value cp_type="ucs">7684</cp_value>
+<cp_value cp_type="jis208">1-37-10</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">106</rad_value>
+</radical>
+<misc>
+<grade>4</grade>
+<stroke_count>8</stroke_count>
+<freq>105</freq>
+<jlpt>2</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">3097</dic_ref>
+<dic_ref dr_type="nelson_n">3867</dic_ref>
+<dic_ref dr_type="halpern_njecd">1125</dic_ref>
+<dic_ref dr_type="halpern_kkd">1444</dic_ref>
+<dic_ref dr_type="halpern_kkld">767</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">1040</dic_ref>
+<dic_ref dr_type="heisig">69</dic_ref>
+<dic_ref dr_type="heisig6">73</dic_ref>
+<dic_ref dr_type="gakken">39</dic_ref>
+<dic_ref dr_type="oneill_names">635</dic_ref>
+<dic_ref dr_type="oneill_kk">372</dic_ref>
+<dic_ref dr_type="moro" m_vol="8" m_page="0069">22692</dic_ref>
+<dic_ref dr_type="henshall">551</dic_ref>
+<dic_ref dr_type="sh_kk">210</dic_ref>
+<dic_ref dr_type="sh_kk2">210</dic_ref>
+<dic_ref dr_type="sakade">478</dic_ref>
+<dic_ref dr_type="jf_cards">753</dic_ref>
+<dic_ref dr_type="henshall3">578</dic_ref>
+<dic_ref dr_type="tutt_cards">511</dic_ref>
+<dic_ref dr_type="crowley">7</dic_ref>
+<dic_ref dr_type="kanji_in_context">380</dic_ref>
+<dic_ref dr_type="busy_people">3.20</dic_ref>
+<dic_ref dr_type="kodansha_compact">1364</dic_ref>
+<dic_ref dr_type="maniette">69</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">4c4.12</q_code>
+<q_code qc_type="four_corner">2762.0</q_code>
+<q_code qc_type="deroo">852</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">de5</reading>
+<reading r_type="pinyin">di2</reading>
+<reading r_type="pinyin">di4</reading>
+<reading r_type="korean_r">jeog</reading>
+<reading r_type="korean_h">적</reading>
+<reading r_type="vietnam">Đích</reading>
+<reading r_type="vietnam">Để</reading>
+<reading r_type="ja_on">テキ</reading>
+<reading r_type="ja_kun">まと</reading>
+<meaning>bull's eye</meaning>
+<meaning>mark</meaning>
+<meaning>target</meaning>
+<meaning>object</meaning>
+<meaning>adjective ending</meaning>
+<meaning m_lang="fr">cible</meaning>
+<meaning m_lang="fr">but</meaning>
+<meaning m_lang="fr">objectif</meaning>
+<meaning m_lang="fr">terminaison d'adjectif</meaning>
+<meaning m_lang="es">objetivo</meaning>
+<meaning m_lang="es">propósito</meaning>
+<meaning m_lang="es">sufijo para formar adjetivos</meaning>
+<meaning m_lang="pt">Centro do alvo</meaning>
+<meaning m_lang="pt">marca</meaning>
+<meaning m_lang="pt">alvo</meaning>
+<meaning m_lang="pt">objeto</meaning>
+</rmgroup>
+<nanori>いくは</nanori>
+<nanori>ゆくは</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 日 -->
+<character>
+<literal>日</literal>
+<codepoint>
+<cp_value cp_type="ucs">65e5</cp_value>
+<cp_value cp_type="jis208">1-38-92</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">72</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>4</stroke_count>
+<freq>1</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2097</dic_ref>
+<dic_ref dr_type="nelson_n">2410</dic_ref>
+<dic_ref dr_type="halpern_njecd">3027</dic_ref>
+<dic_ref dr_type="halpern_kkd">3759</dic_ref>
+<dic_ref dr_type="halpern_kkld">1915</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2606</dic_ref>
+<dic_ref dr_type="heisig">12</dic_ref>
+<dic_ref dr_type="heisig6">12</dic_ref>
+<dic_ref dr_type="gakken">1</dic_ref>
+<dic_ref dr_type="oneill_names">77</dic_ref>
+<dic_ref dr_type="oneill_kk">5</dic_ref>
+<dic_ref dr_type="moro" m_vol="5" m_page="0714">13733</dic_ref>
+<dic_ref dr_type="henshall">62</dic_ref>
+<dic_ref dr_type="sh_kk">5</dic_ref>
+<dic_ref dr_type="sh_kk2">5</dic_ref>
+<dic_ref dr_type="sakade">11</dic_ref>
+<dic_ref dr_type="jf_cards">56</dic_ref>
+<dic_ref dr_type="henshall3">13</dic_ref>
+<dic_ref dr_type="tutt_cards">33</dic_ref>
+<dic_ref dr_type="crowley">3</dic_ref>
+<dic_ref dr_type="kanji_in_context">16</dic_ref>
+<dic_ref dr_type="busy_people">1.A</dic_ref>
+<dic_ref dr_type="kodansha_compact">963</dic_ref>
+<dic_ref dr_type="maniette">12</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">4c0.1</q_code>
+<q_code qc_type="four_corner">6010.0</q_code>
+<q_code qc_type="deroo">3878</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">ri4</reading>
+<reading r_type="korean_r">il</reading>
+<reading r_type="korean_h">일</reading>
+<reading r_type="vietnam">Nhật</reading>
+<reading r_type="ja_on">ニチ</reading>
+<reading r_type="ja_on">ジツ</reading>
+<reading r_type="ja_kun">ひ</reading>
+<reading r_type="ja_kun">-び</reading>
+<reading r_type="ja_kun">-か</reading>
+<meaning>day</meaning>
+<meaning>sun</meaning>
+<meaning>Japan</meaning>
+<meaning>counter for days</meaning>
+<meaning m_lang="fr">jour</meaning>
+<meaning m_lang="fr">soleil</meaning>
+<meaning m_lang="fr">Japon</meaning>
+<meaning m_lang="fr">compteur de jours</meaning>
+<meaning m_lang="es">día</meaning>
+<meaning m_lang="es">solar</meaning>
+<meaning m_lang="es">Japón</meaning>
+<meaning m_lang="es">sol</meaning>
+<meaning m_lang="es">rayo de sol</meaning>
+<meaning m_lang="pt">dia</meaning>
+<meaning m_lang="pt">sol</meaning>
+<meaning m_lang="pt">Japão</meaning>
+</rmgroup>
+<nanori>あ</nanori>
+<nanori>あき</nanori>
+<nanori>いる</nanori>
+<nanori>く</nanori>
+<nanori>くさ</nanori>
+<nanori>こう</nanori>
+<nanori>す</nanori>
+<nanori>たち</nanori>
+<nanori>に</nanori>
+<nanori>にっ</nanori>
+<nanori>につ</nanori>
+<nanori>へ</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 物 -->
+<character>
+<literal>物</literal>
+<codepoint>
+<cp_value cp_type="ucs">7269</cp_value>
+<cp_value cp_type="jis208">1-42-10</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">93</rad_value>
+</radical>
+<misc>
+<grade>3</grade>
+<stroke_count>8</stroke_count>
+<freq>215</freq>
+<jlpt>3</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2857</dic_ref>
+<dic_ref dr_type="nelson_n">3538</dic_ref>
+<dic_ref dr_type="halpern_njecd">874</dic_ref>
+<dic_ref dr_type="halpern_kkd">1084</dic_ref>
+<dic_ref dr_type="halpern_kkld">587</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">777</dic_ref>
+<dic_ref dr_type="heisig">1050</dic_ref>
+<dic_ref dr_type="heisig6">1129</dic_ref>
+<dic_ref dr_type="gakken">126</dic_ref>
+<dic_ref dr_type="oneill_names">611</dic_ref>
+<dic_ref dr_type="oneill_kk">74</dic_ref>
+<dic_ref dr_type="moro" m_vol="7" m_page="0635">19959</dic_ref>
+<dic_ref dr_type="henshall">387</dic_ref>
+<dic_ref dr_type="sh_kk">79</dic_ref>
+<dic_ref dr_type="sh_kk2">79</dic_ref>
+<dic_ref dr_type="sakade">313</dic_ref>
+<dic_ref dr_type="jf_cards">214</dic_ref>
+<dic_ref dr_type="henshall3">410</dic_ref>
+<dic_ref dr_type="tutt_cards">313</dic_ref>
+<dic_ref dr_type="crowley">95</dic_ref>
+<dic_ref dr_type="kanji_in_context">321</dic_ref>
+<dic_ref dr_type="busy_people">2.13</dic_ref>
+<dic_ref dr_type="kodansha_compact">1290</dic_ref>
+<dic_ref dr_type="maniette">1059</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">4g4.2</q_code>
+<q_code qc_type="four_corner">2752.0</q_code>
+<q_code qc_type="deroo">2451</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">wu4</reading>
+<reading r_type="korean_r">mul</reading>
+<reading r_type="korean_h">물</reading>
+<reading r_type="vietnam">Vật</reading>
+<reading r_type="ja_on">ブツ</reading>
+<reading r_type="ja_on">モツ</reading>
+<reading r_type="ja_kun">もの</reading>
+<reading r_type="ja_kun">もの-</reading>
+<meaning>thing</meaning>
+<meaning>object</meaning>
+<meaning>matter</meaning>
+<meaning m_lang="fr">objet</meaning>
+<meaning m_lang="fr">chose</meaning>
+<meaning m_lang="fr">matière</meaning>
+<meaning m_lang="es">cosa</meaning>
+<meaning m_lang="es">objeto</meaning>
+<meaning m_lang="es">materia</meaning>
+<meaning m_lang="pt">coisa</meaning>
+<meaning m_lang="pt">objeto</meaning>
+<meaning m_lang="pt">matéria</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 勉 -->
+<character>
+<literal>勉</literal>
+<codepoint>
+<cp_value cp_type="ucs">52c9</cp_value>
+<cp_value cp_type="jis208">1-42-57</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">19</rad_value>
+<rad_value rad_type="nelson_c">4</rad_value>
+</radical>
+<misc>
+<grade>3</grade>
+<stroke_count>10</stroke_count>
+<freq>1066</freq>
+<jlpt>3</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">228</dic_ref>
+<dic_ref dr_type="nelson_n">543</dic_ref>
+<dic_ref dr_type="halpern_njecd">3318</dic_ref>
+<dic_ref dr_type="halpern_kkd">4113</dic_ref>
+<dic_ref dr_type="halpern_kkld">2088</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2829</dic_ref>
+<dic_ref dr_type="heisig">1975</dic_ref>
+<dic_ref dr_type="heisig6">2129</dic_ref>
+<dic_ref dr_type="gakken">946</dic_ref>
+<dic_ref dr_type="oneill_names">1263</dic_ref>
+<dic_ref dr_type="oneill_kk">852</dic_ref>
+<dic_ref dr_type="moro" m_vol="2" m_page="0390">2384P</dic_ref>
+<dic_ref dr_type="henshall">390</dic_ref>
+<dic_ref dr_type="sh_kk">735</dic_ref>
+<dic_ref dr_type="sh_kk2">748</dic_ref>
+<dic_ref dr_type="sakade">317</dic_ref>
+<dic_ref dr_type="jf_cards">129</dic_ref>
+<dic_ref dr_type="henshall3">413</dic_ref>
+<dic_ref dr_type="tutt_cards">366</dic_ref>
+<dic_ref dr_type="kanji_in_context">140</dic_ref>
+<dic_ref dr_type="busy_people">2.11</dic_ref>
+<dic_ref dr_type="kodansha_compact">219</dic_ref>
+<dic_ref dr_type="maniette">1994</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">2n8.1</q_code>
+<q_code qc_type="four_corner">2421.2</q_code>
+<q_code qc_type="deroo">2557</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">mian3</reading>
+<reading r_type="korean_r">myeon</reading>
+<reading r_type="korean_h">면</reading>
+<reading r_type="vietnam">Miễn</reading>
+<reading r_type="ja_on">ベン</reading>
+<reading r_type="ja_kun">つと.める</reading>
+<meaning>exertion</meaning>
+<meaning>endeavour</meaning>
+<meaning>encourage</meaning>
+<meaning>strive</meaning>
+<meaning>make effort</meaning>
+<meaning>diligent</meaning>
+<meaning m_lang="fr">exercice</meaning>
+<meaning m_lang="es">esforzarse</meaning>
+<meaning m_lang="es">ejercitarse</meaning>
+<meaning m_lang="pt">esforço</meaning>
+</rmgroup>
+<nanori>ひこ</nanori>
+<nanori>やつ</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 方 -->
+<character>
+<literal>方</literal>
+<codepoint>
+<cp_value cp_type="ucs">65b9</cp_value>
+<cp_value cp_type="jis208">1-42-93</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">70</rad_value>
+</radical>
+<misc>
+<grade>2</grade>
+<stroke_count>4</stroke_count>
+<freq>46</freq>
+<jlpt>3</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">2082</dic_ref>
+<dic_ref dr_type="nelson_n">2389</dic_ref>
+<dic_ref dr_type="halpern_njecd">1963</dic_ref>
+<dic_ref dr_type="halpern_kkd">2459</dic_ref>
+<dic_ref dr_type="halpern_kkld">1243</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">1709</dic_ref>
+<dic_ref dr_type="heisig">490</dic_ref>
+<dic_ref dr_type="heisig6">529</dic_ref>
+<dic_ref dr_type="gakken">28</dic_ref>
+<dic_ref dr_type="oneill_names">85</dic_ref>
+<dic_ref dr_type="oneill_kk">26</dic_ref>
+<dic_ref dr_type="moro" m_vol="5" m_page="0654">13620</dic_ref>
+<dic_ref dr_type="henshall">204</dic_ref>
+<dic_ref dr_type="sh_kk">70</dic_ref>
+<dic_ref dr_type="sh_kk2">70</dic_ref>
+<dic_ref dr_type="sakade">138</dic_ref>
+<dic_ref dr_type="jf_cards">182</dic_ref>
+<dic_ref dr_type="henshall3">223</dic_ref>
+<dic_ref dr_type="tutt_cards">102</dic_ref>
+<dic_ref dr_type="crowley">25</dic_ref>
+<dic_ref dr_type="kanji_in_context">43</dic_ref>
+<dic_ref dr_type="busy_people">2.5</dic_ref>
+<dic_ref dr_type="kodansha_compact">957</dic_ref>
+<dic_ref dr_type="maniette">501</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">4h0.1</q_code>
+<q_code qc_type="four_corner">0022.7</q_code>
+<q_code qc_type="deroo">445</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">fang1</reading>
+<reading r_type="korean_r">bang</reading>
+<reading r_type="korean_h">방</reading>
+<reading r_type="vietnam">Phương</reading>
+<reading r_type="ja_on">ホウ</reading>
+<reading r_type="ja_kun">かた</reading>
+<reading r_type="ja_kun">-かた</reading>
+<reading r_type="ja_kun">-がた</reading>
+<meaning>direction</meaning>
+<meaning>person</meaning>
+<meaning>alternative</meaning>
+<meaning m_lang="fr">direction</meaning>
+<meaning m_lang="fr">personne</meaning>
+<meaning m_lang="fr">alternative</meaning>
+<meaning m_lang="es">dirección</meaning>
+<meaning m_lang="es">lado</meaning>
+<meaning m_lang="es">cuadrado</meaning>
+<meaning m_lang="es">método</meaning>
+<meaning m_lang="es">manera</meaning>
+<meaning m_lang="es">persona</meaning>
+<meaning m_lang="es">forma de hacer</meaning>
+<meaning m_lang="pt">direção</meaning>
+<meaning m_lang="pt">pessoa</meaning>
+<meaning m_lang="pt">alternativa</meaning>
+</rmgroup>
+<nanori>から</nanori>
+<nanori>な</nanori>
+<nanori>なた</nanori>
+<nanori>ふさ</nanori>
+<nanori>まさ</nanori>
+<nanori>みち</nanori>
+<nanori>も</nanori>
+<nanori>わ</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 本 -->
+<character>
+<literal>本</literal>
+<codepoint>
+<cp_value cp_type="ucs">672c</cp_value>
+<cp_value cp_type="jis208">1-43-60</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">75</rad_value>
+<rad_value rad_type="nelson_c">2</rad_value>
+</radical>
+<misc>
+<grade>1</grade>
+<stroke_count>5</stroke_count>
+<variant var_type="jis208">1-52-81</variant>
+<freq>10</freq>
+<jlpt>4</jlpt>
+</misc>
+<dic_number>
+<dic_ref dr_type="nelson_c">96</dic_ref>
+<dic_ref dr_type="nelson_n">2536</dic_ref>
+<dic_ref dr_type="halpern_njecd">3502</dic_ref>
+<dic_ref dr_type="halpern_kkd">4314</dic_ref>
+<dic_ref dr_type="halpern_kkld">2183</dic_ref>
+<dic_ref dr_type="halpern_kkld_2ed">2937</dic_ref>
+<dic_ref dr_type="heisig">211</dic_ref>
+<dic_ref dr_type="heisig6">224</dic_ref>
+<dic_ref dr_type="gakken">15</dic_ref>
+<dic_ref dr_type="oneill_names">212</dic_ref>
+<dic_ref dr_type="oneill_kk">20</dic_ref>
+<dic_ref dr_type="moro" m_vol="6" m_page="0026">14421</dic_ref>
+<dic_ref dr_type="henshall">70</dic_ref>
+<dic_ref dr_type="sh_kk">25</dic_ref>
+<dic_ref dr_type="sh_kk2">25</dic_ref>
+<dic_ref dr_type="sakade">45</dic_ref>
+<dic_ref dr_type="jf_cards">61</dic_ref>
+<dic_ref dr_type="henshall3">76</dic_ref>
+<dic_ref dr_type="tutt_cards">47</dic_ref>
+<dic_ref dr_type="crowley">6</dic_ref>
+<dic_ref dr_type="kanji_in_context">37</dic_ref>
+<dic_ref dr_type="busy_people">2.1</dic_ref>
+<dic_ref dr_type="kodansha_compact">1046</dic_ref>
+<dic_ref dr_type="maniette">215</dic_ref>
+</dic_number>
+<query_code>
+<q_code qc_type="sh_desc">0a5.25</q_code>
+<q_code qc_type="four_corner">5023.0</q_code>
+<q_code qc_type="deroo">1855</q_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">ben3</reading>
+<reading r_type="korean_r">bon</reading>
+<reading r_type="korean_h">본</reading>
+<reading r_type="vietnam">Bổn</reading>
+<reading r_type="vietnam">Bản</reading>
+<reading r_type="ja_on">ホン</reading>
+<reading r_type="ja_kun">もと</reading>
+<meaning>book</meaning>
+<meaning>present</meaning>
+<meaning>main</meaning>
+<meaning>origin</meaning>
+<meaning>true</meaning>
+<meaning>real</meaning>
+<meaning>counter for long cylindrical things</meaning>
+<meaning m_lang="fr">livre</meaning>
+<meaning m_lang="fr">présent</meaning>
+<meaning m_lang="fr">essentiel</meaning>
+<meaning m_lang="fr">origine</meaning>
+<meaning m_lang="fr">principal</meaning>
+<meaning m_lang="fr">réalité</meaning>
+<meaning m_lang="fr">vérité</meaning>
+<meaning m_lang="fr">compteur d'objets allongés</meaning>
+<meaning m_lang="es">libro</meaning>
+<meaning m_lang="es">origen</meaning>
+<meaning m_lang="es">base</meaning>
+<meaning m_lang="es">contador de cosas alargadas</meaning>
+<meaning m_lang="pt">livro</meaning>
+<meaning m_lang="pt">presente</meaning>
+<meaning m_lang="pt">real</meaning>
+<meaning m_lang="pt">verdadeiro</meaning>
+<meaning m_lang="pt">principal</meaning>
+<meaning m_lang="pt">sufixo p/ contagem De coisas longas</meaning>
+</rmgroup>
+<nanori>まと</nanori>
+<nanori>ごう</nanori>
+</reading_meaning>
+</character>
+<!-- Entry for Kanji: 乁 -->
+<character>
+<literal>乁</literal>
+<codepoint>
+<cp_value cp_type="ucs">4e41</cp_value>
+<cp_value cp_type="jis212">1-16-16</cp_value>
+</codepoint>
+<radical>
+<rad_value rad_type="classical">4</rad_value>
+</radical>
+<misc>
+<stroke_count>1</stroke_count>
+</misc>
+<dic_number>
+<dic_ref dr_type="moro">109</dic_ref>
+</dic_number>
+<query_code>
+</query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="pinyin">yi2</reading>
+<reading r_type="vietnam">Cập</reading>
+<reading r_type="vietnam">Di</reading>
+<reading r_type="ja_on">イ</reading>
+<reading r_type="ja_kun">なが.れる</reading>
+</rmgroup>
+</reading_meaning>
+</character>
+</kanjidic2>

@@ -35,7 +35,7 @@ func TestCountCardsWithoutEntry(t *testing.T) {
 				return tt.missing, tt.dicts
 			}}
 
-			got, err := NewCardService(repository, nil, dictionary).CountCardsWithoutEntry(context.Background())
+			got, err := NewCardService(repository, nil, dictionary, fixedClock{}).CountCardsWithoutEntry(context.Background())
 
 			if want := errors.Join(tt.cardsErr, tt.dicts); (want != nil) != errors.Is(err, errDatabase) || got != tt.want {
 				t.Errorf("CountCardsWithoutEntry() = %d, %v, want %d, %v", got, err, tt.want, want)

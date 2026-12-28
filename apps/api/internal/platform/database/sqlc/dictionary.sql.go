@@ -16,6 +16,11 @@ type CopyDictionaryEntriesParams struct {
 	Content []byte
 }
 
+type CopyDictionaryKanjiParams struct {
+	Literal string
+	Content []byte
+}
+
 type CopyDictionaryTermsParams struct {
 	EntryID int32
 	Term    string
@@ -33,12 +38,32 @@ func (q *Queries) CountDictionaryEntries(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countDictionaryKanji = `-- name: CountDictionaryKanji :one
+SELECT count(*) FROM dictionary_kanji
+`
+
+func (q *Queries) CountDictionaryKanji(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countDictionaryKanji)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteDictionaryEntries = `-- name: DeleteDictionaryEntries :exec
 DELETE FROM dictionary_entries
 `
 
 func (q *Queries) DeleteDictionaryEntries(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteDictionaryEntries)
+	return err
+}
+
+const deleteDictionaryKanji = `-- name: DeleteDictionaryKanji :exec
+DELETE FROM dictionary_kanji
+`
+
+func (q *Queries) DeleteDictionaryKanji(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteDictionaryKanji)
 	return err
 }
 
@@ -60,6 +85,22 @@ func (q *Queries) DictionaryEntryExists(ctx context.Context, id int32) (bool, er
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const getDictionaryKanjiSource = `-- name: GetDictionaryKanjiSource :one
+SELECT id, source_date, loaded_at, kanji_count FROM dictionary_kanji_source
+`
+
+func (q *Queries) GetDictionaryKanjiSource(ctx context.Context) (DictionaryKanjiSource, error) {
+	row := q.db.QueryRow(ctx, getDictionaryKanjiSource)
+	var i DictionaryKanjiSource
+	err := row.Scan(
+		&i.ID,
+		&i.SourceDate,
+		&i.LoadedAt,
+		&i.KanjiCount,
+	)
+	return i, err
 }
 
 const getDictionarySize = `-- name: GetDictionarySize :one
@@ -90,6 +131,87 @@ func (q *Queries) GetDictionarySource(ctx context.Context) (DictionarySource, er
 		&i.EntryCount,
 	)
 	return i, err
+}
+
+const listAllDictionaryKanji = `-- name: ListAllDictionaryKanji :many
+SELECT literal, content FROM dictionary_kanji
+`
+
+func (q *Queries) ListAllDictionaryKanji(ctx context.Context) ([]DictionaryKanji, error) {
+	rows, err := q.db.Query(ctx, listAllDictionaryKanji)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DictionaryKanji
+	for rows.Next() {
+		var i DictionaryKanji
+		if err := rows.Scan(&i.Literal, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDictionaryEntriesAfter = `-- name: ListDictionaryEntriesAfter :many
+SELECT id, content FROM dictionary_entries
+WHERE id > $1
+ORDER BY id
+LIMIT $2
+`
+
+type ListDictionaryEntriesAfterParams struct {
+	After      int32
+	MaxResults int32
+}
+
+// One page of all entries, for a check that reads the whole dictionary.
+func (q *Queries) ListDictionaryEntriesAfter(ctx context.Context, arg ListDictionaryEntriesAfterParams) ([]DictionaryEntry, error) {
+	rows, err := q.db.Query(ctx, listDictionaryEntriesAfter, arg.After, arg.MaxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DictionaryEntry
+	for rows.Next() {
+		var i DictionaryEntry
+		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDictionaryKanji = `-- name: ListDictionaryKanji :many
+SELECT literal, content FROM dictionary_kanji WHERE literal = ANY($1::text[])
+`
+
+func (q *Queries) ListDictionaryKanji(ctx context.Context, literals []string) ([]DictionaryKanji, error) {
+	rows, err := q.db.Query(ctx, listDictionaryKanji, literals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DictionaryKanji
+	for rows.Next() {
+		var i DictionaryKanji
+		if err := rows.Scan(&i.Literal, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMissingDictionaryEntries = `-- name: ListMissingDictionaryEntries :many
@@ -165,6 +287,26 @@ func (q *Queries) SearchDictionary(ctx context.Context, arg SearchDictionaryPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const setDictionaryKanjiSource = `-- name: SetDictionaryKanjiSource :exec
+INSERT INTO dictionary_kanji_source (source_date, loaded_at, kanji_count)
+VALUES ($1, $2, $3)
+ON CONFLICT (id) DO UPDATE
+SET source_date = EXCLUDED.source_date,
+    loaded_at   = EXCLUDED.loaded_at,
+    kanji_count = EXCLUDED.kanji_count
+`
+
+type SetDictionaryKanjiSourceParams struct {
+	SourceDate pgtype.Date
+	LoadedAt   pgtype.Timestamptz
+	KanjiCount int32
+}
+
+func (q *Queries) SetDictionaryKanjiSource(ctx context.Context, arg SetDictionaryKanjiSourceParams) error {
+	_, err := q.db.Exec(ctx, setDictionaryKanjiSource, arg.SourceDate, arg.LoadedAt, arg.KanjiCount)
+	return err
 }
 
 const setDictionarySource = `-- name: SetDictionarySource :exec

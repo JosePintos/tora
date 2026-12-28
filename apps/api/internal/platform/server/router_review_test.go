@@ -175,7 +175,7 @@ func TestRouter_AnswerCardErrors(t *testing.T) {
 	decks := map[uuid.UUID]uuid.UUID{ownDeck: caller, strangersDeck: stranger}
 
 	newCard := func(deckID uuid.UUID) *carddomain.Card {
-		card, err := carddomain.NewCard(deckID, "猫", "cat")
+		card, err := carddomain.NewCard(deckID, "猫", "cat", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
@@ -256,7 +256,7 @@ func TestRouter_AnswerCardRejectsUnknownRating(t *testing.T) {
 
 func TestRouter_AnswerCard(t *testing.T) {
 	caller, deckID := uuid.New(), uuid.New()
-	card, err := carddomain.NewCard(deckID, "猫", "cat")
+	card, err := carddomain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -370,7 +370,7 @@ func newReviewedCards(t *testing.T, caller, deckID uuid.UUID, n int, firstDue ti
 	cards := make([]*carddomain.Card, n)
 	schedules := map[uuid.UUID]reviewdomain.Schedule{}
 	for i := range n {
-		card, err := carddomain.NewCard(deckID, fmt.Sprintf("card %d", i), "back")
+		card, err := carddomain.NewCard(deckID, fmt.Sprintf("card %d", i), "back", created)
 		if err != nil {
 			t.Fatalf("failed to build card: %v", err)
 		}
@@ -429,7 +429,7 @@ func TestRouter_DueCardsPages(t *testing.T) {
 
 func TestRouter_NewCards(t *testing.T) {
 	caller, deckID := uuid.New(), uuid.New()
-	card, err := carddomain.NewCard(deckID, "猫", "cat")
+	card, err := carddomain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}
@@ -486,7 +486,7 @@ func TestRouter_NewCardsDailyLimit(t *testing.T) {
 			cards := make([]*carddomain.Card, 30)
 			unreviewed := make([]reviewdomain.Schedule, len(cards))
 			for i := range cards {
-				card, err := carddomain.NewCard(deckID, fmt.Sprintf("card %d", i), "back")
+				card, err := carddomain.NewCard(deckID, fmt.Sprintf("card %d", i), "back", created)
 				if err != nil {
 					t.Fatalf("failed to build card: %v", err)
 				}
@@ -529,7 +529,7 @@ func TestRouter_NewCardsDailyLimit(t *testing.T) {
 // (docs/adrs/review-scheduling.md).
 func TestRouter_AnswerCardIsAcceptedAtTheDailyLimit(t *testing.T) {
 	caller, deckID := uuid.New(), uuid.New()
-	card, err := carddomain.NewCard(deckID, "猫", "cat")
+	card, err := carddomain.NewCard(deckID, "猫", "cat", created)
 	if err != nil {
 		t.Fatalf("failed to build card: %v", err)
 	}

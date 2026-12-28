@@ -3,12 +3,15 @@ import { useUpdateCard, type Card, type CardInput } from '../api/cards'
 import { GraphQLError, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
+import { InWord } from '../components/InWord'
 import { CardForm } from './CardForm'
 import { describe } from './cardName'
 import styles from './CardRow.module.css'
 
 const DELETED_ELSEWHERE =
   "This card was deleted, so your changes can't be saved. Copy any text you want to keep, then press Cancel to remove the card from the list."
+
+const KANJI_FRONT = "The front of a kanji card can't change. Delete the card instead."
 
 type Props = {
   deckId: string
@@ -51,6 +54,7 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
         <CardForm
           title="Edit card"
           headingLevel={3}
+          frontLocked={card.inWord === null ? undefined : KANJI_FRONT}
           initial={card}
           submitLabel="Save"
           submittingLabel="Saving…"
@@ -69,6 +73,11 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
           <div className={styles.front}>
             <CardText side="front" text={card.front} />
           </div>
+          {card.inWord !== null && (
+            <div className={styles.inWord}>
+              <InWord word={card.inWord} />
+            </div>
+          )}
           {card.reading && (
             <div>
               <CardText side="reading" text={card.reading} />

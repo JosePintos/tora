@@ -1,4 +1,4 @@
-import type { Sides } from '../api/cards'
+import type { Card, Sides } from '../api/cards'
 
 const MAX_LENGTH = 30
 
@@ -9,5 +9,6 @@ export function cutText(text: string): string {
 }
 
 // describe names a card in button labels. It has both sides, because two cards
-// can share a front.
-export const describe = ({ front, back }: Sides): string => `${cutText(front)} (${cutText(back)})`
+// can share a front. A kanji card also has its word: 水 in 水曜日 (water).
+export const describe = ({ front, back, inWord }: Sides & Partial<Pick<Card, 'inWord'>>): string =>
+  `${cutText(front)}${inWord ? ` in ${cutText(inWord)}` : ''} (${cutText(back)})`

@@ -22,4 +22,10 @@ describe('the name of a card in button labels', () => {
   it('cuts each side on its own', () => {
     expect(nameOf({ front: '長'.repeat(31), back: 'long' })).toBe(`${'長'.repeat(30)}… (long)`)
   })
+
+  // covers: spec 0010 AC-12
+  it('has the word of a kanji card', () => {
+    expect(nameOf({ front: '水', back: 'water', inWord: '水曜日' })).toBe('水 in 水曜日 (water)')
+    expect(nameOf({ front: '水', back: 'water', inWord: null })).toBe('水 (water)')
+  })
 })

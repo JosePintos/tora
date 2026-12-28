@@ -4,17 +4,21 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/google/uuid"
 )
+
+// created is when the cards of these tests were made.
+var created = time.Date(2026, time.December, 28, 9, 0, 0, 0, time.UTC)
 
 func TestCardDomain_NewCard_Success(t *testing.T) {
 	deckID := uuid.New()
 	front := "Front of the card"
 	back := "Back of the card"
 
-	card, err := domain.NewCard(deckID, front, back)
+	card, err := domain.NewCard(deckID, front, back, created)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -37,7 +41,7 @@ func TestCardDomain_NewCard_EmptyFront(t *testing.T) {
 	front := ""
 	back := "Back of the card"
 
-	card, err := domain.NewCard(deckID, front, back)
+	card, err := domain.NewCard(deckID, front, back, created)
 	if !errors.Is(err, domain.ErrEmptyCardFront) {
 		t.Fatalf("expected error %v, got %v", domain.ErrEmptyCardFront, err)
 	}
@@ -51,7 +55,7 @@ func TestCardDomain_NewCard_EmptyBack(t *testing.T) {
 	front := "Front of the card"
 	back := ""
 
-	card, err := domain.NewCard(deckID, front, back)
+	card, err := domain.NewCard(deckID, front, back, created)
 	if !errors.Is(err, domain.ErrEmptyCardBack) {
 		t.Fatalf("expected error %v, got %v", domain.ErrEmptyCardBack, err)
 	}
@@ -65,7 +69,7 @@ func TestCardDomain_NewCard_WhiteSpaceFront(t *testing.T) {
 	front := "   "
 	back := "Back of the card"
 
-	card, err := domain.NewCard(deckID, front, back)
+	card, err := domain.NewCard(deckID, front, back, created)
 	if !errors.Is(err, domain.ErrEmptyCardFront) {
 		t.Fatalf("expected error %v, got %v", domain.ErrEmptyCardFront, err)
 	}
@@ -79,7 +83,7 @@ func TestCardDomain_NewCard_TrailingFront(t *testing.T) {
 	front := "  Front of the card  "
 	back := "Back of the card"
 
-	card, err := domain.NewCard(deckID, front, back)
+	card, err := domain.NewCard(deckID, front, back, created)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -110,7 +114,7 @@ func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			card, err := domain.NewCard(uuid.New(), tt.front, tt.back)
+			card, err := domain.NewCard(uuid.New(), tt.front, tt.back, created)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
 			}
@@ -140,7 +144,7 @@ func TestCardDomain_Edit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			card, err := domain.NewCard(uuid.New(), "猫", "cat")
+			card, err := domain.NewCard(uuid.New(), "猫", "cat", created)
 			if err != nil {
 				t.Fatalf("failed to build card: %v", err)
 			}
@@ -209,7 +213,7 @@ func TestCardDomain_SetReading(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			card, err := domain.NewCard(uuid.New(), "猫", "cat")
+			card, err := domain.NewCard(uuid.New(), "猫", "cat", created)
 			if err != nil {
 				t.Fatalf("failed to build card: %v", err)
 			}

@@ -2,26 +2,26 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { decksKey } from './decks'
 import { dictionaryKey } from './dictionary'
 import { gql } from './generated'
-import type { CardsQuery } from './generated/graphql'
+import type { CardKanjiInput, CardsQuery } from './generated/graphql'
 import { giveUp, graphql, hasCode } from './graphql'
 import { refresh } from './queryClient'
 import { studyStatsKey } from './study'
 
 const CARDS = gql(`
   query Cards($deckId: ID!) {
-    cards(deckId: $deckId) { id front back reading }
+    cards(deckId: $deckId) { id front back reading inWord }
   }
 `)
 
 const CREATE_CARD = gql(`
   mutation CreateCard($input: CreateCardInput!) {
-    createCard(input: $input) { id front back reading }
+    createCard(input: $input) { id front back reading inWord }
   }
 `)
 
 const UPDATE_CARD = gql(`
   mutation UpdateCard($input: UpdateCardInput!) {
-    updateCard(input: $input) { id front back reading }
+    updateCard(input: $input) { id front back reading inWord }
   }
 `)
 
@@ -37,8 +37,9 @@ export type Sides = Pick<Card, 'front' | 'back'>
 // keeps the one it has. An empty text removes it.
 export type CardInput = Sides & { reading?: string }
 // Two requests with the same requestId create one card. dictionaryEntryId is the
-// word it was made from, if it came from the dictionary.
-export type NewCard = CardInput & { requestId: string; dictionaryEntryId?: string }
+// word it was made from, if it came from the dictionary, and kanji says what to do
+// with the kanji of that word.
+export type NewCard = CardInput & { requestId: string; dictionaryEntryId?: string; kanji?: CardKanjiInput[] }
 
 const cardsKey = (deckId: string) => ['cards', deckId] as const
 
