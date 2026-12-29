@@ -21,7 +21,7 @@ The full production design is in [spec 0001](specs/_root/0001-deploy-to-aws/inde
 
 ## Hexagonal Architecture
 
-The backend has five bounded contexts: `user`, `deck`, `card`, `dictionary` and `review`. Each one follows this shape. Solid arrows are calls, and dotted arrows mean "implements".
+The backend has six bounded contexts: `user`, `deck`, `card`, `dictionary`, `review` and `story`. Each one follows this shape. Solid arrows are calls, and dotted arrows mean "implements".
 
 ```mermaid
 flowchart LR

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The browser client for Tora: sign in, the Today page, decks, cards and the study screen. It talks only to the GraphQL API at `/query`. The rules in the root `AGENTS.md` apply here too.
+The browser client for Tora: sign in, the Today page, decks, cards, stories and the study screen. It talks only to the GraphQL API at `/query`. The rules in the root `AGENTS.md` apply here too.
 
 ## Stack
 
@@ -68,7 +68,7 @@ pnpm build    # typechecks the app and its tests, then bundles
 - Open a page with `renderApp('/decks')`. It signs you in unless you pass `token: null`.
 - Name every GraphQL operation, because `mockApi` routes replies by that name.
 - Find elements by role or visible text, and use `userEvent` for interaction.
-- The browser test in `e2e/` studies two cards in Chromium, finds a word in the sample dictionary, saves it with its kanji and studies them, and checks Today, the deck page, About, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
+- The browser test in `e2e/` studies two cards in Chromium, finds a word in the sample dictionary, saves it with its kanji and studies them, writes stories, and checks Today, the deck page, About, sign in and sign up on a phone width, with nothing faked. Its design is in [spec 0004](../../docs/specs/_root/0004-browser-test/index.md). Playwright runs `*.e2e.ts`, and Vitest runs the `*.test.ts` files there.
 - The browser test allows no exceptions: no retries, no ignored console errors, no excluded accessibility rules. Fix the cause instead.
 - It finds elements by their labels and text, so update it when you change the words on the sign in, Today, decks or study pages.
 - It reads the security headers and address rules from `infrastructure/production/web.tf`. Never copy them into the test. A form that `e2e/webTf.ts` doesn't know stops the run, so teach it the new form.
