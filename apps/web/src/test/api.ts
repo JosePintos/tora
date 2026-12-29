@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { StudyStories } from '../api/stories'
 import type { StudyStats } from '../api/study'
 
 // A fake API at the network boundary. Tests stub `fetch`, not our own graphql
@@ -54,6 +55,11 @@ export function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
+}
+
+// studyStories is the reply to StudyStories. By default the card has none.
+export function studyStories(cardStories: Partial<StudyStories> = {}): Reply {
+  return { data: { cardStories: { wordStory: null, kanji: [], ...cardStories } } }
 }
 
 // studyStats is the reply to StudyStats, which every page asks for.

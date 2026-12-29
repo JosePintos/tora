@@ -24,6 +24,19 @@ const TOO_MANY_REQUESTS = 'Too many requests. Wait a few seconds and try again.'
 const GIVE_UP_AFTER_MS = 30_000
 export const giveUp = () => AbortSignal.timeout(GIVE_UP_AFTER_MS)
 
+// eitherSignal aborts as soon as one of the two does, with the same reason. It
+// stands in for AbortSignal.any, which some browsers that the build supports don't
+// have (Safari before 17.4, Chrome before 116).
+export function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const either = new AbortController()
+  for (const signal of [a, b]) {
+    // A signal that has already aborted never sends the event again.
+    if (signal.aborted) either.abort(signal.reason)
+    else signal.addEventListener('abort', () => either.abort(signal.reason), { once: true })
+  }
+  return either.signal
+}
+
 type GraphQLResponse<T> = {
   data?: T | null
   errors?: { message: string; extensions?: { code?: string } }[]

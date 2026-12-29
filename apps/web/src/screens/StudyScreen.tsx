@@ -206,6 +206,7 @@ export function StudyScreen() {
           {/* A new round can start with the same card, so the ID alone is not enough. */}
           <StudyCard
             key={`${round} ${item.card.id}`}
+            round={round}
             item={item}
             saving={saving}
             error={saveError}

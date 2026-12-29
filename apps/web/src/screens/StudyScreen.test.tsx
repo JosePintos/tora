@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CardState, ScheduledCard } from '../api/study'
-import { apiError, count, deferred, mockApi, studyStats, type Operation, type Reply } from '../test/api'
+import { apiError, count, deferred, mockApi, studyStats, studyStories, type Operation, type Reply } from '../test/api'
 import { renderApp } from '../test/app'
 
 function scheduled(id: string, state: CardState = 'NEW'): ScheduledCard {
@@ -48,13 +48,19 @@ const nothingLeft = () => studyStats(0, 0, 0, 0, 0)
 // api routes each operation to its own list of replies, used in order. The
 // last reply repeats once a list runs out.
 type Answer = Reply | Error | Promise<Reply> | (() => Reply)
-type Replies = { queue: Answer[]; answer?: Answer[]; stats?: () => Reply | Promise<Reply> }
+type Replies = {
+  queue: Answer[]
+  answer?: Answer[]
+  stats?: () => Reply | Promise<Reply>
+  stories?: (cardId: string) => Reply | Promise<Reply>
+}
 
 function api(replies: Replies): Operation[] {
   let q = 0
   let a = 0
   return mockApi((op) => {
     if (op.name === 'StudyStats') return (replies.stats ?? nothingLeft)()
+    if (op.name === 'StudyStories') return (replies.stories ?? (() => studyStories()))(String(op.variables.cardId))
     if (op.name === 'Decks') return { data: { decks: [] } }
     const list = op.name === 'StudyQueue' ? replies.queue : (replies.answer ?? [answered])
     const index = op.name === 'StudyQueue' ? q++ : a++
@@ -560,6 +566,7 @@ describe('StudyScreen', () => {
       let queues = 0
       mockApi((op) => {
         if (op.name === 'StudyStats') return studyStats()
+        if (op.name === 'StudyStories') return studyStories()
         if (op.name === 'Decks') return { data: { decks: [] } }
         return ++queues === 1 ? queue([scheduled('old')], []) : second.promise
       })
@@ -715,6 +722,260 @@ describe('StudyScreen', () => {
 
       const ratings = within(screen.getByRole('group', { name: 'Rate your recall' })).getAllByRole('button')
       expect(ratings.map((button) => button.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3', '4'])
+    })
+  })
+
+  describe('stories', () => {
+    const SE = { reading: 'せ', sounds: ['せ'], story: 'Say it to the world.' }
+    const KEN = { reading: 'けん', sounds: ['げん'], story: 'The ken between two gates.' }
+    const kanji = (kanji: string, learned: boolean, readings = [SE], meaningStory: string | null = null) => ({
+      kanji,
+      learned,
+      meaningStory,
+      readings,
+    })
+    // 世 is learned and 間 isn't.
+    const both = () =>
+      studyStories({ wordStory: 'People between worlds.', kanji: [kanji('世', true), kanji('間', false, [KEN], 'A gate.')] })
+    const onlyHidden = () => studyStories({ kanji: [kanji('世', true)] })
+
+    const section = () => screen.queryByRole('region', { name: 'Your stories' })
+    const lines = () => [...section()!.querySelectorAll('p')].map((line) => line.textContent)
+    const show = () => screen.queryByRole('button', { name: 'Show kanji stories' })
+    const hide = () => screen.queryByRole('button', { name: 'Hide kanji stories' })
+    const retry = () => screen.queryByRole('button', { name: 'Try again' })
+    const FAILED = "Couldn't load your stories."
+    const errorLine = () => screen.queryByText(FAILED, { ignore: '[role=status]' })
+    const said = (text: string) => screen.queryAllByRole('status').filter((status) => status.textContent === text)
+
+    async function start(replies: Partial<Replies>) {
+      const user = setup()
+      const sent = api({ queue: [queue([scheduled('a'), scheduled('b')], [])], ...replies })
+      renderStudy()
+      await front('a')
+      await pass(0)
+      return { user, sent }
+    }
+
+    // covers: spec 0012 AC-1, AC-2, AC-3, AC-7
+    it('show under the answer and never before it, the word first and learned kanji behind a button', async () => {
+      const { user, sent } = await start({ stories: both })
+      expect(sent.filter((op) => op.name === 'StudyStories')).toEqual([{ name: 'StudyStories', variables: { cardId: 'a' } }])
+      await user.keyboard('s')
+      await pass(SECOND)
+      expect(document.body.innerHTML).not.toMatch(/stories|People|gate|Say it/i)
+
+      await reveal(user)
+      expect(lines()).toEqual([
+        'People between worlds.',
+        '間 meaning',
+        'A gate.',
+        '間 けん, here げん',
+        'The ken between two gates.',
+      ])
+      // Not in what a screen reader reads out as the answer.
+      expect(document.activeElement).not.toContainElement(section())
+      // The S pressed too early did nothing.
+      await user.click(show()!)
+      expect(lines().slice(-2)).toEqual(['世 せ', 'Say it to the world.'])
+      await user.click(hide()!)
+      expect(lines()).toHaveLength(5)
+      expect(show()).toHaveAttribute('aria-keyshortcuts', 'S')
+      expect(show()).not.toHaveAttribute('aria-expanded')
+    })
+
+    // covers: spec 0012 AC-5
+    it('leave no trace on a card without any', async () => {
+      const empty = { reading: 'せ', sounds: ['せ'], story: null }
+      const { user } = await start({ stories: () => studyStories({ kanji: [{ ...kanji('世', true), readings: [empty] }] } as never) })
+      await reveal(user)
+      await pass(SECOND)
+      expect(section()).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /stories/ })).not.toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent(/stories/i)
+    })
+
+    // covers: spec 0012 AC-10, AC-11
+    it('open and hide with S, and the ratings still work by key', async () => {
+      const { user, sent } = await start({ stories: onlyHidden })
+      await reveal(user)
+      const answer = document.activeElement!
+
+      fireEvent.keyDown(answer, { key: 's', repeat: true })
+      for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) fireEvent.keyDown(answer, { key: 's', [modifier]: true })
+      screen.getByRole('link', { name: 'Decks' }).focus()
+      await user.keyboard('s')
+      expect(show()).toBeInTheDocument()
+
+      await user.click(screen.getByText('back a'))
+      await user.keyboard('s')
+      expect(hide()).toBeInTheDocument()
+      await user.keyboard('S') // Caps Lock
+      expect(show()).toBeInTheDocument()
+
+      await user.click(show()!)
+      expect(hide()).toHaveFocus()
+      await user.keyboard('3')
+      await front('b')
+      expect(count(sent, 'AnswerCard')).toBe(1)
+      // Each card starts closed.
+      await reveal(user)
+      expect(show()).toBeInTheDocument()
+    })
+
+    // covers: spec 0012 AC-9
+    it('are asked for the next card only after the answer is saved', async () => {
+      const saving = deferred<Reply>()
+      const { user, sent } = await start({ answer: [saving.promise] })
+      await reveal(user)
+      await user.keyboard('3')
+      await pass(SECOND)
+      expect(count(sent, 'StudyStories')).toBe(1)
+
+      saving.resolve(answered())
+      await front('b')
+      await vi.waitFor(() => expect(count(sent, 'StudyStories')).toBe(2))
+    })
+
+    // covers: spec 0012 AC-8, AC-9
+    it('are asked again when a new round starts with the same card', async () => {
+      const replies = [onlyHidden(), studyStories({ kanji: [kanji('世', false)] })]
+      const { user, sent } = await start({
+        queue: [queue([scheduled('a')], [])],
+        stories: () => replies.shift()!,
+      })
+      await reveal(user)
+      expect(show()).toBeInTheDocument()
+      await user.keyboard('1')
+      await vi.waitFor(() => expect(count(sent, 'StudyStories')).toBe(2))
+      await reveal(user)
+      expect(lines()).toEqual(['世 せ', 'Say it to the world.'])
+      expect(show()).not.toBeInTheDocument()
+    })
+
+    // covers: spec 0012 AC-12, AC-14
+    it('appear when they arrive after the answer, but never on the next card', async () => {
+      const late: Record<string, ReturnType<typeof deferred<Reply>>> = { a: deferred(), b: deferred() }
+      const { user } = await start({ stories: (id) => late[id].promise })
+      await reveal(user)
+      expect(section()).not.toBeInTheDocument()
+      expect(errorLine()).not.toBeInTheDocument()
+
+      await user.keyboard('3')
+      await front('b')
+      await reveal(user)
+      late.a.resolve(studyStories({ wordStory: 'About a.' }))
+      await pass(SECOND)
+      expect(section()).not.toBeInTheDocument()
+
+      const focused = document.activeElement
+      late.b.resolve(studyStories({ wordStory: 'About b.' }))
+      expect(await screen.findByText('About b.')).toBeInTheDocument()
+      expect(focused).toHaveFocus()
+    })
+
+    // covers: spec 0012 AC-14
+    it('stay the same when you come back to the tab', async () => {
+      const { user, sent } = await start({ stories: both })
+      await reveal(user)
+      window.dispatchEvent(new Event('visibilitychange'))
+      await pass(SECOND)
+      expect(count(sent, 'StudyStories')).toBe(1)
+    })
+
+    // covers: spec 0012 AC-11, AC-13
+    it('can fail and be tried again by keyboard, and the keys keep working', async () => {
+      const second = deferred<Reply>()
+      const third = deferred<Reply>()
+      const replies = [apiError('INTERNAL_SERVER_ERROR'), second.promise, third.promise]
+      const { user, sent } = await start({ stories: () => replies.shift() ?? studyStories() })
+      expect(document.body).not.toHaveTextContent(FAILED)
+      await reveal(user)
+      expect(errorLine()).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await pass(500)
+      expect(said(FAILED)).toHaveLength(1)
+
+      await user.tab()
+      expect(retry()).toHaveFocus()
+      await user.keyboard('{Enter}')
+      await pass(SECOND)
+      expect(retry()).toHaveFocus()
+      expect(retry()).toHaveAttribute('aria-disabled', 'true')
+      await user.keyboard('{Enter}')
+      expect(count(sent, 'StudyStories')).toBe(2)
+
+      // The same text is said again: it goes away and comes back.
+      second.resolve(apiError('INTERNAL_SERVER_ERROR'))
+      await vi.waitFor(() => expect(said(FAILED)).toHaveLength(0))
+      await pass(500)
+      expect(said(FAILED)).toHaveLength(1)
+
+      expect(retry()).toHaveFocus()
+      await user.keyboard('{Enter}')
+      third.resolve(onlyHidden())
+      await vi.waitFor(() => expect(show()).toBeInTheDocument())
+      expect(errorLine()).not.toBeInTheDocument()
+      expect(screen.getByText('back a').parentElement).toHaveFocus()
+      await pass(500)
+      expect(said('Your kanji stories are hidden.')).toHaveLength(1)
+      await user.keyboard('s')
+      expect(hide()).toBeInTheDocument()
+      await user.keyboard('3')
+      await front('b')
+    })
+
+    // covers: spec 0012 AC-13
+    it('do not hold up the rating when they fail, and the next card tries by itself', async () => {
+      const { user } = await start({ stories: (id) => (id === 'a' ? apiError('INTERNAL_SERVER_ERROR') : both()) })
+      await reveal(user)
+      expect(errorLine()).toBeInTheDocument()
+      await user.keyboard('3')
+      await front('b')
+      await reveal(user)
+      expect(section()).toBeInTheDocument()
+      expect(errorLine()).not.toBeInTheDocument()
+    })
+
+    // covers: spec 0012 AC-13
+    it('give up on a request that hangs', async () => {
+      const limit = new AbortController()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+      try {
+        const { user, sent } = await start({ stories: () => new Promise<Reply>(() => {}) })
+        await reveal(user)
+        expect(timeout).toHaveBeenCalledWith(30_000)
+        expect(errorLine()).not.toBeInTheDocument()
+        limit.abort()
+        await vi.waitFor(() => expect(errorLine()).toBeInTheDocument())
+        // Not repeated by itself.
+        await pass(5 * SECOND)
+        expect(count(sent, 'StudyStories')).toBe(1)
+      } finally {
+        timeout.mockRestore()
+      }
+    })
+
+    // covers: spec 0012 AC-13
+    it('say nothing about a card that was deleted', async () => {
+      const { user } = await start({ stories: () => apiError('NOT_FOUND') })
+      await reveal(user)
+      await pass(SECOND)
+      expect(document.body).not.toHaveTextContent(/stories/i)
+      expect(retry()).not.toBeInTheDocument()
+    })
+
+    // covers: spec 0012 AC-1, AC-17
+    it.each([
+      ['visible ones', both, 'Stories below the answer.'],
+      ['only hidden ones', onlyHidden, 'Your kanji stories are hidden.'],
+    ])('tell a screen reader about %s, once the answer shows', async (_name, stories, text) => {
+      const { user } = await start({ stories })
+      await pass(SECOND)
+      expect(said(text)).toHaveLength(0)
+      await reveal(user)
+      await pass(500)
+      expect(said(text)).toHaveLength(1)
     })
   })
 

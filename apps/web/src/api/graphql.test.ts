@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apiError, deferred, mockApi, type Reply } from '../test/api'
 import { TypedDocumentString } from './generated/graphql'
-import { graphql } from './graphql'
+import { eitherSignal, graphql } from './graphql'
 import { endSession, getSession, startSession } from './session'
 
 const QUERY = new TypedDocumentString<{ health: string }, Record<string, never>>('query Health { health }')
@@ -87,5 +87,36 @@ describe('graphql: when a reply ends the session', () => {
 
     expect(getSession()).toEqual({ token: 'b', endReason: null })
     expect(localStorage.getItem('tora.token')).toBe('b')
+  })
+})
+
+// covers: spec 0012 AC-13
+describe('eitherSignal', () => {
+  it.each([
+    ['first', 0],
+    ['second', 1],
+  ])('aborts with the reason of the %s signal, and keeps it', (_name, index) => {
+    const pair = [new AbortController(), new AbortController()]
+    const either = eitherSignal(pair[0].signal, pair[1].signal)
+    expect(either.aborted).toBe(false)
+
+    pair[index].abort('one')
+    pair[1 - index].abort('other')
+
+    expect(either.aborted).toBe(true)
+    expect(either.reason).toBe('one')
+  })
+
+  it.each([
+    ['first', 0],
+    ['second', 1],
+  ])('is aborted from the start when the %s signal already is', (_name, index) => {
+    const pair = [new AbortController(), new AbortController()]
+    pair[index].abort('early')
+
+    const either = eitherSignal(pair[0].signal, pair[1].signal)
+
+    expect(either.aborted).toBe(true)
+    expect(either.reason).toBe('early')
   })
 })

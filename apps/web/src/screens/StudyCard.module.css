@@ -73,8 +73,22 @@
     bottom: 0;
   }
 
-  /* Scrolling to a focused element keeps it clear of the bar. */
+  /* As tall as the window, so the footer is below it. The bar then sticks to the
+     bottom from the start, and doesn't move when a card grows. Only while there is a
+     card: the other views of Study keep the footer in the window. */
+  main:has(.card) {
+    min-height: 100dvh;
+  }
+
+  /* Scrolling to an element keeps it clear of the bar, also when an error makes it higher. */
   :root:has(.actions) {
     scroll-padding-bottom: 9rem;
+  }
+
+  /* This and the height of the bar of ratings together must be more than the scroll
+     padding above. Less would let a scroll to the last story reach the footer, which
+     pushes the bar up. The bar is about 6rem high. */
+  .content {
+    padding-bottom: 4rem;
   }
 }

@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { isUnknownCard, useStudyStories } from '../api/stories'
 import type { CardState, Rating, ScheduledCard } from '../api/study'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
 import { InWord } from '../components/InWord'
+import hiddenStyles from '../styles/visuallyHidden.module.css'
+import { useAnnounced } from '../useAnnounced'
 import { RATINGS } from './ratings'
 import styles from './StudyCard.module.css'
+import { StudyStories, StudyStoriesError } from './StudyStories'
+import { sortStories, storiesNews } from './sortStories'
 
 const STATE_LABEL: Record<CardState, string> = {
   NEW: 'New card',
@@ -18,6 +24,8 @@ const GUARD_MS = 300
 const guardIsOver = (revealedAt: number) => performance.now() - revealedAt >= GUARD_MS
 
 type Props = {
+  // The round of the study queue that the card is from.
+  round: number
   item: ScheduledCard
   saving: boolean
   // Why the last save failed.
@@ -26,12 +34,31 @@ type Props = {
 }
 
 // StudyCard is one card. Give each its own `key`, so the answer starts hidden.
-export function StudyCard({ item, saving, error, onRate }: Props) {
+export function StudyCard({ round, item, saving, error, onRate }: Props) {
   const [revealed, setRevealed] = useState(false)
   // When the answer appeared, on a clock that never jumps.
   const revealedAt = useRef<number | null>(null)
   const showRef = useRef<HTMLButtonElement>(null)
   const answerRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
+
+  const { data, error: storiesError, errorUpdateCount, isFetching, refetch } = useStudyStories(round, item.card.id)
+  const stories = useMemo(() => data && sortStories(data), [data])
+  // Not `isError`, which is false while it tries again. Rating a deleted card
+  // already explains that it is gone.
+  const storiesFailed = data === undefined && errorUpdateCount > 0 && !isUnknownCard(storiesError)
+  // Whether the stories of learned kanji show.
+  const [open, setOpen] = useState(false)
+  const openedRef = useRef<HTMLDivElement>(null)
+
+  // One object for each outcome. The count makes a second failure a new one.
+  const news = useMemo(() => {
+    if (!revealed) return null
+    if (storiesFailed) return { text: "Couldn't load your stories.", failure: errorUpdateCount }
+    const text = stories ? storiesNews(stories) : null
+    return text === null ? null : { text }
+  }, [revealed, storiesFailed, errorUpdateCount, stories])
+  const announced = useAnnounced(news)
 
   // Keep keyboard and screen reader focus on the card: the button you used
   // disappears when it's replaced, which would drop focus to the page.
@@ -55,6 +82,22 @@ export function StudyCard({ item, saving, error, onRate }: Props) {
     if (guardIsOver(revealedAt.current)) onRate(rating)
   }
 
+  // For the button and its key. Focus stays where it is.
+  function toggleStories() {
+    const bar = actionsRef.current
+    if (!revealed || !stories?.hidden.length || !bar) return
+    const before = bar.getBoundingClientRect().bottom
+    flushSync(() => setOpen(!open))
+    if (!open) {
+      // The bar can cover the first story on a phone.
+      openedRef.current?.scrollIntoView({ block: 'nearest' })
+    } else if (getComputedStyle(bar).position === 'sticky') {
+      // The page is shorter now. If you had scrolled past its new end, the browser
+      // went up to the footer, and the rating buttons moved. Undo that.
+      window.scrollBy(0, bar.getBoundingClientRect().bottom - before)
+    }
+  }
+
   // On the card and not on the document, so a single letter key works only while
   // focus is in here (WCAG 2.1.4). A click in the card brings focus back.
   function handleKey(event: KeyboardEvent) {
@@ -66,6 +109,11 @@ export function StudyCard({ item, saving, error, onRate }: Props) {
       if (revealed || (event.target as Element).closest('button')) return
       event.preventDefault() // no scrolling
       setRevealed(true)
+      return
+    }
+    // Both, for Caps Lock.
+    if (event.key === 's' || event.key === 'S') {
+      toggleStories()
       return
     }
     const picked = RATINGS.find((_, index) => event.key === String(index + 1))
@@ -98,9 +146,23 @@ export function StudyCard({ item, saving, error, onRate }: Props) {
             <CardText side="back" text={item.card.back} />
           </div>
         )}
+        {/* Apart from the answer, which takes focus and is read out whole. */}
+        {revealed && stories && (
+          <StudyStories stories={stories} open={open} openedRef={openedRef} onToggle={toggleStories} />
+        )}
+        {revealed && storiesFailed && (
+          <StudyStoriesError
+            loading={isFetching}
+            onRetry={() => void refetch()}
+            onFocusLost={() => answerRef.current?.focus({ preventScroll: true })}
+          />
+        )}
+        <p role="status" className={hiddenStyles.visuallyHidden}>
+          {announced?.text}
+        </p>
       </div>
 
-      <div className={styles.actions}>
+      <div ref={actionsRef} className={styles.actions}>
         {!revealed && (
           <Button ref={showRef} variant="primary" keyHint="Space" onClick={() => setRevealed(true)}>
             Show answer

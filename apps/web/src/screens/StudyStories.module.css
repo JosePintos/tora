@@ -1,0 +1,37 @@
+.stories {
+  display: grid;
+  /* Not wider than the page, whatever a story has in it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-m);
+  margin-top: var(--space-m);
+}
+
+.stories p,
+.error p {
+  margin: 0;
+}
+
+/* Opening a long story scrolls to it. This keeps its label off the edge. */
+.story {
+  scroll-margin-top: var(--space-s);
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s) var(--space-m);
+  margin-top: var(--space-m);
+  color: var(--color-muted);
+}

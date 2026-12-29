@@ -24,6 +24,7 @@ type Documents = {
     "\n  mutation RenameDeck($input: RenameDeckInput!) {\n    renameDeck(input: $input) { id name cardCount }\n  }\n": typeof types.RenameDeckDocument,
     "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n": typeof types.SearchDictionaryDocument,
     "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n": typeof types.CardStoriesDocument,
+    "\n  query StudyStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      wordStory\n      kanji {\n        kanji\n        learned\n        meaningStory\n        readings { reading sounds story }\n      }\n    }\n  }\n": typeof types.StudyStoriesDocument,
     "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n": typeof types.SaveWordStoryDocument,
     "\n  mutation SaveKanjiStory($input: SaveKanjiStoryInput!) {\n    saveKanjiStory(input: $input)\n  }\n": typeof types.SaveKanjiStoryDocument,
     "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n      nextDueInSeconds\n      newCardsResetInSeconds\n    }\n  }\n": typeof types.StudyStatsDocument,
@@ -42,6 +43,7 @@ const documents: Documents = {
     "\n  mutation RenameDeck($input: RenameDeckInput!) {\n    renameDeck(input: $input) { id name cardCount }\n  }\n": types.RenameDeckDocument,
     "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n": types.SearchDictionaryDocument,
     "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n": types.CardStoriesDocument,
+    "\n  query StudyStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      wordStory\n      kanji {\n        kanji\n        learned\n        meaningStory\n        readings { reading sounds story }\n      }\n    }\n  }\n": types.StudyStoriesDocument,
     "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n": types.SaveWordStoryDocument,
     "\n  mutation SaveKanjiStory($input: SaveKanjiStoryInput!) {\n    saveKanjiStory(input: $input)\n  }\n": types.SaveKanjiStoryDocument,
     "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n      nextDueInSeconds\n      newCardsResetInSeconds\n    }\n  }\n": types.StudyStatsDocument,
@@ -87,6 +89,10 @@ export function gql(source: "\n  query SearchDictionary($text: String!) {\n    s
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function gql(source: "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n"): typeof import('./graphql').CardStoriesDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query StudyStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      wordStory\n      kanji {\n        kanji\n        learned\n        meaningStory\n        readings { reading sounds story }\n      }\n    }\n  }\n"): typeof import('./graphql').StudyStoriesDocument;
 /**
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
