@@ -197,6 +197,9 @@ func assertHidden(t *testing.T, c *client, deckID, cardID string) {
 		{"renameDeck", deckID, `mutation ($id: ID!) { renameDeck(input: { deckId: $id, name: "x" }) { id } }`},
 		{"updateCard", cardID, `mutation ($id: ID!) { updateCard(input: { cardId: $id, front: "x", back: "x" }) { id } }`},
 		{"answerCard", cardID, `mutation ($id: ID!) { answerCard(input: { cardId: $id, rating: EASY }) { cardId } }`},
+		{"cardStories", cardID, `query ($id: ID!) { cardStories(cardId: $id) { wordStory } }`},
+		{"saveWordStory", cardID, `mutation ($id: ID!) { saveWordStory(input: { cardId: $id, story: "x" }) }`},
+		{"saveKanjiStory", cardID, `mutation ($id: ID!) { saveKanjiStory(input: { cardId: $id, kanji: "猫", story: "x" }) }`},
 		// Last: if it wrongly succeeded, the cases after it would find no card and pass.
 		{"deleteCard", cardID, `mutation ($id: ID!) { deleteCard(cardId: $id) }`},
 	} {

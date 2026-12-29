@@ -193,6 +193,43 @@ func TestRouter_CreateCardComplexity(t *testing.T) {
 	}
 }
 
+// Each operation on stories runs several queries, so one request may hold ten at most.
+//
+// covers: spec 0011 AC-15
+func TestRouter_StoriesComplexity(t *testing.T) {
+	for name, field := range map[string]string{
+		"cardStories":    `cardStories(cardId: "x") { wordStory }`,
+		"saveWordStory":  `saveWordStory(input: { cardId: "x", story: "y" })`,
+		"saveKanjiStory": `saveKanjiStory(input: { cardId: "x", kanji: "紙", story: "y" })`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			operation := func(copies int) string {
+				var query strings.Builder
+				if name != "cardStories" {
+					query.WriteString("mutation ")
+				}
+				query.WriteString("{")
+				for i := range copies {
+					fmt.Fprintf(&query, " s%d: %s", i, field)
+				}
+				query.WriteString(" }")
+				return query.String()
+			}
+			for copies, refused := range map[int]bool{10: false, 11: true} {
+				_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), operation(copies))
+				if got := strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED"); got != refused {
+					t.Errorf("%d copies: refused = %v, want %v: %s", copies, got, refused, body)
+				}
+			}
+			// Without a token, each one stops at the door.
+			_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), operation(1))
+			if !strings.Contains(body, "UNAUTHENTICATED") {
+				t.Errorf("without a token: %s", body)
+			}
+		})
+	}
+}
+
 // A page of 50 due cards with every field costs exactly the limit, so the next
 // field needs a decision.
 //
@@ -215,6 +252,9 @@ func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
 		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back reading inWord } }`,
 		`{ searchDictionary(text: "a") { ` + everyDictionaryField + ` } }`,
 		`{ studyStats { dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } } }`,
+		`{ cardStories(cardId: "00000000-0000-0000-0000-000000000000") {
+			card { id deckId front back reading inWord } wordStory kanjiSourceDate
+			kanji { kanji meanings meaningStory readings { reading sounds story } } } }`,
 	} {
 		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
 		if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {

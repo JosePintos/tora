@@ -1,0 +1,58 @@
+"The stories you can write on the page of one card."
+type CardStories {
+    card: Card!
+    "Null when there is none. Always null for a kanji card, which can't have one."
+    wordStory: String
+    "The kanji of the front, each one once, in order. Empty when it has more than 20."
+    kanji: [KanjiStories!]!
+    "The date of the kanji data (YYYY-MM-DD). Null when none is loaded."
+    kanjiSourceDate: String
+}
+
+type KanjiStories {
+    kanji: String!
+    "From the dictionary, the first three at most."
+    meanings: [String!]!
+    meaningStory: String
+    "Empty when Tora can't tell how the kanji sounds in the front."
+    readings: [ReadingStory!]!
+}
+
+type ReadingStory {
+    """
+    The reading that the story belongs to, in hiragana, such as かみ. From the dictionary, or the
+    sound itself if the dictionary doesn't list it.
+    """
+    reading: String!
+    "How it sounds in this front, such as がみ. Empty for a reading that the front doesn't use."
+    sounds: [String!]!
+    story: String
+}
+
+input SaveWordStoryInput {
+    cardId: ID!
+    "At most 1,000 characters. Empty, or only spaces: the story is removed."
+    story: String!
+}
+
+input SaveKanjiStoryInput {
+    "The card whose page you write on. The story is for all your cards with this kanji."
+    cardId: ID!
+    kanji: String!
+    "A reading as cardStories returns it. Left out or null: the story is about the meaning."
+    reading: String
+    "At most 1,000 characters. Empty, or only spaces: the story is removed."
+    story: String!
+}
+
+extend type Query {
+    "The stories of one of the authenticated user's cards, and of its kanji."
+    cardStories(cardId: ID!): CardStories!
+}
+
+extend type Mutation {
+    "Returns the story as it is stored now, or null if it was removed."
+    saveWordStory(input: SaveWordStoryInput!): String
+    "Returns the story as it is stored now, or null if it was removed."
+    saveKanjiStory(input: SaveKanjiStoryInput!): String
+}

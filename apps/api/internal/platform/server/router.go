@@ -71,6 +71,12 @@ const SearchKanjiEstimate = 10
 // 30,000 statements; at this price only five words with 20 kanji fit.
 const KanjiInputCost = 10
 
+// StoriesCost is the fixed price of `cardStories`, `saveWordStory` and
+// `saveKanjiStory`, on top of their fields. Each one runs up to about ten small
+// queries, and matches a reading of up to 1,000 kana. Priced like ordinary fields,
+// about 500 aliased copies would fit in one request; at this price ten do.
+const StoriesCost = 100
+
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),
 // so the cap only stops a client from making the server read and parse an
@@ -127,6 +133,11 @@ func newGraphQLServer(resolver *resolvers.Resolver, logger *slog.Logger, opts Ro
 	cfg.Complexity.DictionarySearch.Kanji = func(childComplexity int) int {
 		return childComplexity * SearchKanjiEstimate
 	}
+	cfg.Complexity.Query.CardStories = func(childComplexity int, _ string) int { return StoriesCost + childComplexity }
+	cfg.Complexity.Mutation.SaveWordStory = func(childComplexity int, _ model.SaveWordStoryInput) int { return StoriesCost + childComplexity }
+	cfg.Complexity.Mutation.SaveKanjiStory = func(childComplexity int, _ model.SaveKanjiStoryInput) int { return StoriesCost + childComplexity }
+	// The readings of a kanji count as one item: a kanji has one or two in a word.
+	cfg.Complexity.CardStories.Kanji = listComplexity
 	srv := handler.New(generated.NewExecutableSchema(cfg))
 
 	srv.AddTransport(transport.POST{})

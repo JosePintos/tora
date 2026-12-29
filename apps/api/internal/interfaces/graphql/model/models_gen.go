@@ -55,6 +55,17 @@ type CardSchedule struct {
 	LastReview *string `json:"lastReview,omitempty"`
 }
 
+// The stories you can write on the page of one card.
+type CardStories struct {
+	Card *Card `json:"card"`
+	// Null when there is none. Always null for a kanji card, which can't have one.
+	WordStory *string `json:"wordStory,omitempty"`
+	// The kanji of the front, each one once, in order. Empty when it has more than 20.
+	Kanji []*KanjiStories `json:"kanji"`
+	// The date of the kanji data (YYYY-MM-DD). Null when none is loaded.
+	KanjiSourceDate *string `json:"kanjiSourceDate,omitempty"`
+}
+
 // How many cards are in each state.
 type CardsByState struct {
 	// Cards never reviewed, including those the daily limit holds back today.
@@ -155,6 +166,15 @@ type KanjiPart struct {
 	Reading string `json:"reading"`
 }
 
+type KanjiStories struct {
+	Kanji string `json:"kanji"`
+	// From the dictionary, the first three at most.
+	Meanings     []string `json:"meanings"`
+	MeaningStory *string  `json:"meaningStory,omitempty"`
+	// Empty when Tora can't tell how the kanji sounds in the front.
+	Readings []*ReadingStory `json:"readings"`
+}
+
 type LoginInput struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -172,6 +192,15 @@ type PageInfo struct {
 type Query struct {
 }
 
+type ReadingStory struct {
+	// The reading that the story belongs to, in hiragana, such as かみ. From the dictionary, or the
+	// sound itself if the dictionary doesn't list it.
+	Reading string `json:"reading"`
+	// How it sounds in this front, such as がみ. Empty for a reading that the front doesn't use.
+	Sounds []string `json:"sounds"`
+	Story  *string  `json:"story,omitempty"`
+}
+
 type RegisterInput struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -180,6 +209,22 @@ type RegisterInput struct {
 type RenameDeckInput struct {
 	DeckID string `json:"deckId"`
 	Name   string `json:"name"`
+}
+
+type SaveKanjiStoryInput struct {
+	// The card whose page you write on. The story is for all your cards with this kanji.
+	CardID string `json:"cardId"`
+	Kanji  string `json:"kanji"`
+	// A reading as cardStories returns it. Left out or null: the story is about the meaning.
+	Reading *string `json:"reading,omitempty"`
+	// At most 1,000 characters. Empty, or only spaces: the story is removed.
+	Story string `json:"story"`
+}
+
+type SaveWordStoryInput struct {
+	CardID string `json:"cardId"`
+	// At most 1,000 characters. Empty, or only spaces: the story is removed.
+	Story string `json:"story"`
 }
 
 // A card together with the authenticated user's schedule for it.
