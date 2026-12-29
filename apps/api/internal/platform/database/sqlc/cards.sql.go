@@ -203,6 +203,37 @@ func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error)
 	return i, err
 }
 
+const listCardKanji = `-- name: ListCardKanji :many
+SELECT position, kanji, reading FROM card_kanji WHERE card_id = $1 ORDER BY position
+`
+
+type ListCardKanjiRow struct {
+	Position int32
+	Kanji    string
+	Reading  string
+}
+
+// How the kanji of one card sound in it, in the order of the front.
+func (q *Queries) ListCardKanji(ctx context.Context, cardID pgtype.UUID) ([]ListCardKanjiRow, error) {
+	rows, err := q.db.Query(ctx, listCardKanji, cardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCardKanjiRow
+	for rows.Next() {
+		var i ListCardKanjiRow
+		if err := rows.Scan(&i.Position, &i.Kanji, &i.Reading); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCardsByDeck = `-- name: ListCardsByDeck :many
 SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
 FROM cards

@@ -335,6 +335,10 @@ func (m *mockCardRepository) ListKanjiStatuses(_ context.Context, userID uuid.UU
 	return m.kanjiStatuses[userID], nil
 }
 
+func (m *mockCardRepository) ListKanjiReadings(context.Context, uuid.UUID) ([]carddomain.KanjiReading, error) {
+	return nil, nil
+}
+
 func (m *mockCardRepository) CountByEntry(context.Context) (map[int32]int, error) { return nil, nil }
 
 func (m *mockCardRepository) ListForWords(_ context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*carddomain.Card, error) {

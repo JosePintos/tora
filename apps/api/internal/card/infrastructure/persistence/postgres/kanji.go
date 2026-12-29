@@ -75,6 +75,18 @@ func (r *Repository) ListKanjiStatuses(ctx context.Context, userID uuid.UUID, ka
 	return statuses, nil
 }
 
+func (r *Repository) ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error) {
+	rows, err := r.queries.ListCardKanji(ctx, toUUID(cardID))
+	if err != nil {
+		return nil, err
+	}
+	readings := make([]domain.KanjiReading, len(rows))
+	for i, row := range rows {
+		readings[i] = domain.KanjiReading{Position: int(row.Position), Kanji: row.Kanji, Reading: row.Reading}
+	}
+	return readings, nil
+}
+
 func toUUID(id uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: id, Valid: true}
 }
