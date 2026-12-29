@@ -10,6 +10,10 @@ RETURNING *;
 -- name: CreateCardKanji :copyfrom
 INSERT INTO card_kanji (card_id, position, kanji, reading) VALUES ($1, $2, $3, $4);
 
+-- name: ListCardKanji :many
+-- How the kanji of one card sound in it, in the order of the front.
+SELECT position, kanji, reading FROM card_kanji WHERE card_id = $1 ORDER BY position;
+
 -- name: ClaimLearnerKanji :one
 -- The update changes nothing. It locks the row, so a second save of the same
 -- kanji waits here and then sees the card that the first one made.

@@ -1,14 +1,31 @@
 /* Keeps the height of one line while it is empty, so a short message doesn't
    move the page. */
 .notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-m);
   min-height: 1.5em;
   margin: 0 0 var(--space-s);
   padding: var(--space-s) 0;
   border-bottom: 1px solid transparent;
+}
+
+.text {
+  min-width: 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
-.notice:not(:empty) {
+/* Tall enough for a thumb, without making the message taller than its line. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-size);
+  margin-block: calc((1.5em - var(--target-size)) / 2);
+}
+
+.shown {
   border-color: var(--color-control);
   background: var(--color-page);
 }
@@ -23,7 +40,7 @@
 
   /* Scrolling to a focused element keeps it clear of the message, also when a
      long one wraps on a phone. */
-  :root:has(.notice:not(:empty)) {
+  :root:has(.shown) {
     scroll-padding-top: 8rem;
   }
 }

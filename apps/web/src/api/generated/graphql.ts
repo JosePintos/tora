@@ -101,6 +101,22 @@ export type RenameDeckInput = {
   name: string;
 };
 
+export type SaveKanjiStoryInput = {
+  /** The card whose page you write on. The story is for all your cards with this kanji. */
+  cardId: string;
+  kanji: string;
+  /** A reading as cardStories returns it. Left out or null: the story is about the meaning. */
+  reading?: string | null | undefined;
+  /** At most 1,000 characters. Empty, or only spaces: the story is removed. */
+  story: string;
+};
+
+export type SaveWordStoryInput = {
+  cardId: string;
+  /** At most 1,000 characters. Empty, or only spaces: the story is removed. */
+  story: string;
+};
+
 export type UpdateCardInput = {
   back: string;
   cardId: string;
@@ -166,6 +182,27 @@ export type SearchDictionaryQueryVariables = Exact<{
 
 
 export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, kanjiSourceDate: string | null, kanji: Array<{ literal: string, meanings: Array<string>, status: KanjiStatus }>, entries: Array<{ id: string, savedInDeckIds: Array<string>, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string>, parts: Array<{ kanji: string, reading: string }> | null }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
+
+export type CardStoriesQueryVariables = Exact<{
+  cardId: string;
+}>;
+
+
+export type CardStoriesQuery = { cardStories: { wordStory: string | null, kanjiSourceDate: string | null, card: { id: string, deckId: string, front: string, back: string, reading: string | null, inWord: string | null }, kanji: Array<{ kanji: string, meanings: Array<string>, meaningStory: string | null, readings: Array<{ reading: string, sounds: Array<string>, story: string | null }> }> } };
+
+export type SaveWordStoryMutationVariables = Exact<{
+  input: SaveWordStoryInput;
+}>;
+
+
+export type SaveWordStoryMutation = { saveWordStory: string | null };
+
+export type SaveKanjiStoryMutationVariables = Exact<{
+  input: SaveKanjiStoryInput;
+}>;
+
+
+export type SaveKanjiStoryMutation = { saveKanjiStory: string | null };
 
 export type StudyStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -333,6 +370,42 @@ export const SearchDictionaryDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SearchDictionaryQuery, SearchDictionaryQueryVariables>;
+export const CardStoriesDocument = new TypedDocumentString(`
+    query CardStories($cardId: ID!) {
+  cardStories(cardId: $cardId) {
+    card {
+      id
+      deckId
+      front
+      back
+      reading
+      inWord
+    }
+    wordStory
+    kanji {
+      kanji
+      meanings
+      meaningStory
+      readings {
+        reading
+        sounds
+        story
+      }
+    }
+    kanjiSourceDate
+  }
+}
+    `) as unknown as TypedDocumentString<CardStoriesQuery, CardStoriesQueryVariables>;
+export const SaveWordStoryDocument = new TypedDocumentString(`
+    mutation SaveWordStory($input: SaveWordStoryInput!) {
+  saveWordStory(input: $input)
+}
+    `) as unknown as TypedDocumentString<SaveWordStoryMutation, SaveWordStoryMutationVariables>;
+export const SaveKanjiStoryDocument = new TypedDocumentString(`
+    mutation SaveKanjiStory($input: SaveKanjiStoryInput!) {
+  saveKanjiStory(input: $input)
+}
+    `) as unknown as TypedDocumentString<SaveKanjiStoryMutation, SaveKanjiStoryMutationVariables>;
 export const StudyStatsDocument = new TypedDocumentString(`
     query StudyStats {
   studyStats {

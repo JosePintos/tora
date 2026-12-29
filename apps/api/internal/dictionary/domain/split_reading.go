@@ -59,6 +59,8 @@ type place struct {
 	sounds []rune
 	// candidates are the possible sounds of a kanji, each with its cost.
 	candidates map[string]int
+	// longest is the length of the longest candidate, in kana.
+	longest int
 }
 
 // split is the cheapest way to match the writing and the reading from one
@@ -152,6 +154,9 @@ func (s *splitter) findCandidates(readings map[string]Kanji) bool {
 			return false
 		}
 		s.places[i].candidates = withSoundChanges(candidates, i == 0, i == len(s.places)-1)
+		for sound := range s.places[i].candidates {
+			s.places[i].longest = max(s.places[i].longest, utf8.RuneCountInString(sound))
+		}
 	}
 	return true
 }
@@ -186,7 +191,9 @@ func (s *splitter) best(at, from int) split {
 			consider(from+1, 0)
 		}
 	} else {
-		for next := from + 1; next <= len(s.sound); next++ {
+		// No further than a candidate can reach. The reading of a card may have 1,000
+		// kana, and trying all the rest of it at each position would take far too long.
+		for next := from + 1; next <= min(len(s.sound), from+current.longest); next++ {
 			if cost, ok := current.candidates[string(s.sound[from:next])]; ok {
 				consider(next, cost)
 			}
@@ -201,22 +208,49 @@ func (s *splitter) best(at, from int) split {
 // because they would match words by chance.
 func (k Kanji) candidates() map[string]int {
 	found := map[string]int{}
-	for _, on := range k.On {
-		addCandidate(found, cleanReading(on), 0)
-	}
-	for _, kun := range k.Kun {
-		stem, ending, hasEnding := strings.Cut(cleanReading(kun), ".")
-		addCandidate(found, stem, 0)
-		if !hasEnding {
-			continue
-		}
-		whole := stem + ending
-		addCandidate(found, whole, 1)
-		for _, noun := range nounForms(whole) {
-			addCandidate(found, noun, 1)
+	for _, listed := range k.listedReadings() {
+		for sound, cost := range listed.sounds {
+			addCandidate(found, sound, cost)
 		}
 	}
 	return found
+}
+
+// listedReading is one reading of the kanji dictionary.
+type listedReading struct {
+	// base is the part that belongs to the kanji, in hiragana: た for た.べる.
+	base string
+	kun  bool
+	// ending is true for a kun'yomi that only ends a word, such as -び.
+	ending bool
+	// sounds are the ways that this reading can sound by itself, with what each one
+	// costs.
+	sounds map[string]int
+}
+
+// listedReadings returns the readings in the order of the file, the on'yomi first.
+func (k Kanji) listedReadings() []listedReading {
+	listed := make([]listedReading, 0, len(k.On)+len(k.Kun))
+	for _, on := range k.On {
+		base := cleanReading(on)
+		sounds := map[string]int{}
+		addCandidate(sounds, base, 0)
+		listed = append(listed, listedReading{base: base, sounds: sounds})
+	}
+	for _, kun := range k.Kun {
+		stem, ending, hasEnding := strings.Cut(cleanReading(kun), ".")
+		sounds := map[string]int{}
+		addCandidate(sounds, stem, 0)
+		if hasEnding {
+			whole := stem + ending
+			addCandidate(sounds, whole, 1)
+			for _, noun := range nounForms(whole) {
+				addCandidate(sounds, noun, 1)
+			}
+		}
+		listed = append(listed, listedReading{base: stem, kun: true, ending: strings.HasPrefix(kun, "-"), sounds: sounds})
+	}
+	return listed
 }
 
 // addCandidate keeps the lowest cost for each text. The kanji dictionary lists

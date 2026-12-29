@@ -5,6 +5,8 @@ import styles from './Page.module.css'
 type Props = {
   // The h1, and the start of the browser title.
   title: string
+  // The h1 when it needs more than plain text, such as Japanese marked as such.
+  heading?: ReactNode
   headingRef?: Ref<HTMLHeadingElement>
   // The id of text to read out with the h1 when it gets focus.
   headingDescribedBy?: string
@@ -16,7 +18,7 @@ type Props = {
 
 // Page is the frame of every page. Render it while loading too: when you change
 // page, focus moves to its h1.
-export function Page({ title, headingRef, headingDescribedBy, compact = false, children }: Props) {
+export function Page({ title, heading, headingRef, headingDescribedBy, compact = false, children }: Props) {
   // Not React's <title>: index.html already has one, and browsers read the first.
   useEffect(() => {
     document.title = `${title} · Tora`
@@ -25,7 +27,7 @@ export function Page({ title, headingRef, headingDescribedBy, compact = false, c
   return (
     <main id={MAIN_ID} className={compact ? styles.compact : undefined} tabIndex={-1}>
       <h1 className={styles.title} ref={headingRef} tabIndex={-1} aria-describedby={headingDescribedBy}>
-        {title}
+        {heading ?? title}
       </h1>
       {children}
     </main>

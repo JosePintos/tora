@@ -61,6 +61,13 @@ type ComplexityRoot struct {
 		State      func(childComplexity int) int
 	}
 
+	CardStories struct {
+		Card            func(childComplexity int) int
+		Kanji           func(childComplexity int) int
+		KanjiSourceDate func(childComplexity int) int
+		WordStory       func(childComplexity int) int
+	}
+
 	CardsByState struct {
 		Learning   func(childComplexity int) int
 		New        func(childComplexity int) int
@@ -118,15 +125,24 @@ type ComplexityRoot struct {
 		Reading func(childComplexity int) int
 	}
 
+	KanjiStories struct {
+		Kanji        func(childComplexity int) int
+		MeaningStory func(childComplexity int) int
+		Meanings     func(childComplexity int) int
+		Readings     func(childComplexity int) int
+	}
+
 	Mutation struct {
-		AnswerCard func(childComplexity int, input model.AnswerCardInput) int
-		CreateCard func(childComplexity int, input model.CreateCardInput) int
-		CreateDeck func(childComplexity int, input model.CreateDeckInput) int
-		DeleteCard func(childComplexity int, cardID string) int
-		Login      func(childComplexity int, input model.LoginInput) int
-		Register   func(childComplexity int, input model.RegisterInput) int
-		RenameDeck func(childComplexity int, input model.RenameDeckInput) int
-		UpdateCard func(childComplexity int, input model.UpdateCardInput) int
+		AnswerCard     func(childComplexity int, input model.AnswerCardInput) int
+		CreateCard     func(childComplexity int, input model.CreateCardInput) int
+		CreateDeck     func(childComplexity int, input model.CreateDeckInput) int
+		DeleteCard     func(childComplexity int, cardID string) int
+		Login          func(childComplexity int, input model.LoginInput) int
+		Register       func(childComplexity int, input model.RegisterInput) int
+		RenameDeck     func(childComplexity int, input model.RenameDeckInput) int
+		SaveKanjiStory func(childComplexity int, input model.SaveKanjiStoryInput) int
+		SaveWordStory  func(childComplexity int, input model.SaveWordStoryInput) int
+		UpdateCard     func(childComplexity int, input model.UpdateCardInput) int
 	}
 
 	PageInfo struct {
@@ -135,6 +151,7 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
+		CardStories      func(childComplexity int, cardID string) int
 		Cards            func(childComplexity int, deckID string) int
 		Decks            func(childComplexity int) int
 		DueCards         func(childComplexity int, first *int32, after *string) int
@@ -142,6 +159,12 @@ type ComplexityRoot struct {
 		NewCards         func(childComplexity int, first *int32, after *string) int
 		SearchDictionary func(childComplexity int, text string) int
 		StudyStats       func(childComplexity int) int
+	}
+
+	ReadingStory struct {
+		Reading func(childComplexity int) int
+		Sounds  func(childComplexity int) int
+		Story   func(childComplexity int) int
 	}
 
 	ScheduledCard struct {
@@ -192,6 +215,8 @@ type MutationResolver interface {
 	CreateDeck(ctx context.Context, input model.CreateDeckInput) (*model.Deck, error)
 	RenameDeck(ctx context.Context, input model.RenameDeckInput) (*model.Deck, error)
 	AnswerCard(ctx context.Context, input model.AnswerCardInput) (*model.CardSchedule, error)
+	SaveWordStory(ctx context.Context, input model.SaveWordStoryInput) (*string, error)
+	SaveKanjiStory(ctx context.Context, input model.SaveKanjiStoryInput) (*string, error)
 }
 type QueryResolver interface {
 	Health(ctx context.Context) (string, error)
@@ -201,6 +226,7 @@ type QueryResolver interface {
 	DueCards(ctx context.Context, first *int32, after *string) (*model.ScheduledCardConnection, error)
 	NewCards(ctx context.Context, first *int32, after *string) (*model.ScheduledCardConnection, error)
 	StudyStats(ctx context.Context) (*model.StudyStats, error)
+	CardStories(ctx context.Context, cardID string) (*model.CardStories, error)
 }
 type ScheduledCardResolver interface {
 	Card(ctx context.Context, obj *model.ScheduledCard) (*model.Card, error)
@@ -310,6 +336,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CardSchedule.State(childComplexity), true
+
+	case "CardStories.card":
+		if e.ComplexityRoot.CardStories.Card == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardStories.Card(childComplexity), true
+	case "CardStories.kanji":
+		if e.ComplexityRoot.CardStories.Kanji == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardStories.Kanji(childComplexity), true
+	case "CardStories.kanjiSourceDate":
+		if e.ComplexityRoot.CardStories.KanjiSourceDate == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardStories.KanjiSourceDate(childComplexity), true
+	case "CardStories.wordStory":
+		if e.ComplexityRoot.CardStories.WordStory == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CardStories.WordStory(childComplexity), true
 
 	case "CardsByState.learning":
 		if e.ComplexityRoot.CardsByState.Learning == nil {
@@ -517,6 +568,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.KanjiPart.Reading(childComplexity), true
 
+	case "KanjiStories.kanji":
+		if e.ComplexityRoot.KanjiStories.Kanji == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiStories.Kanji(childComplexity), true
+	case "KanjiStories.meaningStory":
+		if e.ComplexityRoot.KanjiStories.MeaningStory == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiStories.MeaningStory(childComplexity), true
+	case "KanjiStories.meanings":
+		if e.ComplexityRoot.KanjiStories.Meanings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiStories.Meanings(childComplexity), true
+	case "KanjiStories.readings":
+		if e.ComplexityRoot.KanjiStories.Readings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiStories.Readings(childComplexity), true
+
 	case "Mutation.answerCard":
 		if e.ComplexityRoot.Mutation.AnswerCard == nil {
 			break
@@ -594,6 +670,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RenameDeck(childComplexity, args["input"].(model.RenameDeckInput)), true
+	case "Mutation.saveKanjiStory":
+		if e.ComplexityRoot.Mutation.SaveKanjiStory == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_saveKanjiStory_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SaveKanjiStory(childComplexity, args["input"].(model.SaveKanjiStoryInput)), true
+	case "Mutation.saveWordStory":
+		if e.ComplexityRoot.Mutation.SaveWordStory == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_saveWordStory_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SaveWordStory(childComplexity, args["input"].(model.SaveWordStoryInput)), true
 	case "Mutation.updateCard":
 		if e.ComplexityRoot.Mutation.UpdateCard == nil {
 			break
@@ -619,6 +717,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PageInfo.HasNextPage(childComplexity), true
 
+	case "Query.cardStories":
+		if e.ComplexityRoot.Query.CardStories == nil {
+			break
+		}
+
+		args, err := ec.field_Query_cardStories_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.CardStories(childComplexity, args["cardId"].(string)), true
 	case "Query.cards":
 		if e.ComplexityRoot.Query.Cards == nil {
 			break
@@ -682,6 +791,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.StudyStats(childComplexity), true
+
+	case "ReadingStory.reading":
+		if e.ComplexityRoot.ReadingStory.Reading == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReadingStory.Reading(childComplexity), true
+	case "ReadingStory.sounds":
+		if e.ComplexityRoot.ReadingStory.Sounds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReadingStory.Sounds(childComplexity), true
+	case "ReadingStory.story":
+		if e.ComplexityRoot.ReadingStory.Story == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReadingStory.Story(childComplexity), true
 
 	case "ScheduledCard.card":
 		if e.ComplexityRoot.ScheduledCard.Card == nil {
@@ -794,6 +922,8 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("LoginInput", ec.unmarshalInputLoginInput),
 			graphql.NewInputUnmarshaler("RegisterInput", ec.unmarshalInputRegisterInput),
 			graphql.NewInputUnmarshaler("RenameDeckInput", ec.unmarshalInputRenameDeckInput),
+			graphql.NewInputUnmarshaler("SaveKanjiStoryInput", ec.unmarshalInputSaveKanjiStoryInput),
+			graphql.NewInputUnmarshaler("SaveWordStoryInput", ec.unmarshalInputSaveWordStoryInput),
 			graphql.NewInputUnmarshaler("UpdateCardInput", ec.unmarshalInputUpdateCardInput),
 		)
 	}
@@ -1200,6 +1330,65 @@ extend type Query {
     studyStats: StudyStats!
 }
 `, BuiltIn: false},
+	{Name: "../schema/story.graphqls", Input: `"The stories you can write on the page of one card."
+type CardStories {
+    card: Card!
+    "Null when there is none. Always null for a kanji card, which can't have one."
+    wordStory: String
+    "The kanji of the front, each one once, in order. Empty when it has more than 20."
+    kanji: [KanjiStories!]!
+    "The date of the kanji data (YYYY-MM-DD). Null when none is loaded."
+    kanjiSourceDate: String
+}
+
+type KanjiStories {
+    kanji: String!
+    "From the dictionary, the first three at most."
+    meanings: [String!]!
+    meaningStory: String
+    "Empty when Tora can't tell how the kanji sounds in the front."
+    readings: [ReadingStory!]!
+}
+
+type ReadingStory {
+    """
+    The reading that the story belongs to, in hiragana, such as かみ. From the dictionary, or the
+    sound itself if the dictionary doesn't list it.
+    """
+    reading: String!
+    "How it sounds in this front, such as がみ. Empty for a reading that the front doesn't use."
+    sounds: [String!]!
+    story: String
+}
+
+input SaveWordStoryInput {
+    cardId: ID!
+    "At most 1,000 characters. Empty, or only spaces: the story is removed."
+    story: String!
+}
+
+input SaveKanjiStoryInput {
+    "The card whose page you write on. The story is for all your cards with this kanji."
+    cardId: ID!
+    kanji: String!
+    "A reading as cardStories returns it. Left out or null: the story is about the meaning."
+    reading: String
+    "At most 1,000 characters. Empty, or only spaces: the story is removed."
+    story: String!
+}
+
+extend type Query {
+    "The stories of one of the authenticated user's cards, and of its kanji."
+    cardStories(cardId: ID!): CardStories!
+}
+
+extend type Mutation {
+    "Returns the story as it is stored now, or null if it was removed."
+    saveWordStory(input: SaveWordStoryInput!): String
+    "Returns the story as it is stored now, or null if it was removed."
+    saveKanjiStory(input: SaveKanjiStoryInput!): String
+}
+`, BuiltIn: false},
 	{Name: "../schema/user.graphqls", Input: `type User {
     id: ID!
     username: String!
@@ -1266,6 +1455,20 @@ func (ec *executionContext) childFields_CardSchedule(ctx context.Context, field 
 		return ec.fieldContext_CardSchedule_lastReview(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type CardSchedule", field.Name)
+}
+
+func (ec *executionContext) childFields_CardStories(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "card":
+		return ec.fieldContext_CardStories_card(ctx, field)
+	case "wordStory":
+		return ec.fieldContext_CardStories_wordStory(ctx, field)
+	case "kanji":
+		return ec.fieldContext_CardStories_kanji(ctx, field)
+	case "kanjiSourceDate":
+		return ec.fieldContext_CardStories_kanjiSourceDate(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CardStories", field.Name)
 }
 
 func (ec *executionContext) childFields_CardsByState(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -1382,6 +1585,20 @@ func (ec *executionContext) childFields_KanjiPart(ctx context.Context, field gra
 	return nil, fmt.Errorf("no field named %q was found under type KanjiPart", field.Name)
 }
 
+func (ec *executionContext) childFields_KanjiStories(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kanji":
+		return ec.fieldContext_KanjiStories_kanji(ctx, field)
+	case "meanings":
+		return ec.fieldContext_KanjiStories_meanings(ctx, field)
+	case "meaningStory":
+		return ec.fieldContext_KanjiStories_meaningStory(ctx, field)
+	case "readings":
+		return ec.fieldContext_KanjiStories_readings(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type KanjiStories", field.Name)
+}
+
 func (ec *executionContext) childFields_PageInfo(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "hasNextPage":
@@ -1390,6 +1607,18 @@ func (ec *executionContext) childFields_PageInfo(ctx context.Context, field grap
 		return ec.fieldContext_PageInfo_endCursor(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PageInfo", field.Name)
+}
+
+func (ec *executionContext) childFields_ReadingStory(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "reading":
+		return ec.fieldContext_ReadingStory_reading(ctx, field)
+	case "sounds":
+		return ec.fieldContext_ReadingStory_sounds(ctx, field)
+	case "story":
+		return ec.fieldContext_ReadingStory_story(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ReadingStory", field.Name)
 }
 
 func (ec *executionContext) childFields_ScheduledCard(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -1666,6 +1895,34 @@ func (ec *executionContext) field_Mutation_renameDeck_args(ctx context.Context, 
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_saveKanjiStory_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.SaveKanjiStoryInput, error) {
+			return ec.unmarshalNSaveKanjiStoryInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐSaveKanjiStoryInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_saveWordStory_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.SaveWordStoryInput, error) {
+			return ec.unmarshalNSaveWordStoryInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐSaveWordStoryInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateCard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -1691,6 +1948,20 @@ func (ec *executionContext) field_Query___type_args(ctx context.Context, rawArgs
 		return nil, err
 	}
 	args["name"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_cardStories_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "cardId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["cardId"] = arg0
 	return args, nil
 }
 
@@ -2160,6 +2431,116 @@ func (ec *executionContext) _CardSchedule_lastReview(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_CardSchedule_lastReview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("CardSchedule", field, false, false, "String")
+}
+
+func (ec *executionContext) _CardStories_card(ctx context.Context, field graphql.CollectedField, obj *model.CardStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardStories_card(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Card, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Card) graphql.Marshaler {
+			return ec.marshalNCard2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCard(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardStories_card(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CardStories",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Card(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CardStories_wordStory(ctx context.Context, field graphql.CollectedField, obj *model.CardStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardStories_wordStory(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WordStory, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CardStories_wordStory(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardStories", field, false, false, "String")
+}
+
+func (ec *executionContext) _CardStories_kanji(ctx context.Context, field graphql.CollectedField, obj *model.CardStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardStories_kanji(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kanji, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.KanjiStories) graphql.Marshaler {
+			return ec.marshalNKanjiStories2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStoriesᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CardStories_kanji(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CardStories",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_KanjiStories(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CardStories_kanjiSourceDate(ctx context.Context, field graphql.CollectedField, obj *model.CardStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CardStories_kanjiSourceDate(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.KanjiSourceDate, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CardStories_kanjiSourceDate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CardStories", field, false, false, "String")
 }
 
 func (ec *executionContext) _CardsByState_new(ctx context.Context, field graphql.CollectedField, obj *model.CardsByState) (ret graphql.Marshaler) {
@@ -2975,6 +3356,107 @@ func (ec *executionContext) fieldContext_KanjiPart_reading(_ context.Context, fi
 	return graphql.NewScalarFieldContext("KanjiPart", field, false, false, "String")
 }
 
+func (ec *executionContext) _KanjiStories_kanji(ctx context.Context, field graphql.CollectedField, obj *model.KanjiStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiStories_kanji(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kanji, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiStories_kanji(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("KanjiStories", field, false, false, "String")
+}
+
+func (ec *executionContext) _KanjiStories_meanings(ctx context.Context, field graphql.CollectedField, obj *model.KanjiStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiStories_meanings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Meanings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiStories_meanings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("KanjiStories", field, false, false, "String")
+}
+
+func (ec *executionContext) _KanjiStories_meaningStory(ctx context.Context, field graphql.CollectedField, obj *model.KanjiStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiStories_meaningStory(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MeaningStory, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiStories_meaningStory(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("KanjiStories", field, false, false, "String")
+}
+
+func (ec *executionContext) _KanjiStories_readings(ctx context.Context, field graphql.CollectedField, obj *model.KanjiStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiStories_readings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Readings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ReadingStory) graphql.Marshaler {
+			return ec.marshalNReadingStory2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐReadingStoryᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiStories_readings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KanjiStories",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ReadingStory(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_register(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3327,6 +3809,94 @@ func (ec *executionContext) fieldContext_Mutation_answerCard(ctx context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_saveWordStory(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_saveWordStory(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SaveWordStory(ctx, fc.Args["input"].(model.SaveWordStoryInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_saveWordStory(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_saveWordStory_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_saveKanjiStory(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_saveKanjiStory(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SaveKanjiStory(ctx, fc.Args["input"].(model.SaveKanjiStoryInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_saveKanjiStory(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_saveKanjiStory_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _PageInfo_hasNextPage(ctx context.Context, field graphql.CollectedField, obj *model.PageInfo) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3636,6 +4206,50 @@ func (ec *executionContext) fieldContext_Query_studyStats(_ context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_cardStories(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_cardStories(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().CardStories(ctx, fc.Args["cardId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CardStories) graphql.Marshaler {
+			return ec.marshalNCardStories2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardStories(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_cardStories(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CardStories(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_cardStories_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3710,6 +4324,75 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _ReadingStory_reading(ctx context.Context, field graphql.CollectedField, obj *model.ReadingStory) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReadingStory_reading(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reading, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReadingStory_reading(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReadingStory", field, false, false, "String")
+}
+
+func (ec *executionContext) _ReadingStory_sounds(ctx context.Context, field graphql.CollectedField, obj *model.ReadingStory) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReadingStory_sounds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Sounds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReadingStory_sounds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReadingStory", field, false, false, "String")
+}
+
+func (ec *executionContext) _ReadingStory_story(ctx context.Context, field graphql.CollectedField, obj *model.ReadingStory) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReadingStory_story(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Story, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ReadingStory_story(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReadingStory", field, false, false, "String")
 }
 
 func (ec *executionContext) _ScheduledCard_card(ctx context.Context, field graphql.CollectedField, obj *model.ScheduledCard) (ret graphql.Marshaler) {
@@ -5569,6 +6252,118 @@ func UnmarshalRenameDeckInput(ctx context.Context, raw any) (model.RenameDeckInp
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputSaveKanjiStoryInput(ctx context.Context, obj any) (model.SaveKanjiStoryInput, error) {
+	var it model.SaveKanjiStoryInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"cardId", "kanji", "reading", "story"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "cardId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("cardId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CardID = data
+		case "kanji":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kanji"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Kanji = data
+		case "reading":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("reading"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Reading = data
+		case "story":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("story"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Story = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalSaveKanjiStoryInput unmarshals raw into the SaveKanjiStoryInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalSaveKanjiStoryInput(ctx context.Context, raw any) (model.SaveKanjiStoryInput, error) {
+	var out model.SaveKanjiStoryInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "SaveKanjiStoryInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputSaveWordStoryInput(ctx context.Context, obj any) (model.SaveWordStoryInput, error) {
+	var it model.SaveWordStoryInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"cardId", "story"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "cardId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("cardId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.CardID = data
+		case "story":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("story"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Story = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalSaveWordStoryInput unmarshals raw into the SaveWordStoryInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalSaveWordStoryInput(ctx context.Context, raw any) (model.SaveWordStoryInput, error) {
+	var out model.SaveWordStoryInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "SaveWordStoryInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputUpdateCardInput(ctx context.Context, obj any) (model.UpdateCardInput, error) {
 	var it model.UpdateCardInput
 	if obj == nil {
@@ -5774,6 +6569,54 @@ func (ec *executionContext) _CardSchedule(ctx context.Context, sel ast.Selection
 			}
 		case "lastReview":
 			out.Values[i] = ec._CardSchedule_lastReview(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var cardStoriesImplementors = []string{"CardStories"}
+
+func (ec *executionContext) _CardStories(ctx context.Context, sel ast.SelectionSet, obj *model.CardStories) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, cardStoriesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CardStories")
+		case "card":
+			out.Values[i] = ec._CardStories_card(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "wordStory":
+			out.Values[i] = ec._CardStories_wordStory(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "kanji":
+			out.Values[i] = ec._CardStories_kanji(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kanjiSourceDate":
+			out.Values[i] = ec._CardStories_kanjiSourceDate(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -6185,6 +7028,54 @@ func (ec *executionContext) _KanjiPart(ctx context.Context, sel ast.SelectionSet
 	return out
 }
 
+var kanjiStoriesImplementors = []string{"KanjiStories"}
+
+func (ec *executionContext) _KanjiStories(ctx context.Context, sel ast.SelectionSet, obj *model.KanjiStories) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, kanjiStoriesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("KanjiStories")
+		case "kanji":
+			out.Values[i] = ec._KanjiStories_kanji(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "meanings":
+			out.Values[i] = ec._KanjiStories_meanings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "meaningStory":
+			out.Values[i] = ec._KanjiStories_meaningStory(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "readings":
+			out.Values[i] = ec._KanjiStories_readings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var mutationImplementors = []string{"Mutation"}
 
 func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -6258,6 +7149,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 				return ec._Mutation_answerCard(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "saveWordStory":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_saveWordStory(ctx, field)
+			})
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "saveKanjiStory":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_saveKanjiStory(ctx, field)
+			})
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -6376,6 +7281,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_studyStats(ctx, field)
 				})
+		case "cardStories":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_cardStories(ctx, field)
+				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -6389,6 +7300,49 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			})
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var readingStoryImplementors = []string{"ReadingStory"}
+
+func (ec *executionContext) _ReadingStory(ctx context.Context, sel ast.SelectionSet, obj *model.ReadingStory) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, readingStoryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ReadingStory")
+		case "reading":
+			out.Values[i] = ec._ReadingStory_reading(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sounds":
+			out.Values[i] = ec._ReadingStory_sounds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "story":
+			out.Values[i] = ec._ReadingStory_story(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -7059,6 +8013,14 @@ func (ec *executionContext) marshalNCardState2githubᚗcomᚋJosePintosᚋtora�
 	return v
 }
 
+func (ec *executionContext) marshalNCardStories2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardStories(ctx context.Context, sel ast.SelectionSet, v *model.CardStories) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "CardStories!")
+		return graphql.Null
+	}
+	return ec._CardStories(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNCardsByState2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐCardsByState(ctx context.Context, sel ast.SelectionSet, v *model.CardsByState) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "CardsByState!")
@@ -7280,6 +8242,30 @@ func (ec *executionContext) marshalNKanjiStatus2githubᚗcomᚋJosePintosᚋtora
 	return v
 }
 
+func (ec *executionContext) marshalNKanjiStories2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStoriesᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.KanjiStories) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNKanjiStories2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStories(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNKanjiStories2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐKanjiStories(ctx context.Context, sel ast.SelectionSet, v *model.KanjiStories) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "KanjiStories!")
+		return graphql.Null
+	}
+	return ec._KanjiStories(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNLoginInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐLoginInput(ctx context.Context, v any) (model.LoginInput, error) {
 	res, err := ec.unmarshalInputLoginInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -7303,6 +8289,30 @@ func (ec *executionContext) marshalNRating2githubᚗcomᚋJosePintosᚋtoraᚋap
 	return v
 }
 
+func (ec *executionContext) marshalNReadingStory2ᚕᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐReadingStoryᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ReadingStory) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNReadingStory2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐReadingStory(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNReadingStory2ᚖgithubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐReadingStory(ctx context.Context, sel ast.SelectionSet, v *model.ReadingStory) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ReadingStory!")
+		return graphql.Null
+	}
+	return ec._ReadingStory(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNRegisterInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRegisterInput(ctx context.Context, v any) (model.RegisterInput, error) {
 	res, err := ec.unmarshalInputRegisterInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -7310,6 +8320,16 @@ func (ec *executionContext) unmarshalNRegisterInput2githubᚗcomᚋJosePintosᚋ
 
 func (ec *executionContext) unmarshalNRenameDeckInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐRenameDeckInput(ctx context.Context, v any) (model.RenameDeckInput, error) {
 	res, err := ec.unmarshalInputRenameDeckInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNSaveKanjiStoryInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐSaveKanjiStoryInput(ctx context.Context, v any) (model.SaveKanjiStoryInput, error) {
+	res, err := ec.unmarshalInputSaveKanjiStoryInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNSaveWordStoryInput2githubᚗcomᚋJosePintosᚋtoraᚋappsᚋapiᚋinternalᚋinterfacesᚋgraphqlᚋmodelᚐSaveWordStoryInput(ctx context.Context, v any) (model.SaveWordStoryInput, error) {
+	res, err := ec.unmarshalInputSaveWordStoryInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 

@@ -3,11 +3,3 @@
   align-items: center;
   min-height: var(--target-size);
 }
-
-.loadError {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-s);
-  margin-bottom: var(--space-m);
-}

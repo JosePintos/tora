@@ -2,15 +2,13 @@ import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { isUnknownDeck, useCards, useCreateCard, type Card } from '../api/cards'
 import { useDecks } from '../api/decks'
-import { errorMessage } from '../api/graphql'
-import { Button } from '../components/Button'
-import fields from '../components/Field.module.css'
 import { Page } from '../layout/Page'
 import { useLatest } from '../useLatest'
 import { CardList } from './CardList'
 import { cardKeys, matches } from './cardSearch'
 import { DeckNotice, type Notice } from './DeckNotice'
 import styles from './DeckScreen.module.css'
+import { LoadError } from './LoadError'
 import { NewCardForm, type NewCardFormHandle } from './NewCardForm'
 import { NOT_FOUND_TITLE, NotFoundMessage } from './NotFoundScreen'
 import { RenameDeck } from './RenameDeck'
@@ -56,7 +54,13 @@ function Deck({ deckId }: { deckId: string }) {
     if (from.search) wordSearchRef.current?.clear()
     // With the search as it is now, not when you pressed Add card.
     const found = matches(cardKeys(card), latestWords.current)
-    setNotice({ action: 'Added', front: card.front, withKanji: from.withKanji, reason: found ? undefined : 'no-match' })
+    setNotice({
+      action: 'Added',
+      front: card.front,
+      storiesOf: card.id,
+      withKanji: from.withKanji,
+      reason: found ? undefined : 'no-match',
+    })
   }
 
   return (
@@ -127,16 +131,5 @@ function Deck({ deckId }: { deckId: string }) {
         </>
       )}
     </Page>
-  )
-}
-
-function LoadError({ title, error, onRetry }: { title: string; error: Error; onRetry: () => void }) {
-  return (
-    <div role="alert" className={styles.loadError}>
-      <p className={fields.error}>
-        {title}: {errorMessage(error)}
-      </p>
-      <Button onClick={onRetry}>Try again</Button>
-    </div>
   )
 }

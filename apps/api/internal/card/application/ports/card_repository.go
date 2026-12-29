@@ -48,4 +48,7 @@ type CardRepository interface {
 	// ListKanjiStatuses returns what the user has for each of the kanji. New ones
 	// are left out.
 	ListKanjiStatuses(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error)
+	// ListKanjiReadings returns how the kanji of a card sound in it, in the order of
+	// the front. A card that was typed by hand has none.
+	ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error)
 }

@@ -17,9 +17,9 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | `src/api/graphql.ts` | The only place that calls `fetch`; error codes and messages |
 | `src/api/session.ts` | The current token and why the last session ended. The only module that reads or writes the stored token |
 | `src/api/queryClient.ts` | Cache defaults, and the `refresh` helper |
-| `src/api/decks.ts`, `cards.ts`, `study.ts`, `dictionary.ts` | Queries, mutations, and what each change refreshes |
+| `src/api/decks.ts`, `cards.ts`, `study.ts`, `dictionary.ts`, `stories.ts` | Queries, mutations, and what each change refreshes |
 | `src/api/generated/` | Generated types. Never edit them by hand |
-| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers. `wordChoice.ts` has the pure rules of the dictionary search: what to send, and what goes on the card. `kanjiChoice.ts` has the ones for the kanji of a word |
+| `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers. `wordChoice.ts` has the pure rules of the dictionary search: what to send, and what goes on the card. `kanjiChoice.ts` has the ones for the kanji of a word, and `openStories.ts` the ones for the open text boxes of the Stories page |
 | `src/components/` | Shared pieces: `Button`, `ButtonLink` (a link that looks like a button), and `CardText` for the front, reading or back of a card |
 | `src/styles/tokens.css` | The Paper style's CSS variables, for light and dark |
 | `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
@@ -55,8 +55,9 @@ pnpm build    # typechecks the app and its tests, then bundles
 - The visual style is Paper, from [spec 0003](../../docs/specs/_root/0003-study-session/index.md). Use semantic HTML, CSS Modules and the variables in `tokens.css`, never a fixed colour. Text and controls must meet WCAG 2.2 AA in light and dark.
 - Show card text with `CardText`, which keeps line breaks and sets the font and language. It is inline, so give each text a block element of its own.
 - Shortcuts of a single key work only while focus is in their own area, never on the whole document. They ignore held keys, and any press with Ctrl, Alt or Meta.
+- A form with text areas gets its keys from `useSendKeys`: Ctrl+Enter or ⌘ Enter sends it, and Enter adds a line.
 - Ratings can't be undone. Send every one through `rate()` in `StudyCard`, which ignores presses for 300 ms after the answer shows and while an answer saves.
-- Keep a live region on the page from the start, and change only its text. One that arrives with its text is often not read.
+- Keep a live region on the page from the start, and change only its text. One that arrives with its text is often not read. When focus moves at the same moment, delay the text with `useAnnounced`.
 - Where a screen shows data from JMdict or KANJIDIC2, name its source with `Credit`. The licence requires it. Saved cards need none.
 - Mark Japanese text and inputs with `lang="ja"`. Use `role="alert"` for errors, `role="status"` for notices, and a real `<label>` for each input.
 

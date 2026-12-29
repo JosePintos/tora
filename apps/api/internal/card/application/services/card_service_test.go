@@ -31,6 +31,7 @@ type MockCardRepository struct {
 	ListForWordsFn      func(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
 	CountByEntryFn      func(context.Context) (map[int32]int, error)
 	ListKanjiStatusesFn func(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error)
+	ListKanjiReadingsFn func(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error)
 	// CreatedKanji is what the last Create got with its card.
 	CreatedKanji domain.WordKanji
 	CreateCalls  int
@@ -121,6 +122,13 @@ func (m *MockCardRepository) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]
 func (m *MockCardRepository) ListKanjiStatuses(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error) {
 	if m.ListKanjiStatusesFn != nil {
 		return m.ListKanjiStatusesFn(ctx, userID, kanji)
+	}
+	return nil, nil
+}
+
+func (m *MockCardRepository) ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error) {
+	if m.ListKanjiReadingsFn != nil {
+		return m.ListKanjiReadingsFn(ctx, cardID)
 	}
 	return nil, nil
 }

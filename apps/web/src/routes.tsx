@@ -16,6 +16,7 @@ import { AuthScreen } from './screens/AuthScreen'
 import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
 import { NotFoundScreen } from './screens/NotFoundScreen'
+import { StoriesScreen } from './screens/StoriesScreen'
 import { StudyScreen } from './screens/StudyScreen'
 import { TodayScreen } from './screens/TodayScreen'
 import { loadCardFont } from './styles/cardFont'
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <TodayScreen /> },
       { path: 'decks', element: <DecksScreen /> },
       { path: 'decks/:deckId', element: <DeckScreen /> },
+      { path: 'cards/:cardId/stories', element: <StoriesScreen /> },
       { path: 'study', element: <StudyScreen /> },
       { path: 'about', element: <AboutScreen /> },
       { path: '*', element: <NotFoundScreen /> },

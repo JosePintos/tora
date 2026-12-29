@@ -19,6 +19,10 @@ type DictionaryRepository interface {
 	// MissingEntries returns those of the ids that no entry has, in no particular
 	// order.
 	MissingEntries(ctx context.Context, ids []int32) ([]int32, error)
+	// FindKanji returns the date of the kanji data, or nil when none is loaded, and
+	// those of the kanji that the data has, by literal. Both come from one version of
+	// the data, also while a load runs.
+	FindKanji(ctx context.Context, literals []string) (sourceDate *time.Time, kanji map[string]domain.Kanji, err error)
 }
 
 // Found is the result of a search.

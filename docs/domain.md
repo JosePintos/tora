@@ -98,10 +98,10 @@ Planned for the milestone in [the scope](scope/_root/scope.md), and not built ye
 All three are optional:
 
 - **A kanji's meaning:** 間 is an interval.
-- **One reading of a kanji:** 間 as けん has its own story, apart from 間 as かん or あいだ.
+- **One reading of a kanji:** 間 as けん has its own story, apart from 間 as かん or あいだ. All the learner's words with that kanji and reading share it.
 - **A whole word:** why 世 and 間 together make 世間.
 
-A story belongs to the exact reading, not to "on'yomi" or "kun'yomi", because 間 has two common on'yomi. A word made only of kanji doesn't always use on'yomi either: 手紙 (てがみ) uses kun'yomi, and 場所 (ばしょ) mixes both. Some words, such as 今日 (きょう), can't be split by kanji, so they have only a story for the word. The app suggests the reading of each kanji, and the learner can correct it.
+A story belongs to the dictionary reading, not to the exact sound in one word: 紙 sounds like がみ in 手紙, and uses the story of かみ. Nor does it belong to "on'yomi" or "kun'yomi", because 間 has two common on'yomi. A word made only of kanji doesn't always use on'yomi either: 手紙 (てがみ) uses kun'yomi, and 場所 (ばしょ) mixes both. Some words, such as 今日 (きょう), can't be split by kanji, so they have a story for the word and for the meaning of each kanji, but none for a reading. The app suggests the reading of each kanji, and the learner can correct it when they add the word, not later.
 
 ### The learning path
 

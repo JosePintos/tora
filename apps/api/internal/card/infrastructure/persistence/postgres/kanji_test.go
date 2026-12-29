@@ -119,6 +119,15 @@ func TestCreate_KanjiBeforeTheWord(t *testing.T) {
 		t.Errorf("got %+v and %+v", cards[0], cards[2])
 	}
 
+	readings, err := test.repo.ListKanjiReadings(t.Context(), cards[2].ID)
+	want := []domain.KanjiReading{{Position: 0, Kanji: "世", Reading: "か"}, {Position: 1, Kanji: "間", Reading: "か"}}
+	if err != nil || !slices.Equal(readings, want) {
+		t.Errorf("ListKanjiReadings() = %v, %v, want %v", readings, err, want)
+	}
+	if readings, err := test.repo.ListKanjiReadings(t.Context(), cards[0].ID); err != nil || len(readings) != 0 {
+		t.Errorf("a kanji card has the readings %v, %v, want none", readings, err)
+	}
+
 	// The second word brings in only what is new.
 	test.save(t, "世界", created.Add(time.Minute), "")
 	test.assertFronts(t, "世", "間", "世間", "界", "世界")

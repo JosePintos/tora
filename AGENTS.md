@@ -48,7 +48,7 @@ This project exists so the owner grows as an engineer and does well in job inter
 
 ## Architecture (`apps/api`)
 
-DDD bounded contexts under `internal/` (`user`, `deck`, `card`, `dictionary`, `review`), each with `domain/`, `application/{commands,ports,services}` and `infrastructure/`. Dependencies point inward:
+DDD bounded contexts under `internal/` (`user`, `deck`, `card`, `dictionary`, `review`, `story`), each with `domain/`, `application/{commands,ports,services}` and `infrastructure/`. Dependencies point inward:
 
 - `domain/` holds entities, invariants and behaviour. It imports no other layer and knows nothing about GraphQL, PostgreSQL, sqlc or HTTP.
 - `application/services` holds use cases. Services depend on the domain and on interfaces in `application/ports`, never on concrete adapters.

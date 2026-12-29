@@ -49,6 +49,10 @@ func (m *mockDictionaryRepository) MissingEntries(context.Context, []int32) ([]i
 	return nil, nil
 }
 
+func (m *mockDictionaryRepository) FindKanji(context.Context, []string) (*time.Time, map[string]dictionarydomain.Kanji, error) {
+	return nil, nil, nil
+}
+
 func searchQuery(text string) string {
 	quoted, _ := json.Marshal(text)
 	return `{ searchDictionary(text: ` + string(quoted) + `) { ` + everyDictionaryField + ` } }`

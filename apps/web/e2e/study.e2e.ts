@@ -375,6 +375,104 @@ test('a learner finds a word, saves it with its kanji and studies them, with the
   })
 })
 
+// covers: spec 0011 AC-1, AC-2, AC-6, AC-9, AC-14, AC-19
+test('a learner writes stories with the keyboard on a phone, and finds one again in another word', async ({
+  page,
+  request,
+}) => {
+  const learner = await createLearner(request, {
+    name: 'Letters',
+    cards: [
+      { front: '世間', reading: 'せけん', back: 'society' },
+      { front: '世界', reading: 'せかい', back: 'the world' },
+    ],
+  })
+  await page.setViewportSize({ width: 375, height: 667 })
+  const box = (name: string) => page.getByRole('textbox', { name: `Story for ${name}` })
+
+  await test.step('open the stories of a card', async () => {
+    await page.goto('/decks')
+    await page.getByLabel('Username').fill(learner.username)
+    await page.getByLabel('Password').fill(learner.password)
+    await page.getByLabel('Password').press('Enter')
+    await page.getByRole('link', { name: 'Letters' }).click()
+    await expect(page.getByRole('heading', { name: 'Letters' })).toBeFocused()
+
+    await tabTo(page, page.getByRole('link', { name: 'Stories for 世間 (society)' }))
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Stories for 世間' })).toBeFocused()
+    // The date of the sample.
+    await expect(page.getByText(/^Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4\.0, \d{4}-\d\d-\d\d\.$/)).toBeVisible()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'stories, on a phone')
+  })
+
+  await test.step('write one for the word and one for a kanji', async () => {
+    for (const [name, story] of [
+      ['the word 世間', 'People between worlds.'],
+      ['世 as せ', 'Say it to the world.'],
+    ]) {
+      await tabTo(page, page.getByRole('button', { name: `Write a story for ${name}` }))
+      await page.keyboard.press('Enter')
+      await expect(box(name)).toBeFocused()
+      // The press that opened the box adds no line to it.
+      await expect(box(name)).toHaveValue('')
+      await page.keyboard.type(story)
+      await expectFitsPhone(page)
+      await checkAccessibility(page, `a story for ${name}, on a phone`)
+      await page.keyboard.press('Control+Enter')
+      await expect(page.getByRole('button', { name: `Edit the story for ${name}` })).toBeFocused()
+      await expect(page.getByText(story)).toBeVisible()
+    }
+    await expect(page.getByRole('status')).toHaveText('Saved.')
+  })
+
+  await test.step('leaving with changed text asks, and Escape stays', async () => {
+    await page.keyboard.press('Enter')
+    await expect(box('世 as せ')).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' More.')
+
+    await page.goBack()
+    const dialog = page.getByRole('dialog', { name: 'Leave without saving?' })
+    await expect(dialog.getByRole('button', { name: 'Stay' })).toBeFocused()
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'the leave dialog, on a phone')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(box('世 as せ')).toBeFocused()
+    await expect(box('世 as せ')).toHaveValue(/More\./)
+
+    // The browser's own question. Dismissing it cancels the reload.
+    const asked = page.waitForEvent('dialog')
+    const reload = page.evaluate(() => window.location.reload())
+    const question = await asked
+    expect(question.type()).toBe('beforeunload')
+    await question.dismiss()
+    await reload
+    await expect(box('世 as せ')).toHaveValue(/More\./)
+
+    await tabTo(page, page.getByRole('button', { name: 'Cancel' }))
+    await page.keyboard.press('Enter')
+  })
+
+  await test.step('both are there after a reload', async () => {
+    await page.reload()
+    await expect(page.getByText('People between worlds.')).toBeVisible()
+    await expect(page.getByText('Say it to the world.')).toBeVisible()
+  })
+
+  await test.step('the kanji story is in another word too, and the word story is not', async () => {
+    await tabTo(page, page.getByRole('link', { name: '← Back to the deck' }))
+    await page.keyboard.press('Enter')
+    await tabTo(page, page.getByRole('link', { name: 'Stories for 世界 (the world)' }))
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Stories for 世界' })).toBeFocused()
+    await expect(page.getByText('Say it to the world.')).toBeVisible()
+    await expect(page.getByText('People between worlds.')).toBeHidden()
+  })
+})
+
 // tabTo presses Tab until target has focus, as someone without a mouse does.
 async function tabTo(page: Page, target: Locator) {
   for (let presses = 0; presses < 30; presses++) {

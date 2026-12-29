@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"reflect"
 	"testing"
 
 	"github.com/JosePintos/tora/apps/api/internal/card/application/commands"
@@ -156,5 +157,47 @@ func TestKanjiStatuses_FailureIsPassedThrough(t *testing.T) {
 	// Without the error, every kanji would look new.
 	if got, err := service.KanjiStatuses(context.Background(), uuid.New(), []string{"世"}); got != nil || !errors.Is(err, errDatabase) {
 		t.Errorf("KanjiStatuses() = %v, %v, want %v", got, err, errDatabase)
+	}
+}
+
+// covers: spec 0011 AC-4, AC-15
+func TestGetOwnedWithKanji(t *testing.T) {
+	owner, deckID, cardID := uuid.New(), uuid.New(), uuid.New()
+	want := []domain.KanjiReading{{Position: 0, Kanji: "世", Reading: "せ"}}
+	calls := 0
+	service := newCardService(&MockCardRepository{
+		GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+			return &domain.Card{ID: cardID, DeckID: deckID, Front: "世"}, nil
+		},
+		ListKanjiReadingsFn: func(_ context.Context, id uuid.UUID) ([]domain.KanjiReading, error) {
+			calls++
+			if id != cardID {
+				t.Errorf("asked for card %v, want %v", id, cardID)
+			}
+			return want, nil
+		},
+	}, ownedBy(owner, deckID))
+
+	if _, _, err := service.GetOwnedWithKanji(context.Background(), uuid.New(), cardID); !errors.Is(err, ErrCardNotFound) || calls != 0 {
+		t.Errorf("another user: %v after %d reads, want %v before any", err, calls, ErrCardNotFound)
+	}
+	card, got, err := service.GetOwnedWithKanji(context.Background(), owner, cardID)
+	if err != nil || card.ID != cardID || !reflect.DeepEqual(got, want) {
+		t.Errorf("GetOwnedWithKanji() = %+v, %v, %v", card, got, err)
+	}
+}
+
+func TestGetOwnedWithKanji_Failure(t *testing.T) {
+	owner, deckID, errDatabase := uuid.New(), uuid.New(), errors.New("connection refused")
+	service := newCardService(&MockCardRepository{
+		GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+			return &domain.Card{DeckID: deckID, Front: "世"}, nil
+		},
+		ListKanjiReadingsFn: func(context.Context, uuid.UUID) ([]domain.KanjiReading, error) { return nil, errDatabase },
+	}, ownedBy(owner, deckID))
+
+	card, readings, err := service.GetOwnedWithKanji(context.Background(), owner, uuid.New())
+	if card != nil || readings != nil || !errors.Is(err, errDatabase) {
+		t.Errorf("GetOwnedWithKanji() = %+v, %v, %v, want only %v", card, readings, err, errDatabase)
 	}
 }

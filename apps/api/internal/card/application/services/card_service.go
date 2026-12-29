@@ -225,6 +225,21 @@ func (s *CardService) GetOwned(ctx context.Context, userID, cardID uuid.UUID) (*
 	return card, nil
 }
 
+// GetOwnedWithKanji is GetOwned, and also returns how the kanji of the card sound in
+// it, in the order of the front. A card that was typed by hand has none, and neither
+// does a kanji card.
+func (s *CardService) GetOwnedWithKanji(ctx context.Context, userID, cardID uuid.UUID) (*domain.Card, []domain.KanjiReading, error) {
+	card, err := s.GetOwned(ctx, userID, cardID)
+	if err != nil {
+		return nil, nil, err
+	}
+	readings, err := s.cardRepository.ListKanjiReadings(ctx, cardID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return card, readings, nil
+}
+
 // GetOwnedMany is the batch version of GetOwned: it returns the cards with the
 // given IDs, keyed by ID, checking ownership of all their decks at once. IDs
 // of cards that don't exist are left out of the map.

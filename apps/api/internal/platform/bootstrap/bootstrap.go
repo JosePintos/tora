@@ -17,6 +17,10 @@ import (
 	"github.com/JosePintos/tora/apps/api/internal/review/infrastructure/cardaccess"
 	"github.com/JosePintos/tora/apps/api/internal/review/infrastructure/fsrs"
 	reviewpostgres "github.com/JosePintos/tora/apps/api/internal/review/infrastructure/persistence/postgres"
+	storyservices "github.com/JosePintos/tora/apps/api/internal/story/application/services"
+	storycardaccess "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/cardaccess"
+	storydictionaryaccess "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/dictionaryaccess"
+	storypostgres "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/persistence/postgres"
 	"github.com/JosePintos/tora/apps/api/internal/user/application/ports"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/user/infrastructure/auth"
@@ -30,6 +34,7 @@ type Container struct {
 	CardService       *cardservices.CardService
 	DictionaryService *dictionaryservices.DictionaryService
 	ReviewService     *reviewservices.ReviewService
+	StoryService      *storyservices.StoryService
 	TokenProvider     ports.TokenProvider
 }
 
@@ -110,12 +115,22 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 		clock,
 	)
 
+	// Stories reach cards and the dictionary only through ports. Neither of the two
+	// knows about stories.
+	storyService := storyservices.NewStoryService(
+		storypostgres.New(queries),
+		storycardaccess.New(cardService),
+		storydictionaryaccess.New(dictionaryService),
+		clock,
+	)
+
 	return &Container{
 		UserService:       userService,
 		DeckService:       deckService,
 		CardService:       cardService,
 		DictionaryService: dictionaryService,
 		ReviewService:     reviewService,
+		StoryService:      storyService,
 		TokenProvider:     tokenProvider,
 	}
 }
