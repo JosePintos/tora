@@ -3,10 +3,22 @@ import { expect, type APIRequestContext } from '@playwright/test'
 
 export type Learner = { username: string; password: string }
 
+type Card = {
+  front: string
+  back: string
+  reading?: string
+  // A word from the sample dictionary, with kanji to learn before it.
+  dictionaryEntryId?: string
+  kanji?: { kanji: string; readings: string[]; choice: 'LEARN' | 'KNOWN'; meaning?: string }[]
+}
+
+// A story that is about the word, or about one reading of a kanji.
+type Story = { story: string; kanji?: string; reading?: string }
+
 // createLearner makes a new user with one deck, through the site's /query.
 export async function createLearner(
   request: APIRequestContext,
-  deck: { name: string; cards: { front: string; back: string; reading?: string }[] },
+  deck: { name: string; cards: (Card & { stories?: Story[] })[] },
 ): Promise<Learner> {
   const learner = { username: `browser-${randomUUID()}`, password: randomUUID() }
 
@@ -23,13 +35,18 @@ export async function createLearner(
     login.token,
   )
   // One after the other: new cards are studied oldest first.
-  for (const card of deck.cards) {
-    await send(
+  for (const { stories = [], ...card } of deck.cards) {
+    const { createCard } = await send<{ createCard: { id: string } }>(
       request,
       'mutation CreateCard($input: CreateCardInput!) { createCard(input: $input) { id } }',
       { deckId: createDeck.id, ...card },
       login.token,
     )
+    for (const story of stories) {
+      const [type, field] = story.kanji ? ['SaveKanjiStoryInput', 'saveKanjiStory'] : ['SaveWordStoryInput', 'saveWordStory']
+      const save = `mutation Save($input: ${type}!) { ${field}(input: $input) }`
+      await send(request, save, { cardId: createCard.id, ...story }, login.token)
+    }
   }
   return learner
 }
@@ -37,7 +54,7 @@ export async function createLearner(
 async function send<Data>(
   request: APIRequestContext,
   query: string,
-  input: Record<string, string>,
+  input: Record<string, unknown>,
   token?: string,
 ): Promise<Data> {
   const response = await request.post('/query', {
