@@ -1,7 +1,7 @@
 # 0011. Write your stories
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 
@@ -245,7 +245,7 @@ Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4.0, 2026-12-28.
 
 - **Headings**: `h1` for the page, `h2` for the word and for the kanji, `h3` for each kanji. A front without kanji has no kanji part. A kanji card has no word part, and says "in 世間" under its title.
 - **Each story** is text with **Edit**, or only **Write a story**. The full name of a button says what it is for: "Write a story for 紙 as かみ".
-- **Editing** opens a labelled text box with **Save** and **Cancel**, and the hint "Empty it to remove the story." The text box gets focus. Several can be open at once.
+- **Editing** opens a labelled text box with **Save** and **Cancel**, and the hint "At most 1,000 characters. Empty it to remove the story." The text box gets focus. Several can be open at once.
 - **After Save or Cancel**, focus goes back to the button of that story, unless you moved it elsewhere. If the reading left the page because you removed its story, focus goes to the heading of the kanji. A live region says "Saved." or "Removed.".
 - **Keys**: Ctrl+Enter or Cmd+Enter sends, Enter adds a line, and nothing sends while a Japanese keyboard composes. Take these rules from `CardForm`, moved to a shared place, not copied. A held Enter follows `ignoreHeldEnter`.
 - **While a save runs**, the text box is read only, **Save** and **Cancel** have `aria-disabled` and do nothing, and the keys don't send again. `CardForm` works the same way.
@@ -335,24 +335,24 @@ Browser test: write both kinds by keyboard, find the kanji story in another word
 The order follows Tracer Bullet: first one word story from the page to the database, then the kanji.
 
 **Slice 1: a story for a word**
-1. [ ] Add migration `000015` with both tables, and `stories.sql`, satisfies **AC-12**, **AC-17**
-2. [ ] Add the `story` context with the word story: text rules, ports, card adapter, repository and wiring, satisfies **AC-7**, **AC-12**, **AC-13**, **AC-15**, **AC-17**
-3. [ ] Add `cardStories` with `card` and `wordStory`, `saveWordStory`, the prices and the ownership tests, satisfies **AC-15**, **AC-16**
-4. [ ] Add the page with the word story, its editor, and the link in the card list, satisfies **AC-6**, **AC-10**, **AC-11**, **AC-12**
+1. [x] Add migration `000015` with both tables, and `stories.sql`, satisfies **AC-12**, **AC-17**
+2. [x] Add the `story` context with the word story: text rules, ports, card adapter, repository and wiring, satisfies **AC-7**, **AC-12**, **AC-13**, **AC-15**, **AC-17**
+3. [x] Add `cardStories` with `card` and `wordStory`, `saveWordStory`, the prices and the ownership tests, satisfies **AC-15**, **AC-16**
+4. [x] Add the page with the word story, its editor, and the link in the card list, satisfies **AC-6**, **AC-10**, **AC-11**, **AC-12**
 
 **Slice 2: stories for its kanji**
 
-5. [ ] Add `BaseReading`, with the table of real kanji, satisfies **AC-2**, **AC-3**
-6. [ ] Add `ExplainWord` and `GetOwnedWithKanji`, satisfies **AC-4**, **AC-5**, **AC-18**
-7. [ ] Add the kanji to `cardStories`, and `saveKanjiStory` with its rules, satisfies **AC-1**, **AC-2**, **AC-8**, **AC-16**, **AC-17**
-8. [ ] Show the kanji on the page, with meanings, the sound here, the line about sharing, and the credit, satisfies **AC-1**, **AC-2**, **AC-5**, **AC-8**, **AC-9**, **AC-10**, **AC-18**
+5. [x] Add `BaseReading`, with the table of real kanji, satisfies **AC-2**, **AC-3**
+6. [x] Add `ExplainWord` and `GetOwnedWithKanji`, satisfies **AC-4**, **AC-5**, **AC-18**
+7. [x] Add the kanji to `cardStories`, and `saveKanjiStory` with its rules, satisfies **AC-1**, **AC-2**, **AC-8**, **AC-16**, **AC-17**
+8. [x] Show the kanji on the page, with meanings, the sound here, the line about sharing, and the credit, satisfies **AC-1**, **AC-2**, **AC-5**, **AC-8**, **AC-9**, **AC-10**, **AC-18**
 
 **Slice 3: comfortable and proven**
 
-9. [ ] Ask before leaving with changed text, satisfies **AC-14**
-10. [ ] Add the link in the message after adding a card, satisfies **AC-6**
-11. [ ] Extend the browser test, satisfies **AC-1**, **AC-9**, **AC-19**
-12. [ ] Update `docs/domain.md` (a story belongs to the dictionary reading, not to the exact sound) and `docs/known-gaps.md` (you can't correct the reading of a kanji in a saved word, and "There are no stories" is no longer true), satisfies **AC-2**
+9. [x] Ask before leaving with changed text, satisfies **AC-14**
+10. [x] Add the link in the message after adding a card, satisfies **AC-6**
+11. [x] Extend the browser test, satisfies **AC-1**, **AC-9**, **AC-19**
+12. [x] Update `docs/domain.md` (a story belongs to the dictionary reading, not to the exact sound) and `docs/known-gaps.md` (you can't correct the reading of a kanji in a saved word, and "There are no stories" is no longer true), satisfies **AC-2**
 
 **Release**: an ordinary deploy. The migration only adds tables, so the API version before works with it. To go back, revert the code but keep the migration files, as in spec 0010.
 

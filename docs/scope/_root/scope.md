@@ -36,7 +36,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 17 | Look up and save a word | Word slice 1 | done |
 | 18 | Dictionary updates | Word slice 1 | done |
 | 19 | Kanji before words | Word slice 2 | done |
-| 20 | Write your stories | Word slice 3 | in-progress |
+| 20 | Write your stories | Word slice 3 | done |
 | 21 | Stories while you study | Word slice 3 | planned |
 | 22 | Words that share a kanji | Word slice 4 | planned |
 | 23 | The sentence where you met it | Word slice 4 | planned |
@@ -255,16 +255,16 @@ Learn the parts, then the word. Saving a word offers cards for its kanji, placed
 
 ## Word slice 3: Your stories
 
-### 20. Write your stories · in-progress
+### 20. Write your stories · done
 Write mnemonics where they belong: the meaning of a kanji, one reading of a kanji, or a whole word. Builds on feature 19.
-**Done when:** `間` can hold different stories for `けん`, `かん` and `あいだ`, and each word uses the right one; `食べる` uses the story for `食` as `た`; `今日` works with only a story for the word; every story is optional, and only you can see yours. spec [0011](../../specs/_root/0011-write-your-stories/index.md)
+**Done when:** `間` can hold different stories for `けん`, `かん` and `あいだ`, and each word uses the right one; `食べる` uses the story for `食` as `た`; `今日` works with only a story for the word; every story is optional, and only you can see yours. spec [0011](../../specs/_root/0011-write-your-stories/index.md) · code in `apps/api/internal/story/`, `apps/web/src/screens/StoriesScreen.tsx`
 - [x] Design it (spec): `/architect write your stories`
-- [ ] Build it: `/develop write your stories`
-  - [ ] Write a story for a word, from its page to the database (AC-6, AC-7, AC-10 to AC-13, AC-15 to AC-17)
-  - [ ] Write stories for its kanji, each under the right reading (AC-1 to AC-5, AC-8 to AC-10, AC-16 to AC-18)
-  - [ ] Ask before leaving, link from the message after adding a card, and prove it in the browser test (AC-1, AC-2, AC-6, AC-9, AC-14, AC-19)
-- [ ] Verify it: `/check verify write your stories`
-- [ ] Test it: `/test write your stories`
+- [x] Build it: `/develop write your stories`
+  - [x] Write a story for a word, from its page to the database (AC-6, AC-7, AC-10 to AC-13, AC-15 to AC-17)
+  - [x] Write stories for its kanji, each under the right reading (AC-1 to AC-5, AC-8 to AC-10, AC-16 to AC-18)
+  - [x] Ask before leaving, link from the message after adding a card, and prove it in the browser test (AC-1, AC-2, AC-6, AC-9, AC-14, AC-19)
+- [x] Verify it: `/check verify write your stories`
+- [x] Test it: `/test write your stories`
 
 ### 21. Stories while you study · needs a decision
 Show the right story at the right moment, so a kanji you know does not get in the way. Already decided: a kanji counts as learned when its schedule is in the `Review` state. Builds on feature 20.
