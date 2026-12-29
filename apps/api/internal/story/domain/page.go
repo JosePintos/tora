@@ -55,6 +55,8 @@ type Kanji struct {
 	Meanings     []string
 	MeaningStory string
 	Readings     []Reading
+	// Learned is false until AddLearned fills it in.
+	Learned bool
 }
 
 // Reading is one dictionary reading of a kanji, with its story.
@@ -65,6 +67,15 @@ type Reading struct {
 	// doesn't use.
 	Sounds []string
 	Story  string
+}
+
+// Literals returns the kanji of the page themselves, in order.
+func (p *Page) Literals() []string {
+	literals := make([]string, len(p.Kanji))
+	for i, kanji := range p.Kanji {
+		literals[i] = kanji.Literal
+	}
+	return literals
 }
 
 // AddStories puts each story in its place. Kanji cards also get the readings that have
@@ -79,6 +90,15 @@ func (p *Page) AddStories(card Card, stories map[Subject]string) {
 		if card.IsKanjiCard {
 			kanji.addOtherReadings(stories)
 		}
+	}
+}
+
+// AddLearned marks the kanji that the learner has learned. owned has the kanji that
+// aren't new to them, and inReview the kanji cards that are in the Review state.
+func (p *Page) AddLearned(owned map[string]OwnedKanji, inReview map[uuid.UUID]bool) {
+	for i := range p.Kanji {
+		kanji, ok := owned[p.Kanji[i].Literal]
+		p.Kanji[i].Learned = ok && kanji.isLearned(inReview)
 	}
 }
 

@@ -255,6 +255,8 @@ func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
 		`{ cardStories(cardId: "00000000-0000-0000-0000-000000000000") {
 			card { id deckId front back reading inWord } wordStory kanjiSourceDate
 			kanji { kanji meanings meaningStory readings { reading sounds story } } } }`,
+		`{ cardStories(cardId: "00000000-0000-0000-0000-000000000000") {
+			wordStory kanji { kanji learned meaningStory readings { reading sounds story } } } }`,
 	} {
 		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
 		if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {

@@ -17,4 +17,7 @@ var ErrCardNotFound = apperror.New(apperror.NotFound, "card not found")
 type CardAccess interface {
 	// Card returns one of the user's cards, or ErrCardNotFound.
 	Card(ctx context.Context, userID, cardID uuid.UUID) (domain.Card, error)
+	// LearnerKanji returns the kanji that the user has a card for or knows. The others
+	// are left out.
+	LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error)
 }

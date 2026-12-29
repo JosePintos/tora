@@ -173,6 +173,9 @@ type KanjiStories struct {
 	MeaningStory *string  `json:"meaningStory,omitempty"`
 	// Empty when Tora can't tell how the kanji sounds in the front.
 	Readings []*ReadingStory `json:"readings"`
+	// Whether the user has learned the kanji: its kanji card is in the REVIEW state, or they
+	// said that they know it. False for a kanji that never had a card.
+	Learned bool `json:"learned"`
 }
 
 type LoginInput struct {

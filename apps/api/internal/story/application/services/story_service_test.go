@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,8 +84,28 @@ func (f *fakeStories) checkUser(userID uuid.UUID) {
 }
 
 type mockCards struct {
-	calls  int
-	CardFn func(userID, cardID uuid.UUID) (domain.Card, error)
+	calls          int
+	learnerCalls   int
+	CardFn         func(userID, cardID uuid.UUID) (domain.Card, error)
+	LearnerKanjiFn func(userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error)
+}
+
+func (m *mockCards) LearnerKanji(_ context.Context, userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error) {
+	m.learnerCalls++
+	if m.LearnerKanjiFn != nil {
+		return m.LearnerKanjiFn(userID, kanji)
+	}
+	return nil, nil
+}
+
+type mockReviews struct {
+	calls      int
+	InReviewFn func(userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+}
+
+func (m *mockReviews) InReview(_ context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	m.calls++
+	return m.InReviewFn(userID, cardIDs)
 }
 
 func (m *mockCards) Card(_ context.Context, userID, cardID uuid.UUID) (domain.Card, error) {
@@ -103,6 +124,7 @@ func (m mockDictionary) Explain(_ context.Context, card domain.Card) (*domain.Pa
 type storyTest struct {
 	user, card uuid.UUID
 	cards      *mockCards
+	reviews    *mockReviews
 	stories    *fakeStories
 	service    *StoryService
 }
@@ -118,6 +140,7 @@ func newStoryTest(t *testing.T, card domain.Card, readings map[string][]domain.R
 		}
 		return card, nil
 	}}
+	test.reviews = &mockReviews{}
 	test.stories = &fakeStories{t: t, kanji: map[domain.Subject]string{}, wantUser: test.user}
 	dictionary := mockDictionary{ExplainFn: func(card domain.Card) (*domain.Page, error) {
 		page := &domain.Page{}
@@ -128,7 +151,7 @@ func newStoryTest(t *testing.T, card domain.Card, readings map[string][]domain.R
 		}
 		return page, nil
 	}}
-	test.service = NewStoryService(test.stories, test.cards, dictionary, fixedClock{})
+	test.service = NewStoryService(test.stories, test.cards, dictionary, test.reviews, fixedClock{})
 	return test
 }
 
@@ -321,8 +344,8 @@ func TestStories_AnotherUsersCard(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, err, ports.ErrCardNotFound)
 		}
 	}
-	if test.stories.calls != 0 {
-		t.Error("stories were read or written before the check")
+	if test.stories.calls+test.cards.learnerCalls+test.reviews.calls != 0 {
+		t.Error("something was read or written before the check")
 	}
 }
 
@@ -363,7 +386,7 @@ func TestStories_DictionaryFailure(t *testing.T) {
 	errDictionary := errors.New("connection refused")
 	test := tegami(t)
 	broken := mockDictionary{ExplainFn: func(domain.Card) (*domain.Page, error) { return nil, errDictionary }}
-	test.service = NewStoryService(test.stories, test.cards, broken, fixedClock{})
+	test.service = NewStoryService(test.stories, test.cards, broken, test.reviews, fixedClock{})
 
 	if page, err := test.service.Page(context.Background(), test.user, test.card); page != nil || !errors.Is(err, errDictionary) {
 		t.Errorf("Page() = %+v, %v, want %v", page, err, errDictionary)
@@ -376,5 +399,136 @@ func TestStories_DictionaryFailure(t *testing.T) {
 	}
 	if _, err := test.saveKanji("紙", nil, ""); err != nil {
 		t.Errorf("remove a kanji story: %v", err)
+	}
+}
+
+// covers: spec 0012 AC-6, AC-8, AC-15
+func TestPage_Learned(t *testing.T) {
+	cardID := uuid.New()
+	withCard := map[string]domain.OwnedKanji{"手": {}, "紙": {CardID: &cardID}}
+	for _, tt := range []struct {
+		name        string
+		owned       map[string]domain.OwnedKanji
+		inReview    map[uuid.UUID]bool
+		reviewCalls int
+		want        [2]bool
+	}{
+		{"nothing yet", nil, nil, 0, [2]bool{}},
+		{"known, without a kanji card", map[string]domain.OwnedKanji{"手": {}}, nil, 0, [2]bool{true, false}},
+		{"a card in review", withCard, map[uuid.UUID]bool{cardID: true}, 1, [2]bool{true, true}},
+		{"a card that isn't", withCard, nil, 1, [2]bool{true, false}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			test := tegami(t)
+			test.cards.LearnerKanjiFn = func(userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error) {
+				if userID != test.user || !slices.Equal(kanji, []string{"手", "紙"}) {
+					t.Errorf("asked for %v of %v", kanji, userID)
+				}
+				return tt.owned, nil
+			}
+			test.reviews.InReviewFn = func(userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+				if userID != test.user || !slices.Equal(cardIDs, []uuid.UUID{cardID}) {
+					t.Errorf("asked for the cards %v of %v", cardIDs, userID)
+				}
+				return tt.inReview, nil
+			}
+			page := test.page(t)
+			if got := [2]bool{page.Kanji[0].Learned, page.Kanji[1].Learned}; got != tt.want {
+				t.Errorf("learned = %v, want %v", got, tt.want)
+			}
+			if test.reviews.calls != tt.reviewCalls {
+				t.Errorf("asked for reviews %d times, want %d", test.reviews.calls, tt.reviewCalls)
+			}
+		})
+	}
+}
+
+// A word can have several kanji cards. All are asked for at once, and each decides only
+// about its own kanji.
+//
+// covers: spec 0012 AC-6, AC-8
+func TestPage_Learned_SeveralKanjiCards(t *testing.T) {
+	forgotten, inReview := uuid.New(), uuid.New()
+	test := tegami(t)
+	test.cards.LearnerKanjiFn = func(uuid.UUID, []string) (map[string]domain.OwnedKanji, error) {
+		return map[string]domain.OwnedKanji{"手": {CardID: &forgotten}, "紙": {CardID: &inReview}}, nil
+	}
+	test.reviews.InReviewFn = func(_ uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+		if len(cardIDs) != 2 || !slices.Contains(cardIDs, forgotten) || !slices.Contains(cardIDs, inReview) {
+			t.Errorf("asked for the cards %v, want %v and %v", cardIDs, forgotten, inReview)
+		}
+		return map[uuid.UUID]bool{inReview: true}, nil
+	}
+
+	page := test.page(t)
+
+	if hand, paper := page.Kanji[0].Learned, page.Kanji[1].Learned; hand || !paper {
+		t.Errorf("learned: 手 = %v, 紙 = %v, want only 紙", hand, paper)
+	}
+	if test.reviews.calls != 1 {
+		t.Errorf("asked for reviews %d times, want 1", test.reviews.calls)
+	}
+}
+
+// A kanji card follows the same rule for its own stories.
+//
+// covers: spec 0012 AC-6
+func TestPage_Learned_OnTheKanjiCardItself(t *testing.T) {
+	for name, learned := range map[string]bool{"in review": true, "not in review": false} {
+		t.Run(name, func(t *testing.T) {
+			test := newStoryTest(t, domain.Card{Front: "間", Reading: "けん", IsKanjiCard: true},
+				map[string][]domain.Reading{"間": {{Base: "けん", Sounds: []string{"けん"}}}})
+			test.cards.LearnerKanjiFn = func(uuid.UUID, []string) (map[string]domain.OwnedKanji, error) {
+				return map[string]domain.OwnedKanji{"間": {CardID: &test.card}}, nil
+			}
+			test.reviews.InReviewFn = func(uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+				return map[uuid.UUID]bool{test.card: learned}, nil
+			}
+			if got := test.page(t).Kanji[0].Learned; got != learned {
+				t.Errorf("Learned = %v, want %v", got, learned)
+			}
+		})
+	}
+}
+
+// Only the page needs to know what is learned, and only for a front with kanji.
+//
+// covers: spec 0012 AC-6
+func TestLearned_NotAskedWithoutNeed(t *testing.T) {
+	kana := newStoryTest(t, domain.Card{Front: "カップ"}, nil)
+	kana.page(t)
+	saving := tegami(t)
+	if _, err := saving.saveKanji("紙", nil, "threads"); err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]*storyTest{"a front without kanji": kana, "saving a story": saving} {
+		if test.cards.learnerCalls+test.reviews.calls != 0 {
+			t.Errorf("%s asked what is learned", name)
+		}
+	}
+}
+
+// A guess would hide stories, or show them, for the wrong reason.
+func TestPage_LearnedFails(t *testing.T) {
+	errDatabase := errors.New("connection refused")
+	cardID := uuid.New()
+	for name, breakIt := range map[string]func(*storyTest){
+		"the kanji": func(test *storyTest) {
+			test.cards.LearnerKanjiFn = func(uuid.UUID, []string) (map[string]domain.OwnedKanji, error) { return nil, errDatabase }
+		},
+		"the reviews": func(test *storyTest) {
+			test.cards.LearnerKanjiFn = func(uuid.UUID, []string) (map[string]domain.OwnedKanji, error) {
+				return map[string]domain.OwnedKanji{"紙": {CardID: &cardID}}, nil
+			}
+			test.reviews.InReviewFn = func(uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) { return nil, errDatabase }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test := tegami(t)
+			breakIt(test)
+			if page, err := test.service.Page(context.Background(), test.user, test.card); page != nil || !errors.Is(err, errDatabase) {
+				t.Errorf("Page() = %+v, %v, want %v", page, err, errDatabase)
+			}
+		})
 	}
 }

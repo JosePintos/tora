@@ -127,6 +127,7 @@ type ComplexityRoot struct {
 
 	KanjiStories struct {
 		Kanji        func(childComplexity int) int
+		Learned      func(childComplexity int) int
 		MeaningStory func(childComplexity int) int
 		Meanings     func(childComplexity int) int
 		Readings     func(childComplexity int) int
@@ -574,6 +575,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.KanjiStories.Kanji(childComplexity), true
+	case "KanjiStories.learned":
+		if e.ComplexityRoot.KanjiStories.Learned == nil {
+			break
+		}
+
+		return e.ComplexityRoot.KanjiStories.Learned(childComplexity), true
 	case "KanjiStories.meaningStory":
 		if e.ComplexityRoot.KanjiStories.MeaningStory == nil {
 			break
@@ -1348,6 +1355,11 @@ type KanjiStories {
     meaningStory: String
     "Empty when Tora can't tell how the kanji sounds in the front."
     readings: [ReadingStory!]!
+    """
+    Whether the user has learned the kanji: its kanji card is in the REVIEW state, or they
+    said that they know it. False for a kanji that never had a card.
+    """
+    learned: Boolean!
 }
 
 type ReadingStory {
@@ -1595,6 +1607,8 @@ func (ec *executionContext) childFields_KanjiStories(ctx context.Context, field 
 		return ec.fieldContext_KanjiStories_meaningStory(ctx, field)
 	case "readings":
 		return ec.fieldContext_KanjiStories_readings(ctx, field)
+	case "learned":
+		return ec.fieldContext_KanjiStories_learned(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type KanjiStories", field.Name)
 }
@@ -3455,6 +3469,29 @@ func (ec *executionContext) fieldContext_KanjiStories_readings(_ context.Context
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _KanjiStories_learned(ctx context.Context, field graphql.CollectedField, obj *model.KanjiStories) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_KanjiStories_learned(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Learned, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_KanjiStories_learned(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("KanjiStories", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _Mutation_register(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -7056,6 +7093,11 @@ func (ec *executionContext) _KanjiStories(ctx context.Context, sel ast.Selection
 			}
 		case "readings":
 			out.Values[i] = ec._KanjiStories_readings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "learned":
+			out.Values[i] = ec._KanjiStories_learned(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
