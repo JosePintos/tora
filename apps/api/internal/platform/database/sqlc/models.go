@@ -40,6 +40,12 @@ type CardSchedule struct {
 	LastReview pgtype.Timestamptz
 }
 
+type CardStory struct {
+	CardID    pgtype.UUID
+	Story     string
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Deck struct {
 	ID        pgtype.UUID
 	OwnerID   pgtype.UUID
@@ -75,6 +81,14 @@ type DictionaryTerm struct {
 	EntryID int32
 	Term    string
 	Common  bool
+}
+
+type KanjiStory struct {
+	UserID    pgtype.UUID
+	Kanji     string
+	Reading   string
+	Story     string
+	UpdatedAt pgtype.Timestamptz
 }
 
 type LearnerKanji struct {
