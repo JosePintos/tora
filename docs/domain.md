@@ -107,7 +107,7 @@ A story belongs to the dictionary reading, not to the exact sound in one word: �
 
 - Kanji come first. Saving 世間 offers cards for 世 and 間, placed before it. The learner can skip a kanji they know.
 - Nothing is locked. The word can be studied before its kanji are learned.
-- The answer of a word shows the word's story first. The story of a kanji shows too until that kanji is learned (its schedule is in the `Review` state). After that it is hidden, and one tap shows it. If the learner forgets the kanji, its story shows again.
+- The answer of a word shows the word's story first. The story of a kanji shows too until that kanji is learned: its card's schedule is in the `Review` state, or the learner said that they know it. After that it is hidden, and one press shows all the hidden stories of the word. If the learner forgets the kanji, its story shows again.
 
 ## Initial Database Model
 
