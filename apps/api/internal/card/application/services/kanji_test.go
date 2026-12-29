@@ -160,6 +160,37 @@ func TestKanjiStatuses_FailureIsPassedThrough(t *testing.T) {
 	}
 }
 
+// covers: spec 0012 AC-6, AC-15
+func TestLearnerKanji(t *testing.T) {
+	user, cardID, calls := uuid.New(), uuid.New(), 0
+	errDatabase := errors.New("connection refused")
+	var fail error
+	service := newCardService(&MockCardRepository{
+		ListLearnerKanjiFn: func(_ context.Context, userID uuid.UUID, _ []string) (map[string]domain.LearnerKanji, error) {
+			calls++
+			if userID != user {
+				t.Errorf("asked for user %v, want %v", userID, user)
+			}
+			if fail != nil {
+				return nil, fail
+			}
+			return map[string]domain.LearnerKanji{"世": {CardID: &cardID}, "間": {}}, nil
+		},
+	}, nil)
+
+	if got, err := service.LearnerKanji(context.Background(), user, nil); err != nil || len(got) != 0 || calls != 0 {
+		t.Errorf("without kanji: %v, %v after %d calls, want nothing and no call", got, err, calls)
+	}
+	want := map[string]domain.LearnerKanji{"世": {CardID: &cardID}, "間": {}}
+	if got, err := service.LearnerKanji(context.Background(), user, []string{"世", "間", "界"}); err != nil || !maps.Equal(got, want) {
+		t.Errorf("LearnerKanji() = %v, %v, want %v", got, err, want)
+	}
+	fail = errDatabase
+	if _, err := service.LearnerKanji(context.Background(), user, []string{"世"}); !errors.Is(err, errDatabase) {
+		t.Errorf("LearnerKanji() = %v, want %v", err, errDatabase)
+	}
+}
+
 // covers: spec 0011 AC-4, AC-15
 func TestGetOwnedWithKanji(t *testing.T) {
 	owner, deckID, cardID := uuid.New(), uuid.New(), uuid.New()

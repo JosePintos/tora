@@ -1,5 +1,5 @@
-/* The bar of buttons on Study covers the space above it, so keep the margin at
-   least as big as that bar's negative one. */
+/* In a low window, the bar of buttons on Study covers the space above the footer, so
+   keep the margin at least as big as that bar's negative one. */
 .footer {
   margin-top: var(--space-m);
   border-top: 1px solid var(--color-border);

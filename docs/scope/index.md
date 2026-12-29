@@ -4,4 +4,4 @@ Where the plan for each part of this repo lives.
 
 | Workspace | Scope | Progress |
 |---|---|---|
-| Repo wide (`apps/api` and `apps/web`) | [Tora MVP](_root/scope.md) | 17 of 21 planned features done, 6 existing |
+| Repo wide (`apps/api` and `apps/web`) | [Tora MVP](_root/scope.md) | 19 of 21 planned features done, 6 existing |

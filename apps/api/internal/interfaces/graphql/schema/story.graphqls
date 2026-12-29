@@ -16,6 +16,11 @@ type KanjiStories {
     meaningStory: String
     "Empty when Tora can't tell how the kanji sounds in the front."
     readings: [ReadingStory!]!
+    """
+    Whether the user has learned the kanji: its kanji card is in the REVIEW state, or they
+    said that they know it. False for a kanji that never had a card.
+    """
+    learned: Boolean!
 }
 
 type ReadingStory {

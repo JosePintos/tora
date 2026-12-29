@@ -4,7 +4,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { describe, expect, it, vi } from 'vitest'
 import { routes } from './routes'
-import { apiError, count, deferred, mockApi, studyStats, type Operation, type Reply } from './test/api'
+import { apiError, count, deferred, mockApi, studyStats, studyStories, type Operation, type Reply } from './test/api'
 import { renderApp } from './test/app'
 
 const EXPIRED = 'Your session has expired. Please sign in again.'
@@ -24,6 +24,7 @@ function api(overrides: Record<string, () => Reply | Promise<Reply>> = {}): Oper
     Cards: () => ({ data: { cards: [] } }),
     StudyQueue: () => queue,
     StudyStats: () => studyStats(3, 17, 4),
+    StudyStories: () => studyStories(),
     Login: () => ({ data: { login: { token: 'new-token' } } }),
     ...overrides,
   }

@@ -14,6 +14,7 @@ type StoryService struct {
 	repository       ports.StoryRepository
 	cardAccess       ports.CardAccess
 	dictionaryAccess ports.DictionaryAccess
+	reviewAccess     ports.ReviewAccess
 	clock            ports.Clock
 }
 
@@ -21,18 +22,21 @@ func NewStoryService(
 	repository ports.StoryRepository,
 	cardAccess ports.CardAccess,
 	dictionaryAccess ports.DictionaryAccess,
+	reviewAccess ports.ReviewAccess,
 	clock ports.Clock,
 ) *StoryService {
 	return &StoryService{
 		repository:       repository,
 		cardAccess:       cardAccess,
 		dictionaryAccess: dictionaryAccess,
+		reviewAccess:     reviewAccess,
 		clock:            clock,
 	}
 }
 
 // Page returns the stories that the user can write on the page of a card, with the ones
-// that they have. It returns ports.ErrCardNotFound if the card is missing or not theirs.
+// that they have, and which of its kanji they have learned. It returns
+// ports.ErrCardNotFound if the card is missing or not theirs.
 func (s *StoryService) Page(ctx context.Context, userID, cardID uuid.UUID) (*domain.Page, error) {
 	card, err := s.cardAccess.Card(ctx, userID, cardID)
 	if err != nil {
@@ -40,6 +44,9 @@ func (s *StoryService) Page(ctx context.Context, userID, cardID uuid.UUID) (*dom
 	}
 	page, err := s.kanjiPage(ctx, userID, card)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.addLearned(ctx, userID, page); err != nil {
 		return nil, err
 	}
 	if card.IsKanjiCard {
@@ -52,6 +59,32 @@ func (s *StoryService) Page(ctx context.Context, userID, cardID uuid.UUID) (*dom
 	return page, nil
 }
 
+// addLearned isn't part of kanjiPage, because saving a story doesn't need it.
+func (s *StoryService) addLearned(ctx context.Context, userID uuid.UUID, page *domain.Page) error {
+	if len(page.Kanji) == 0 {
+		return nil
+	}
+	owned, err := s.cardAccess.LearnerKanji(ctx, userID, page.Literals())
+	if err != nil {
+		return err
+	}
+	var cardIDs []uuid.UUID
+	for _, kanji := range owned {
+		if kanji.CardID != nil {
+			cardIDs = append(cardIDs, *kanji.CardID)
+		}
+	}
+	var inReview map[uuid.UUID]bool
+	if len(cardIDs) > 0 {
+		inReview, err = s.reviewAccess.InReview(ctx, userID, cardIDs)
+		if err != nil {
+			return err
+		}
+	}
+	page.AddLearned(owned, inReview)
+	return nil
+}
+
 // kanjiPage returns the page without the story of the word.
 func (s *StoryService) kanjiPage(ctx context.Context, userID uuid.UUID, card domain.Card) (*domain.Page, error) {
 	page, err := s.dictionaryAccess.Explain(ctx, card)
@@ -61,11 +94,7 @@ func (s *StoryService) kanjiPage(ctx context.Context, userID uuid.UUID, card dom
 	if len(page.Kanji) == 0 {
 		return page, nil
 	}
-	literals := make([]string, len(page.Kanji))
-	for i, kanji := range page.Kanji {
-		literals[i] = kanji.Literal
-	}
-	stories, err := s.repository.KanjiStories(ctx, userID, literals)
+	stories, err := s.repository.KanjiStories(ctx, userID, page.Literals())
 	if err != nil {
 		return nil, err
 	}

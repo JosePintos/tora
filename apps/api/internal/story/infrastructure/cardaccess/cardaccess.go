@@ -17,6 +17,7 @@ import (
 // Cards is the part of the card service this adapter uses.
 type Cards interface {
 	GetOwnedWithKanji(ctx context.Context, userID, cardID uuid.UUID) (*carddomain.Card, []carddomain.KanjiReading, error)
+	LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]carddomain.LearnerKanji, error)
 }
 
 type Adapter struct {
@@ -46,6 +47,18 @@ func (a *Adapter) Card(ctx context.Context, userID, cardID uuid.UUID) (domain.Ca
 		IsKanjiCard: card.IsKanjiCard(),
 		Sounds:      sounds,
 	}, nil
+}
+
+func (a *Adapter) LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error) {
+	learner, err := a.cards.LearnerKanji(ctx, userID, kanji)
+	if err != nil {
+		return nil, err
+	}
+	owned := make(map[string]domain.OwnedKanji, len(learner))
+	for literal, own := range learner {
+		owned[literal] = domain.OwnedKanji{CardID: own.CardID}
+	}
+	return owned, nil
 }
 
 var _ ports.CardAccess = (*Adapter)(nil)

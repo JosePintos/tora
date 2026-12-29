@@ -72,7 +72,7 @@ const SearchKanjiEstimate = 10
 const KanjiInputCost = 10
 
 // StoriesCost is the fixed price of `cardStories`, `saveWordStory` and
-// `saveKanjiStory`, on top of their fields. Each one runs up to about ten small
+// `saveKanjiStory`, on top of their fields. Each one runs up to about twelve small
 // queries, and matches a reading of up to 1,000 kana. Priced like ordinary fields,
 // about 500 aliased copies would fit in one request; at this price ten do.
 const StoriesCost = 100

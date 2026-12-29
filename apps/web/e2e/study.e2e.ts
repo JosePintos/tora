@@ -84,6 +84,8 @@ test('a learner signs in, studies two cards with the keyboard and sees the summa
 
   await test.step('summary', async () => {
     await expect(page.getByRole('heading', { name: 'Session summary' })).toBeFocused()
+    // Below the window only while a card shows.
+    await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
     await expect(page.getByText('2 answers', { exact: true })).toBeVisible()
     await expectTally(page, { Again: 0, Hard: 0, Good: 1, Easy: 1 })
     // When it comes back is up to the API, and time passes.
@@ -472,6 +474,171 @@ test('a learner writes stories with the keyboard on a phone, and finds one again
     await expect(page.getByText('People between worlds.')).toBeHidden()
   })
 })
+
+// covers: spec 0012 AC-1, AC-7, AC-9 to AC-12, AC-17
+test('stories help while a kanji is new and step aside once it is learned, with the keyboard on a phone', async ({
+  page,
+  request,
+}) => {
+  // As long as a story can be, and without spaces after the start.
+  const story = 'Say it to the world. '.padEnd(1000, 'W')
+  const learner = await createLearner(request, {
+    name: 'Worlds',
+    cards: [
+      { front: '世間', reading: 'せけん', back: 'society', stories: [{ kanji: '世', reading: 'せ', story }] },
+      {
+        front: '世界',
+        reading: 'せかい',
+        back: 'the world',
+        dictionaryEntryId: '1373860',
+        kanji: [
+          { kanji: '世', readings: ['せ'], choice: 'LEARN', meaning: 'generation; world' },
+          { kanji: '界', readings: ['かい'], choice: 'LEARN', meaning: 'world' },
+        ],
+      },
+    ],
+  })
+  await page.setViewportSize({ width: 375, height: 667 })
+  const stories = page.getByRole('region', { name: 'Your stories' })
+  const good = page.getByRole('button', { name: 'Good' })
+  // Where it is in the window.
+  const goodAt = async () => (await good.boundingBox())!.y
+  const show = page.getByRole('button', { name: 'Show kanji stories' })
+  const hide = page.getByRole('button', { name: 'Hide kanji stories' })
+
+  await test.step('stories that arrive after the answer move nothing', async () => {
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/query', async (route) => {
+      if (route.request().postData()?.includes('query StudyStories')) await released
+      await route.continue()
+    })
+
+    await page.goto('/study')
+    await page.getByLabel('Username').fill(learner.username)
+    await page.getByLabel('Password').fill(learner.password)
+    await page.getByLabel('Password').press('Enter')
+    await expectFront(page, '世間')
+    await showAnswer(page, 'せけん society')
+    await expect(stories).toHaveCount(0)
+    const before = await goodAt()
+    await expect(good).toBeInViewport({ ratio: 1 })
+
+    release()
+    await expect(stories.getByText(story)).toBeVisible()
+    expect(await goodAt(), 'the rating buttons moved').toBe(before)
+    await page.unroute('**/query')
+  })
+
+  await test.step('世 is not learned, so its story shows', async () => {
+    await expect(stories.getByText('世 せ', { exact: true })).toBeVisible()
+    await expect(show).toHaveCount(0)
+    await expect(page.getByRole('status').filter({ hasText: 'Stories below the answer.' })).toHaveCount(1)
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'an answer with a long story, on a phone')
+    await rate(page, '3')
+  })
+
+  await test.step('learn 世, and go past 界', async () => {
+    await expectFront(page, '世 in 世界')
+    await expect(page.getByText(story)).toHaveCount(0)
+    await page.keyboard.press('Space')
+    await expect(stories.getByText(story)).toBeVisible()
+    await rate(page, '4')
+
+    await expectFront(page, '界 in 世界')
+    await page.keyboard.press('Space')
+    await expect(good).toBeVisible()
+    await rate(page, '4')
+  })
+
+  await test.step('世界 hides the story of 世, and S shows and hides it', async () => {
+    await expectFront(page, '世界')
+    await page.keyboard.press('s')
+    await showAnswer(page, 'せかい the world')
+    await expect(show).toBeVisible()
+    await expect(page.getByText(story)).toHaveCount(0)
+    await expect(page.getByRole('status').filter({ hasText: 'Your kanji stories are hidden.' })).toHaveCount(1)
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'hidden kanji stories, on a phone')
+    const before = await goodAt()
+
+    await page.keyboard.press('s')
+    await expect(hide).toBeVisible()
+    await expect(stories.getByText('世 せ', { exact: true })).toBeInViewport({ ratio: 1 })
+    expect(await goodAt(), 'the rating buttons moved on opening').toBe(before)
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'open kanji stories, on a phone')
+
+    // Read to the end of the story, but not down to the footer. Hiding it then
+    // makes the page shorter than where you are.
+    await page.evaluate(() => {
+      const footer = document.querySelector('footer')!.getBoundingClientRect()
+      window.scrollBy(0, footer.top - window.innerHeight - 40)
+    })
+    expect(await page.evaluate(() => window.scrollY), 'the story is long enough to scroll').toBeGreaterThan(200)
+    expect(await goodAt()).toBe(before)
+    await page.keyboard.press('s')
+    await expect(show).toBeVisible()
+    expect(await goodAt(), 'the rating buttons moved on hiding').toBe(before)
+
+    await rate(page, '4')
+    await expect(page.getByRole('heading', { name: 'Session summary' })).toBeFocused()
+  })
+})
+
+// Opening scrolls to the story. One that just fits must not bring the footer into
+// view, which would push the rating buttons up. A longer story doesn't show this.
+// Also on a touch screen, where the buttons show no keys.
+//
+// covers: spec 0012 AC-12
+for (const touch of [false, true]) {
+  test.describe(touch ? 'on a touch screen' : 'with a mouse', () => {
+    test.use({ hasTouch: touch, isMobile: touch })
+
+    test('opening a story that just fits a phone keeps the rating buttons in place', async ({ page, request }) => {
+      const learner = await createLearner(request, {
+        name: 'Worlds',
+        cards: [
+          {
+            front: '世界',
+            reading: 'せかい',
+            back: 'the world',
+            dictionaryEntryId: '1373860',
+            kanji: [
+              { kanji: '世', readings: ['せ'], choice: 'KNOWN' },
+              { kanji: '界', readings: ['かい'], choice: 'KNOWN' },
+            ],
+            stories: [{ kanji: '世', reading: 'せ', story: Array(12).fill('Say it to the world.').join('\n') }],
+          },
+        ],
+      })
+      await page.setViewportSize({ width: 375, height: 667 })
+      await page.goto('/study')
+      await page.getByLabel('Username').fill(learner.username)
+      await page.getByLabel('Password').fill(learner.password)
+      await page.getByLabel('Password').press('Enter')
+      await expectFront(page, '世界')
+      await showAnswer(page, 'せかい the world')
+
+      const good = page.getByRole('button', { name: 'Good' })
+      const goodAt = async () => (await good.boundingBox())!.y
+      const show = page.getByRole('button', { name: 'Show kanji stories' })
+      await expect(show).toBeVisible()
+      await expect(show.getByText('S', { exact: true })).toBeVisible({ visible: !touch })
+      const before = await goodAt()
+
+      await page.keyboard.press('s')
+      await expect(page.getByRole('button', { name: 'Hide kanji stories' })).toBeVisible()
+      expect(await page.evaluate(() => window.scrollY), 'opening scrolled to the story').toBeGreaterThan(0)
+      expect(await goodAt(), 'the rating buttons moved on opening').toBe(before)
+
+      await page.keyboard.press('s')
+      await expect(show).toBeVisible()
+      expect(await goodAt(), 'the rating buttons moved on hiding').toBe(before)
+    })
+  })
+}
 
 // tabTo presses Tab until target has focus, as someone without a mouse does.
 async function tabTo(page: Page, target: Locator) {

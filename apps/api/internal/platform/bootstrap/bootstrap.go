@@ -21,6 +21,7 @@ import (
 	storycardaccess "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/cardaccess"
 	storydictionaryaccess "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/dictionaryaccess"
 	storypostgres "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/persistence/postgres"
+	storyreviewaccess "github.com/JosePintos/tora/apps/api/internal/story/infrastructure/reviewaccess"
 	"github.com/JosePintos/tora/apps/api/internal/user/application/ports"
 	userservices "github.com/JosePintos/tora/apps/api/internal/user/application/services"
 	"github.com/JosePintos/tora/apps/api/internal/user/infrastructure/auth"
@@ -115,12 +116,13 @@ func New(db *pgxpool.Pool, cfg *config.Config, clock reviewports.Clock) *Contain
 		clock,
 	)
 
-	// Stories reach cards and the dictionary only through ports. Neither of the two
-	// knows about stories.
+	// Stories reach cards, the dictionary and reviews only through ports. None of the
+	// three knows about stories.
 	storyService := storyservices.NewStoryService(
 		storypostgres.New(queries),
 		storycardaccess.New(cardService),
 		storydictionaryaccess.New(dictionaryService),
+		storyreviewaccess.New(reviewService),
 		clock,
 	)
 

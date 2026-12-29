@@ -23,3 +23,12 @@ func (s *CardService) KanjiStatuses(ctx context.Context, userID uuid.UUID, kanji
 	}
 	return statuses, nil
 }
+
+// LearnerKanji returns the card that the user has for each of the kanji, or that they
+// know it, in one query. Kanji that are new to them are left out.
+func (s *CardService) LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.LearnerKanji, error) {
+	if len(kanji) == 0 {
+		return map[string]domain.LearnerKanji{}, nil
+	}
+	return s.cardRepository.ListLearnerKanji(ctx, userID, kanji)
+}

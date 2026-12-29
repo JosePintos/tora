@@ -32,6 +32,7 @@ func ToGraphQLCardStories(card *carddomain.Card, page *domain.Page) *model.CardS
 			Meanings:     texts(kanji.Meanings),
 			MeaningStory: ToGraphQLStory(kanji.MeaningStory),
 			Readings:     readings,
+			Learned:      kanji.Learned,
 		}
 	}
 	return stories

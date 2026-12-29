@@ -3,6 +3,13 @@ SELECT *
 FROM card_schedules
 WHERE user_id = $1 AND card_id = $2;
 
+-- ListCardStates leaves out the cards that the user has never reviewed. The primary
+-- key (user_id, card_id) serves it.
+-- name: ListCardStates :many
+SELECT card_id, state
+FROM card_schedules
+WHERE user_id = @user_id AND card_id = ANY(@card_ids::uuid[]);
+
 -- InsertCardSchedule creates the schedule on a card's first review. If another
 -- request created it first, nothing is inserted and 0 rows are reported, which
 -- the repository turns into a conflict.

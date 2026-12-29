@@ -335,6 +335,10 @@ func (m *mockCardRepository) ListKanjiStatuses(_ context.Context, userID uuid.UU
 	return m.kanjiStatuses[userID], nil
 }
 
+func (m *mockCardRepository) ListLearnerKanji(context.Context, uuid.UUID, []string) (map[string]carddomain.LearnerKanji, error) {
+	return nil, nil
+}
+
 func (m *mockCardRepository) ListKanjiReadings(context.Context, uuid.UUID) ([]carddomain.KanjiReading, error) {
 	return nil, nil
 }

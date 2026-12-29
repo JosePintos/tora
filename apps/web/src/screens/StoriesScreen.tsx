@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useBlocker, useParams } from 'react-router'
 import { getSession } from '../api/session'
-import { isUnknownCard, useCardStories, type KanjiStories, type ReadingStory, type StorySubject } from '../api/stories'
+import { isUnknownCard, useCardStories, type KanjiStories, type StorySubject } from '../api/stories'
 import { Button } from '../components/Button'
 import { CardText } from '../components/CardText'
 import fields from '../components/Field.module.css'
 import { InWord } from '../components/InWord'
+import { ReadingName } from '../components/ReadingName'
 import { ignoreHeldEnter } from '../ignoreHeldEnter'
 import { Page } from '../layout/Page'
 import hidden from '../styles/visuallyHidden.module.css'
@@ -227,28 +228,12 @@ function Kanji({ row: { kanji, meanings, meaningStory, readings }, story }: Kanj
       {readings.map((row) => (
         <div key={row.reading} className={styles.row}>
           <p className={styles.label}>
-            <ReadingName row={row} />
+            <ReadingName reading={row.reading} sounds={row.sounds} />
           </p>
           {story({ kanji, reading: row.reading }, row.story ?? null, `${kanji} as ${row.reading}`)}
         </div>
       ))}
     </div>
-  )
-}
-
-// ReadingName is the dictionary's reading, and how it sounds in this word when
-// that differs: かみ, here がみ.
-function ReadingName({ row: { reading, sounds } }: { row: ReadingStory }) {
-  const changed = sounds.filter((sound) => sound !== reading)
-  return (
-    <>
-      <span lang="ja">{reading}</span>
-      {changed.length > 0 && (
-        <>
-          , here <span lang="ja">{changed.join('、')}</span>
-        </>
-      )}
-    </>
   )
 }
 

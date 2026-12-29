@@ -37,7 +37,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 18 | Dictionary updates | Word slice 1 | done |
 | 19 | Kanji before words | Word slice 2 | done |
 | 20 | Write your stories | Word slice 3 | done |
-| 21 | Stories while you study | Word slice 3 | planned |
+| 21 | Stories while you study | Word slice 3 | done |
 | 22 | Words that share a kanji | Word slice 4 | planned |
 | 23 | The sentence where you met it | Word slice 4 | planned |
 
@@ -266,10 +266,16 @@ Write mnemonics where they belong: the meaning of a kanji, one reading of a kanj
 - [x] Verify it: `/check verify write your stories`
 - [x] Test it: `/test write your stories`
 
-### 21. Stories while you study · needs a decision
+### 21. Stories while you study · done
 Show the right story at the right moment, so a kanji you know does not get in the way. Already decided: a kanji counts as learned when its schedule is in the `Review` state. Builds on feature 20.
-**Done when:** no story ever shows before the answer; a word shows its own story first; the stories of a kanji show until you have learned it, then hide behind one tap or key press, and show again if you forget it; a word without a story looks tidy.
-- [ ] Design it (spec): `/architect stories while you study`
+**Done when:** no story ever shows before the answer; a word shows its own story first; the stories of a kanji show until you have learned it, then hide behind one tap or key press, and show again if you forget it; a word without a story looks tidy. spec [0012](../../specs/_root/0012-stories-while-you-study/index.md) · code in `apps/api/internal/story/`, `apps/web/src/screens/StudyStories.tsx`
+- [x] Design it (spec): `/architect stories while you study`
+- [x] Build it: `/develop stories while you study`
+  - [x] Show the stories of a card under its answer (AC-1 to AC-5, AC-12, AC-14 to AC-16)
+  - [x] Hide the stories of learned kanji behind one button (AC-6 to AC-9, AC-15)
+  - [x] Add the key, steady rating buttons and the error line, and prove it in the browser test (AC-1, AC-6, AC-8 to AC-13, AC-16, AC-17)
+- [x] Verify it: `/check verify stories while you study` (open in `verify.md`: what a screen reader says when an answer shows)
+- [x] Test it: `/test stories while you study`
 
 ## Word slice 4: Connections
 

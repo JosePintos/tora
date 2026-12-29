@@ -52,6 +52,10 @@ func (m *mockReviewRepository) GetSchedule(_ context.Context, _, cardID uuid.UUI
 	return nil, nil
 }
 
+func (m *mockReviewRepository) ListStates(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]reviewdomain.State, error) {
+	return nil, nil
+}
+
 func (m *mockReviewRepository) SaveReview(_ context.Context, _ *reviewdomain.Review, after reviewdomain.Schedule) error {
 	if m.saveErr != nil {
 		return m.saveErr

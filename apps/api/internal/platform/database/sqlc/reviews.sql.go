@@ -228,6 +228,44 @@ func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) erro
 	return err
 }
 
+const listCardStates = `-- name: ListCardStates :many
+SELECT card_id, state
+FROM card_schedules
+WHERE user_id = $1 AND card_id = ANY($2::uuid[])
+`
+
+type ListCardStatesParams struct {
+	UserID  pgtype.UUID
+	CardIds []pgtype.UUID
+}
+
+type ListCardStatesRow struct {
+	CardID pgtype.UUID
+	State  string
+}
+
+// ListCardStates leaves out the cards that the user has never reviewed. The primary
+// key (user_id, card_id) serves it.
+func (q *Queries) ListCardStates(ctx context.Context, arg ListCardStatesParams) ([]ListCardStatesRow, error) {
+	rows, err := q.db.Query(ctx, listCardStates, arg.UserID, arg.CardIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCardStatesRow
+	for rows.Next() {
+		var i ListCardStatesRow
+		if err := rows.Scan(&i.CardID, &i.State); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDueCardSchedules = `-- name: ListDueCardSchedules :many
 SELECT user_id, card_id, state, due, stability, difficulty, steps_left, reps, lapses, last_review
 FROM card_schedules
