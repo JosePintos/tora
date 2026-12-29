@@ -30,14 +30,6 @@ type kanjiContent struct {
 // addKanji adds the kanji of the writings in found. It runs in the transaction of
 // the search, so words and kanji come from one moment.
 func addKanji(ctx context.Context, queries *sqlc.Queries, found *ports.Found) error {
-	source, err := queries.GetDictionaryKanjiSource(ctx)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil // No kanji are loaded. The words work without them.
-	}
-	if err != nil {
-		return fmt.Errorf("read kanji source: %w", err)
-	}
-	found.KanjiSourceDate = &source.SourceDate.Time
 
 	seen := map[string]bool{}
 	var literals []string
@@ -54,15 +46,52 @@ func addKanji(ctx context.Context, queries *sqlc.Queries, found *ports.Found) er
 			}
 		}
 	}
+	var err error
+	found.KanjiSourceDate, found.Kanji, err = readKanjiData(ctx, queries, literals)
+	return err
+}
+
+func (r *Repository) FindKanji(ctx context.Context, literals []string) (*time.Time, map[string]domain.Kanji, error) {
+	var date *time.Time
+	var kanji map[string]domain.Kanji
+	// One snapshot for both queries, as in Search.
+	err := pgx.BeginTxFunc(ctx, r.db, pgx.TxOptions{
+		IsoLevel:   pgx.RepeatableRead,
+		AccessMode: pgx.ReadOnly,
+	}, func(tx pgx.Tx) error {
+		var err error
+		date, kanji, err = readKanjiData(ctx, r.queries.WithTx(tx), literals)
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return date, kanji, nil
+}
+
+// readKanjiData returns no date and no kanji when none are loaded, because everything
+// else works without them. Run it in a transaction with one snapshot, so the date and
+// the kanji belong together.
+func readKanjiData(ctx context.Context, queries *sqlc.Queries, literals []string) (*time.Time, map[string]domain.Kanji, error) {
+	source, err := queries.GetDictionaryKanjiSource(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("read kanji source: %w", err)
+	}
 	if len(literals) == 0 {
-		return nil
+		return &source.SourceDate.Time, nil, nil
 	}
 	rows, err := queries.ListDictionaryKanji(ctx, literals)
 	if err != nil {
-		return fmt.Errorf("list kanji: %w", err)
+		return nil, nil, fmt.Errorf("list kanji: %w", err)
 	}
-	found.Kanji, err = kanjiToDomain(rows)
-	return err
+	kanji, err := kanjiToDomain(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &source.SourceDate.Time, kanji, nil
 }
 
 // ReplaceKanji follows Replace, and like it uses DELETE so that searches go on.

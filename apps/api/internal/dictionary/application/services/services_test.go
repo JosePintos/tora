@@ -12,7 +12,12 @@ import (
 )
 
 type mockRepository struct {
-	SearchFn func(ctx context.Context, key string, limit int) (ports.Found, error)
+	SearchFn    func(ctx context.Context, key string, limit int) (ports.Found, error)
+	FindKanjiFn func(ctx context.Context, literals []string) (*time.Time, map[string]domain.Kanji, error)
+}
+
+func (m *mockRepository) FindKanji(ctx context.Context, literals []string) (*time.Time, map[string]domain.Kanji, error) {
+	return m.FindKanjiFn(ctx, literals)
 }
 
 func (m *mockRepository) Search(ctx context.Context, key string, limit int) (ports.Found, error) {

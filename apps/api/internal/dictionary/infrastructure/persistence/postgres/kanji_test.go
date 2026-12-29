@@ -56,6 +56,9 @@ func TestReplaceKanji(t *testing.T) {
 		}
 	}
 	assertKanji(t, nil)
+	if found, kanji, err := repository.FindKanji(ctx, []string{"世"}); err != nil || found != nil || len(kanji) != 0 {
+		t.Errorf("FindKanji() without data = %v, %v, %v", found, kanji, err)
+	}
 
 	// 鬱 is in the data, but its writing is never offered, so it isn't read.
 	utsu := domain.Kanji{Literal: "鬱"}
@@ -67,6 +70,16 @@ func TestReplaceKanji(t *testing.T) {
 	if all, err := repository.AllKanji(ctx); err != nil || len(all) != 3 {
 		t.Errorf("AllKanji() = %d kanji, %v, want 3", len(all), err)
 	}
+
+	t.Run("find some of them", func(t *testing.T) {
+		found, kanji, err := repository.FindKanji(ctx, []string{"間", "界"})
+		if err != nil || found == nil || !found.Equal(date) || !reflect.DeepEqual(kanji, map[string]domain.Kanji{"間": ken}) {
+			t.Errorf("FindKanji() = %v, %+v, %v, want only 間", found, kanji, err)
+		}
+		if found, kanji, err := repository.FindKanji(ctx, nil); err != nil || found == nil || len(kanji) != 0 {
+			t.Errorf("FindKanji() of nothing = %v, %v, %v, want the date", found, kanji, err)
+		}
+	})
 
 	t.Run("a refused load leaves the old kanji", func(t *testing.T) {
 		broken, refused := errors.New("cut off"), errors.New("refused")
