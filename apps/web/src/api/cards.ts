@@ -5,6 +5,7 @@ import { gql } from './generated'
 import type { CardKanjiInput, CardsQuery } from './generated/graphql'
 import { giveUp, graphql, hasCode } from './graphql'
 import { refresh } from './queryClient'
+import { forgetCardStories } from './stories'
 import { studyStatsKey } from './study'
 
 const CARDS = gql(`
@@ -78,6 +79,8 @@ export function useUpdateCard(deckId: string) {
     onSuccess: (card, _input, _result, { client }) => {
       writeCards(client, deckId, (cards) => cards.map((c) => (c.id === card.id ? card : c)))
       void refresh(client, cardsKey(deckId))
+      // Another front or reading has other kanji and readings.
+      forgetCardStories(client, card.id)
       refreshWordSearch(client)
     },
   })
@@ -105,6 +108,7 @@ export function useDropCard(deckId: string) {
 
 function dropCard(client: QueryClient, deckId: string, cardId: string) {
   writeCards(client, deckId, (cards) => cards.filter((c) => c.id !== cardId))
+  forgetCardStories(client, cardId)
   refreshAfterCardCountChange(client, deckId)
 }
 

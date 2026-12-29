@@ -23,6 +23,9 @@ type Documents = {
     "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": typeof types.CreateDeckDocument,
     "\n  mutation RenameDeck($input: RenameDeckInput!) {\n    renameDeck(input: $input) { id name cardCount }\n  }\n": typeof types.RenameDeckDocument,
     "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n": typeof types.SearchDictionaryDocument,
+    "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n": typeof types.CardStoriesDocument,
+    "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n": typeof types.SaveWordStoryDocument,
+    "\n  mutation SaveKanjiStory($input: SaveKanjiStoryInput!) {\n    saveKanjiStory(input: $input)\n  }\n": typeof types.SaveKanjiStoryDocument,
     "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n      nextDueInSeconds\n      newCardsResetInSeconds\n    }\n  }\n": typeof types.StudyStatsDocument,
     "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back reading inWord }\n    schedule { state }\n  }\n": typeof types.StudyQueueDocument,
     "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId state due lastReview }\n  }\n": typeof types.AnswerCardDocument,
@@ -38,6 +41,9 @@ const documents: Documents = {
     "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": types.CreateDeckDocument,
     "\n  mutation RenameDeck($input: RenameDeckInput!) {\n    renameDeck(input: $input) { id name cardCount }\n  }\n": types.RenameDeckDocument,
     "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n": types.SearchDictionaryDocument,
+    "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n": types.CardStoriesDocument,
+    "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n": types.SaveWordStoryDocument,
+    "\n  mutation SaveKanjiStory($input: SaveKanjiStoryInput!) {\n    saveKanjiStory(input: $input)\n  }\n": types.SaveKanjiStoryDocument,
     "\n  query StudyStats {\n    studyStats {\n      dueNow\n      newLeftToday\n      reviewedToday\n      cardsByState { new learning review relearning }\n      nextDueInSeconds\n      newCardsResetInSeconds\n    }\n  }\n": types.StudyStatsDocument,
     "\n  query StudyQueue($first: Int!) {\n    dueCards(first: $first) { edges { node { ...Study } } pageInfo { hasNextPage } }\n    newCards(first: $first) { edges { node { ...Study } } }\n  }\n  fragment Study on ScheduledCard {\n    card { id front back reading inWord }\n    schedule { state }\n  }\n": types.StudyQueueDocument,
     "\n  mutation AnswerCard($input: AnswerCardInput!) {\n    answerCard(input: $input) { cardId state due lastReview }\n  }\n": types.AnswerCardDocument,
@@ -77,6 +83,18 @@ export function gql(source: "\n  mutation RenameDeck($input: RenameDeckInput!) {
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function gql(source: "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n"): typeof import('./graphql').SearchDictionaryDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n"): typeof import('./graphql').CardStoriesDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n"): typeof import('./graphql').SaveWordStoryDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation SaveKanjiStory($input: SaveKanjiStoryInput!) {\n    saveKanjiStory(input: $input)\n  }\n"): typeof import('./graphql').SaveKanjiStoryDocument;
 /**
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

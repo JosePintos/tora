@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useUpdateCard, type Card, type CardInput } from '../api/cards'
 import { GraphQLError, hasCode } from '../api/graphql'
 import { Button } from '../components/Button'
+import { ButtonLink } from '../components/ButtonLink'
 import { CardText } from '../components/CardText'
 import { InWord } from '../components/InWord'
 import { CardForm } from './CardForm'
@@ -92,6 +93,9 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
         <Button data-action="edit" aria-label={`Edit ${describe(card)}`} onClick={onEdit}>
           Edit
         </Button>
+        <ButtonLink to={`/cards/${card.id}/stories`} aria-label={`Stories for ${describe(card)}`}>
+          Stories
+        </ButtonLink>
         <Button data-action="delete" aria-label={`Delete ${describe(card)}`} onClick={onDelete}>
           Delete
         </Button>

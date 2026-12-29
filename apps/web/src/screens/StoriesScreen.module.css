@@ -1,0 +1,104 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-size);
+}
+
+.about p {
+  margin: 0;
+}
+
+.inWord {
+  color: var(--color-muted);
+}
+
+/* A long back must not push the stories off the screen. */
+.sides {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.section {
+  margin-top: calc(1.5 * var(--space-m));
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--color-border);
+}
+
+.sectionTitle {
+  margin: 0 0 var(--space-s);
+  font-size: 1.25rem;
+}
+
+.shared {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.kanji {
+  padding: var(--space-m) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.kanjiHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-m);
+}
+
+.kanjiHead p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kanjiTitle {
+  margin: 0;
+  font-family: var(--font-japanese);
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.25rem var(--space-m);
+  margin-top: var(--space-s);
+}
+
+.label {
+  margin: 0;
+  /* On one line with the button next to it. */
+  padding-top: 0.625rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.story {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s) var(--space-m);
+}
+
+.text {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  padding-top: 0.625rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .label {
+    padding-top: 0;
+  }
+}
