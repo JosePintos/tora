@@ -14,6 +14,10 @@ type ReviewRepository interface {
 	// user has never reviewed it. The caller treats that as a New schedule.
 	GetSchedule(ctx context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error)
 
+	// ListStates returns the state of each of these cards for the user. Cards that
+	// the user has never reviewed are left out.
+	ListStates(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]domain.State, error)
+
 	// SaveReview appends review to the log and stores after as the card's
 	// schedule, atomically: either both are saved or neither is.
 	//

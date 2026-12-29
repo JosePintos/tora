@@ -360,3 +360,35 @@ func TestUpdate_KanjiCardStaysTheKanjiCard(t *testing.T) {
 	hasCard := domain.KanjiHasCard
 	test.assertStatuses(t, map[string]domain.KanjiStatus{"世": hasCard, "間": hasCard})
 }
+
+// covers: spec 0012 AC-6, AC-15
+func TestListLearnerKanji(t *testing.T) {
+	test := newKanjiTest(t)
+	test.save(t, "世間", created, "間")
+	card := test.assertFronts(t, "世", "世間")[0]
+
+	kanji := []string{"世", "間", "界"}
+	got, err := test.repo.ListLearnerKanji(t.Context(), test.userID, kanji)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("ListLearnerKanji() = %v, %v, want 世 and 間", got, err)
+	}
+	if id := got["世"].CardID; id == nil || *id != card.ID {
+		t.Errorf("世 has the card %v, want %v", id, card.ID)
+	}
+	if known, ok := got["間"]; !ok || known.CardID != nil {
+		t.Errorf("間 = %+v, %v, want it without a card", known, ok)
+	}
+
+	// A deleted kanji card leaves nothing behind.
+	if _, err := test.repo.Delete(t.Context(), card.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := test.repo.ListLearnerKanji(t.Context(), test.userID, kanji); err != nil || len(got) != 1 {
+		t.Errorf("after the delete: %v, %v, want only 間", got, err)
+	}
+
+	test.useNewLearner(t, sqlc.New(test.db))
+	if got, err := test.repo.ListLearnerKanji(t.Context(), test.userID, kanji); err != nil || len(got) != 0 {
+		t.Errorf("another learner: %v, %v, want nothing", got, err)
+	}
+}

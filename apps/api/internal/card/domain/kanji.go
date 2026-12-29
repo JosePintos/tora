@@ -36,6 +36,12 @@ const (
 	KanjiKnown
 )
 
+// LearnerKanji is what a learner has for a kanji that isn't new to them.
+type LearnerKanji struct {
+	// CardID is the kanji card. Nil means that the learner said "I know it".
+	CardID *uuid.UUID
+}
+
 // KanjiChoice is what a learner wants to do with a kanji of a new word.
 type KanjiChoice int
 

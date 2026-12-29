@@ -75,6 +75,23 @@ func (r *Repository) ListKanjiStatuses(ctx context.Context, userID uuid.UUID, ka
 	return statuses, nil
 }
 
+func (r *Repository) ListLearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.LearnerKanji, error) {
+	rows, err := r.queries.ListLearnerKanji(ctx, sqlc.ListLearnerKanjiParams{UserID: toUUID(userID), Kanji: kanji})
+	if err != nil {
+		return nil, err
+	}
+	learner := make(map[string]domain.LearnerKanji, len(rows))
+	for _, row := range rows {
+		var own domain.LearnerKanji
+		if row.CardID.Valid {
+			id := uuid.UUID(row.CardID.Bytes)
+			own.CardID = &id
+		}
+		learner[row.Kanji] = own
+	}
+	return learner, nil
+}
+
 func (r *Repository) ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error) {
 	rows, err := r.queries.ListCardKanji(ctx, toUUID(cardID))
 	if err != nil {

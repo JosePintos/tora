@@ -21,6 +21,7 @@ func (c *fixedClock) Now() time.Time { return c.now }
 
 type MockReviewRepository struct {
 	GetScheduleFn func(ctx context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error)
+	ListStatesFn  func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]domain.State, error)
 	SaveReviewFn  func(ctx context.Context, review *domain.Review, after domain.Schedule) error
 	ListDueFn     func(ctx context.Context, userID uuid.UUID, now time.Time, after *ports.Position, limit int) ([]domain.Schedule, error)
 	ListNewFn     func(ctx context.Context, userID uuid.UUID, maxTotal int, after *ports.Position, limit int) ([]domain.Schedule, error)
@@ -34,6 +35,13 @@ type MockReviewRepository struct {
 func (m *MockReviewRepository) GetSchedule(ctx context.Context, userID, cardID uuid.UUID) (*domain.Schedule, error) {
 	if m.GetScheduleFn != nil {
 		return m.GetScheduleFn(ctx, userID, cardID)
+	}
+	return nil, nil
+}
+
+func (m *MockReviewRepository) ListStates(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]domain.State, error) {
+	if m.ListStatesFn != nil {
+		return m.ListStatesFn(ctx, userID, cardIDs)
 	}
 	return nil, nil
 }

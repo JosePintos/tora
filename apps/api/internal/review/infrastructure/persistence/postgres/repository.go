@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -50,6 +51,27 @@ func (r *Repository) GetSchedule(ctx context.Context, userID, cardID uuid.UUID) 
 		return nil, fmt.Errorf("card schedule of user %s card %s: %w", userID, cardID, err)
 	}
 	return &schedule, nil
+}
+
+func (r *Repository) ListStates(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (map[uuid.UUID]domain.State, error) {
+	ids := make([]pgtype.UUID, len(cardIDs))
+	for i, id := range cardIDs {
+		ids[i] = toUUID(id)
+	}
+	rows, err := r.queries.ListCardStates(ctx, sqlc.ListCardStatesParams{UserID: toUUID(userID), CardIds: ids})
+	if err != nil {
+		return nil, err
+	}
+
+	states := make(map[uuid.UUID]domain.State, len(rows))
+	for _, row := range rows {
+		state, err := stateFromDB(row.State)
+		if err != nil {
+			return nil, fmt.Errorf("card schedule of user %s card %s: %w", userID, uuid.UUID(row.CardID.Bytes), err)
+		}
+		states[row.CardID.Bytes] = state
+	}
+	return states, nil
 }
 
 // Postgres error details this adapter translates into port errors.
