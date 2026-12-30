@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -45,10 +46,7 @@ type ExplainedReading struct {
 // order of the front. A kanji without one gets its sounds from splitting the reading,
 // if that works.
 func (s *DictionaryService) ExplainWord(ctx context.Context, front, reading string, known []domain.Part) (*WordExplanation, error) {
-	literals := domain.KanjiIn(front)
-	if len(literals) > domain.MaxSplitKanji {
-		literals = nil // More likely a pasted text than a word.
-	}
+	literals := kanjiToExplain(front)
 	date, kanji, err := s.repository.FindKanji(ctx, literals)
 	if err != nil {
 		return nil, err
@@ -62,17 +60,43 @@ func (s *DictionaryService) ExplainWord(ctx context.Context, front, reading stri
 		return explanation, nil
 	}
 
-	split, _ := domain.SplitReading(front, norm.NFKC.String(reading), kanji)
+	readingsOf := readingsIn(front, reading, known, kanji)
 	for i, literal := range literals {
 		explained := &explanation.Kanji[i]
 		explained.Meanings = kanji[literal].FirstMeanings()
-		sounds := soundsOf(literal, known)
-		if len(sounds) == 0 {
-			sounds = soundsOf(literal, split)
-		}
-		explained.Readings = baseReadings(kanji[literal], sounds)
+		explained.Readings = readingsOf(literal)
 	}
 	return explanation, nil
+}
+
+// kanjiToExplain returns the different kanji of a front, in order, or none when there
+// are too many. That is more likely a pasted text than a word.
+func kanjiToExplain(front string) []string {
+	literals := domain.KanjiIn(front)
+	if len(literals) > domain.MaxSplitKanji {
+		return nil
+	}
+	return literals
+}
+
+// readingsIn returns a function that tells which dictionary readings a kanji has in a
+// word. It is the only place that decides this, so the Stories page and the page of a
+// kanji can't disagree.
+//
+// A stored sound wins, and the word is split only for a kanji without one. The split
+// needs all kanji of the front in the kanji map.
+func readingsIn(front, reading string, known []domain.Part, kanji map[string]domain.Kanji) func(literal string) []ExplainedReading {
+	split := sync.OnceValue(func() []domain.Part {
+		parts, _ := domain.SplitReading(front, norm.NFKC.String(reading), kanji)
+		return parts
+	})
+	return func(literal string) []ExplainedReading {
+		sounds := soundsOf(literal, known)
+		if len(sounds) == 0 {
+			sounds = soundsOf(literal, split())
+		}
+		return baseReadings(kanji[literal], sounds)
+	}
 }
 
 func soundsOf(literal string, parts []domain.Part) []string {

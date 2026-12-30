@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -28,6 +29,40 @@ type Kanji struct {
 // FirstMeanings returns the meanings to offer for a card, at most MaxMeanings.
 func (k Kanji) FirstMeanings() []string {
 	return k.Meanings[:min(len(k.Meanings), MaxMeanings)]
+}
+
+// OnTexts returns the on'yomi to show, in katakana as in the file, each one once.
+func (k Kanji) OnTexts() []string { return readingTexts(k.On) }
+
+// KunTexts returns the kun'yomi to show, each one once. The part that is written in kana
+// is in brackets: た(べる).
+func (k Kanji) KunTexts() []string { return readingTexts(k.Kun) }
+
+// readingTexts leaves out the repeats that appear without the dashes, such as て and て-.
+func readingTexts(readings []string) []string {
+	var texts []string
+	for _, reading := range readings {
+		text, ending, hasEnding := strings.Cut(strings.ReplaceAll(reading, "-", ""), ".")
+		if hasEnding {
+			text += "(" + ending + ")"
+		}
+		if text != "" && !slices.Contains(texts, text) {
+			texts = append(texts, text)
+		}
+	}
+	return texts
+}
+
+// BaseReadings returns the different readings that BaseReading can choose from, in
+// hiragana and in the order of the file.
+func (k Kanji) BaseReadings() []string {
+	var bases []string
+	for _, listed := range k.listedReadings() {
+		if listed.base != "" && !slices.Contains(bases, listed.base) {
+			bases = append(bases, listed.base)
+		}
+	}
+	return bases
 }
 
 // IsKanji reports whether the text is exactly one kanji. The repeat mark isn't
