@@ -20,6 +20,7 @@ var (
 
 	ErrWordStoryOnKanjiCard = apperror.New(apperror.Invalid, "a kanji card has no story for the word, write one for the kanji")
 	ErrKanjiNotInFront      = apperror.New(apperror.Invalid, "the kanji must be in the front of the card")
+	ErrNotOneKanji          = apperror.New(apperror.Invalid, "the text must be exactly one kanji")
 	ErrNoReading            = apperror.New(apperror.Invalid, "the reading cannot be empty, leave it out for a story about the meaning")
 	ErrReadingCharacter     = apperror.New(apperror.Invalid, "the reading cannot contain a null character")
 	ErrNotOnPage            = apperror.New(apperror.Invalid, "this card no longer has a story for that kanji and reading, copy your text before you load the page again")

@@ -1,0 +1,92 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-size);
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-s);
+}
+
+.about p,
+.group p {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-m);
+}
+
+.note {
+  color: var(--color-muted);
+}
+
+.story {
+  white-space: pre-wrap;
+}
+
+.group {
+  margin-top: calc(1.5 * var(--space-m));
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--color-border);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-m);
+  margin-bottom: var(--space-s);
+}
+
+.groupTitle {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.words {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s) var(--space-m);
+  padding: var(--space-s) 0;
+}
+
+.word + .word {
+  border-top: 1px solid var(--color-border);
+}
+
+.sides {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.front {
+  font-size: 1.25rem;
+}
+
+/* A long back must not push the other words off the screen. */
+.wordBack {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}

@@ -43,6 +43,26 @@ func TestFirstMeanings(t *testing.T) {
 	}
 }
 
+// covers: spec 0013 AC-1, AC-4
+func TestReadingTexts(t *testing.T) {
+	kanji := Kanji{
+		On:  []string{"カン", "ケン", "カン"},
+		Kun: []string{"た.べる", "-び", "て", "て-", "-づ.ける", "た.べる"},
+	}
+	if got, want := kanji.OnTexts(), []string{"カン", "ケン"}; !slices.Equal(got, want) {
+		t.Errorf("OnTexts() = %v, want %v", got, want)
+	}
+	if got, want := kanji.KunTexts(), []string{"た(べる)", "び", "て", "づ(ける)"}; !slices.Equal(got, want) {
+		t.Errorf("KunTexts() = %v, want %v", got, want)
+	}
+	if got, want := kanji.BaseReadings(), []string{"かん", "けん", "た", "び", "て", "づ"}; !slices.Equal(got, want) {
+		t.Errorf("BaseReadings() = %v, want %v", got, want)
+	}
+	if got := (Kanji{}).KunTexts(); len(got) != 0 {
+		t.Errorf("without readings: %v, want none", got)
+	}
+}
+
 // covers: spec 0010 AC-17. The check must split the reading that a card would get.
 func TestFirstReading(t *testing.T) {
 	entry := &Entry{Readings: []Reading{

@@ -14,6 +14,7 @@ import hidden from '../styles/visuallyHidden.module.css'
 import { useAnnounced } from '../useAnnounced'
 import { cutText } from './cardName'
 import { Credit } from './Credit'
+import { kanjiAddress } from './kanjiAddress'
 import { LeaveDialog } from './LeaveDialog'
 import { LoadError } from './LoadError'
 import { NOT_FOUND_TITLE, NotFoundMessage } from './NotFoundScreen'
@@ -215,7 +216,7 @@ function Kanji({ row: { kanji, meanings, meaningStory, readings }, story }: Kanj
     <div className={styles.kanji}>
       <div className={styles.kanjiHead}>
         <h3 data-kanji={kanji} tabIndex={-1} lang="ja" className={styles.kanjiTitle}>
-          {kanji}
+          <Link to={kanjiAddress(kanji)}>{kanji}</Link>
         </h3>
         {meanings.length > 0 && <p>{meanings.join('; ')}</p>}
       </div>

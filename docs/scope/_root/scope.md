@@ -38,7 +38,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 19 | Kanji before words | Word slice 2 | done |
 | 20 | Write your stories | Word slice 3 | done |
 | 21 | Stories while you study | Word slice 3 | done |
-| 22 | Words that share a kanji | Word slice 4 | planned |
+| 22 | Words that share a kanji | Word slice 4 | done |
 | 23 | The sentence where you met it | Word slice 4 | planned |
 
 ## Already built
@@ -279,10 +279,16 @@ Show the right story at the right moment, so a kanji you know does not get in th
 
 ## Word slice 4: Connections
 
-### 22. Words that share a kanji · needs a decision
+### 22. Words that share a kanji · done
 Open a kanji and see its meanings, its readings, your stories, and which of your own words use it. Builds on feature 20.
-**Done when:** `間` lists your words `世間` and `時間` with the reading it has in each; the list holds only your own words.
-- [ ] Design it (spec): `/architect words that share a kanji`
+**Done when:** `間` lists your words `世間` and `時間` with the reading it has in each; the list holds only your own words. spec [0013](../../specs/_root/0013-words-that-share-a-kanji/index.md) · code in `apps/api/internal/story/`, `apps/web/src/screens/KanjiScreen.tsx`, `apps/web/src/screens/KanjiListScreen.tsx`
+- [x] Design it (spec): `/architect words that share a kanji`
+- [x] Build it: `/develop words that share a kanji`
+  - [x] Show your words with a kanji, grouped by reading, from the database to its page (AC-1 to AC-6, AC-9, AC-10, AC-14, AC-15, AC-17, AC-18)
+  - [x] Add your stories, your progress and the odd cases (AC-5, AC-7 to AC-10, AC-14, AC-16, AC-19)
+  - [x] List all your kanji, link it in the header, and prove it in the browser test (AC-1, AC-3, AC-7, AC-11 to AC-16, AC-18 to AC-20)
+- [x] Verify it: `/check verify words that share a kanji`
+- [x] Test it: `/test words that share a kanji`
 
 ### 23. The sentence where you met it · needs a decision
 Keep the context: an optional sentence on a word's card. Builds on feature 17.

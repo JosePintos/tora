@@ -123,6 +123,8 @@ describe('addresses', () => {
     ['/', ['Today']],
     ['/decks', ['Decks']],
     ['/decks/d1', []],
+    ['/kanji', ['Kanji']],
+    ['/kanji/間', []],
     ['/study', ['Study']],
   ])('on %s the header marks %j as the current page', async (address, marked) => {
     api()
@@ -131,6 +133,15 @@ describe('addresses', () => {
     const links = within(await screen.findByRole('banner')).getAllByRole('link')
 
     expect(links.filter((link) => link.getAttribute('aria-current')).map((link) => link.textContent)).toEqual(marked)
+  })
+
+  // covers: spec 0013 AC-14
+  it('has Kanji between Decks and Study in the header', async () => {
+    api()
+    renderApp('/study')
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/decks', '/kanji', '/study'])
   })
 
   it('skips to the content without changing the address', async () => {

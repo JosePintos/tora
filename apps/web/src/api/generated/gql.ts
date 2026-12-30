@@ -23,6 +23,8 @@ type Documents = {
     "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": typeof types.CreateDeckDocument,
     "\n  mutation RenameDeck($input: RenameDeckInput!) {\n    renameDeck(input: $input) { id name cardCount }\n  }\n": typeof types.RenameDeckDocument,
     "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n": typeof types.SearchDictionaryDocument,
+    "\n  query KanjiPage($kanji: String!) {\n    kanjiPage(kanji: $kanji) {\n      meanings\n      onReadings\n      kunReadings\n      kanjiSourceDate\n      progress\n      kanjiCardId\n      meaningStory\n      readings {\n        reading\n        story\n        words { cardId front reading back sounds }\n      }\n      otherWords { cardId front reading back sounds }\n      hasMore\n    }\n  }\n": typeof types.KanjiPageDocument,
+    "\n  query MyKanji {\n    myKanji {\n      kanjiSourceDate\n      kanji { kanji meaning wordCount progress }\n    }\n  }\n": typeof types.MyKanjiDocument,
     "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n": typeof types.CardStoriesDocument,
     "\n  query StudyStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      wordStory\n      kanji {\n        kanji\n        learned\n        meaningStory\n        readings { reading sounds story }\n      }\n    }\n  }\n": typeof types.StudyStoriesDocument,
     "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n": typeof types.SaveWordStoryDocument,
@@ -42,6 +44,8 @@ const documents: Documents = {
     "\n  mutation CreateDeck($input: CreateDeckInput!) {\n    createDeck(input: $input) { id name cardCount }\n  }\n": types.CreateDeckDocument,
     "\n  mutation RenameDeck($input: RenameDeckInput!) {\n    renameDeck(input: $input) { id name cardCount }\n  }\n": types.RenameDeckDocument,
     "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n": types.SearchDictionaryDocument,
+    "\n  query KanjiPage($kanji: String!) {\n    kanjiPage(kanji: $kanji) {\n      meanings\n      onReadings\n      kunReadings\n      kanjiSourceDate\n      progress\n      kanjiCardId\n      meaningStory\n      readings {\n        reading\n        story\n        words { cardId front reading back sounds }\n      }\n      otherWords { cardId front reading back sounds }\n      hasMore\n    }\n  }\n": types.KanjiPageDocument,
+    "\n  query MyKanji {\n    myKanji {\n      kanjiSourceDate\n      kanji { kanji meaning wordCount progress }\n    }\n  }\n": types.MyKanjiDocument,
     "\n  query CardStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      card { id deckId front back reading inWord }\n      wordStory\n      kanji {\n        kanji\n        meanings\n        meaningStory\n        readings { reading sounds story }\n      }\n      kanjiSourceDate\n    }\n  }\n": types.CardStoriesDocument,
     "\n  query StudyStories($cardId: ID!) {\n    cardStories(cardId: $cardId) {\n      wordStory\n      kanji {\n        kanji\n        learned\n        meaningStory\n        readings { reading sounds story }\n      }\n    }\n  }\n": types.StudyStoriesDocument,
     "\n  mutation SaveWordStory($input: SaveWordStoryInput!) {\n    saveWordStory(input: $input)\n  }\n": types.SaveWordStoryDocument,
@@ -85,6 +89,14 @@ export function gql(source: "\n  mutation RenameDeck($input: RenameDeckInput!) {
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function gql(source: "\n  query SearchDictionary($text: String!) {\n    searchDictionary(text: $text) {\n      sourceDate\n      hasMore\n      kanjiSourceDate\n      kanji { literal meanings status }\n      entries {\n        id\n        forms { front reading common notes parts { kanji reading } }\n        meanings { wordTypes notes glosses onlyFor }\n        savedInDeckIds\n      }\n    }\n  }\n"): typeof import('./graphql').SearchDictionaryDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query KanjiPage($kanji: String!) {\n    kanjiPage(kanji: $kanji) {\n      meanings\n      onReadings\n      kunReadings\n      kanjiSourceDate\n      progress\n      kanjiCardId\n      meaningStory\n      readings {\n        reading\n        story\n        words { cardId front reading back sounds }\n      }\n      otherWords { cardId front reading back sounds }\n      hasMore\n    }\n  }\n"): typeof import('./graphql').KanjiPageDocument;
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query MyKanji {\n    myKanji {\n      kanjiSourceDate\n      kanji { kanji meaning wordCount progress }\n    }\n  }\n"): typeof import('./graphql').MyKanjiDocument;
 /**
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

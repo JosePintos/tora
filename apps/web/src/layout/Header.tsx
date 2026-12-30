@@ -30,13 +30,16 @@ export function Header() {
       </a>
       <Link to="/">Tora</Link>
       <nav className={styles.nav} aria-label="Main">
-        {/* `end`, or Today would be marked as current on every page, and Decks on
-            every deck's page. */}
+        {/* `end`, or Today would be marked as current on every page, Decks on every
+            deck's page, and Kanji on the page of each kanji. */}
         <NavLink to="/" end>
           Today
         </NavLink>
         <NavLink to="/decks" end>
           Decks
+        </NavLink>
+        <NavLink to="/kanji" end>
+          Kanji
         </NavLink>
         <NavLink to="/study">
           Study

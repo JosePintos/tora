@@ -4,6 +4,7 @@ import { dictionaryKey } from './dictionary'
 import { gql } from './generated'
 import type { CardKanjiInput, CardsQuery } from './generated/graphql'
 import { giveUp, graphql, hasCode } from './graphql'
+import { forgetKanjiPages } from './kanji'
 import { refresh } from './queryClient'
 import { forgetCardStories } from './stories'
 import { studyStatsKey } from './study'
@@ -69,6 +70,7 @@ export function useCreateCard(deckId: string) {
       )
       refreshAfterCardCountChange(client, deckId)
     },
+    onError: forgetKanjiPagesIfUnsure,
   })
 }
 
@@ -81,8 +83,10 @@ export function useUpdateCard(deckId: string) {
       void refresh(client, cardsKey(deckId))
       // Another front or reading has other kanji and readings.
       forgetCardStories(client, card.id)
+      forgetKanjiPages(client)
       refreshWordSearch(client)
     },
+    onError: forgetKanjiPagesIfUnsure,
   })
 }
 
@@ -97,6 +101,7 @@ export function useDeleteCard(deckId: string) {
       }
     },
     onSuccess: (_data, cardId, _result, { client }) => dropCard(client, deckId, cardId),
+    onError: forgetKanjiPagesIfUnsure,
   })
 }
 
@@ -116,7 +121,14 @@ function dropCard(client: QueryClient, deckId: string, cardId: string) {
 // Not awaited by the callers: a form would stay busy until the refresh ends.
 function refreshAfterCardCountChange(client: QueryClient, deckId: string) {
   void refresh(client, cardsKey(deckId), decksKey, studyStatsKey)
+  forgetKanjiPages(client)
   refreshWordSearch(client)
+}
+
+// The change may have been made, with only its reply lost, unless the API refused
+// it.
+function forgetKanjiPagesIfUnsure(err: Error, _input: unknown, _result: unknown, { client }: { client: QueryClient }) {
+  if (!hasCode(err, 'BAD_USER_INPUT')) forgetKanjiPages(client)
 }
 
 // The words on the screen say which decks have them. Not with `refresh`, which

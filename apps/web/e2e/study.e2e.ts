@@ -587,6 +587,82 @@ test('stories help while a kanji is new and step aside once it is learned, with 
   })
 })
 
+// covers: spec 0013 AC-1, AC-3, AC-7, AC-14, AC-20
+test('a learner goes from a word to its kanji, to another word and to the list, with the keyboard on a phone', async ({
+  page,
+  request,
+}) => {
+  const learner = await createLearner(request, {
+    name: 'Between',
+    cards: [
+      { front: '世間', reading: 'せけん', back: 'society', stories: [{ kanji: '間', reading: 'けん', story: 'The ken between two gates.' }] },
+      { front: '時間', reading: 'じかん', back: 'time' },
+      // As long as a back can be, and without spaces.
+      { front: '人間', reading: 'にんげん', back: 'W'.repeat(1000) },
+    ],
+  })
+  await page.setViewportSize({ width: 375, height: 667 })
+  const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true })
+  const follow = async (link: Locator) => {
+    await tabTo(page, link)
+    await page.keyboard.press('Enter')
+  }
+
+  await test.step('from the stories of 世間 to 間', async () => {
+    await page.goto('/decks')
+    await page.getByLabel('Username').fill(learner.username)
+    await page.getByLabel('Password').fill(learner.password)
+    await page.getByLabel('Password').press('Enter')
+    await follow(page.getByRole('link', { name: 'Between' }))
+    await expect(title('Between')).toBeFocused()
+    await follow(page.getByRole('link', { name: 'Stories for 世間 (society)' }))
+    await expect(title('Stories for 世間')).toBeFocused()
+    const kanji = page.getByRole('main').getByRole('link', { name: '間', exact: true })
+    expect((await kanji.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
+    await follow(kanji)
+  })
+
+  const words = (reading: string) => page.getByRole('region', { name: reading, exact: true }).getByRole('listitem')
+  await test.step('its words are grouped by reading, also after a reload', async () => {
+    await expect(title('間')).toBeFocused()
+    await expect(page).toHaveURL(`/kanji/${encodeURIComponent('間')}`)
+    for (const reload of [false, true]) {
+      if (reload) await page.reload()
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText(['けん', 'かん'])
+      await expect(words('けん')).toHaveText([/^人間 にんげん · here げん/, /^世間 せけんsociety/])
+      await expect(words('かん')).toHaveText([/^時間 じかんtime/])
+      await expect(page.getByText('The ken between two gates.')).toBeVisible()
+    }
+    await expect(page.getByText(/^On: .*カン.*Kun: .*あいだ/)).toBeVisible()
+    await expect(page.getByText('You have no kanji card for it.')).toBeVisible()
+    // The date of the sample.
+    await expect(page.getByText(/^Kanji: KANJIDIC2 by EDRDG, CC BY-SA 4\.0, \d{4}-\d\d-\d\d\.$/)).toBeVisible()
+    await expectFitsPhone(page)
+    await expectTallLinks(page, 'main li a, main a[href="/kanji"]')
+    await checkAccessibility(page, 'a kanji, on a phone')
+  })
+
+  await test.step('to the stories of another word', async () => {
+    await follow(page.getByRole('link', { name: 'Stories for 時間 (time)' }))
+    await expect(title('Stories for 時間')).toBeFocused()
+  })
+
+  await test.step('through the header to all your kanji', async () => {
+    // Focus is past the header, so start again from the top, as a new page does.
+    await page.reload()
+    await expect(title('Stories for 時間')).toBeVisible()
+    await follow(page.getByRole('banner').getByRole('link', { name: 'Kanji' }))
+    await expect(title('Your kanji')).toBeFocused()
+    const kanji = page.getByRole('region', { name: 'Without a card' }).getByRole('link')
+    await expect(kanji).toHaveText([/^間 .+, 3 words$/, /^世 .+, 1 word$/, /^時 .+, 1 word$/, /^人 .+, 1 word$/])
+    await expectFitsPhone(page)
+    await expectTallLinks(page, 'main li a')
+    await checkAccessibility(page, 'all your kanji, on a phone')
+    await follow(kanji.first())
+    await expect(title('間')).toBeFocused()
+  })
+})
+
 // Opening scrolls to the story. One that just fits must not bring the footer into
 // view, which would push the rating buttons up. A longer story doesn't show this.
 // Also on a touch screen, where the buttons show no keys.
@@ -660,6 +736,15 @@ async function expectFitsPhone(page: Page) {
   for (const input of await page.locator(`main :is(input:not(${tick}), textarea)`).all()) {
     const size = await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
     expect(size, 'iPhones zoom in on smaller text').toBeGreaterThanOrEqual(16)
+  }
+}
+
+// For links that stand on their own. One inside a sentence may be smaller.
+async function expectTallLinks(page: Page, selector: string) {
+  const links = await page.locator(selector).all()
+  expect(links.length, 'the page has such links').toBeGreaterThan(0)
+  for (const link of links) {
+    expect((await link.boundingBox())!.height, 'big enough for a thumb').toBeGreaterThanOrEqual(44)
   }
 }
 

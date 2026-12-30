@@ -203,6 +203,35 @@ func (q *Queries) GetCardByID(ctx context.Context, id pgtype.UUID) (Card, error)
 	return i, err
 }
 
+const listAllLearnerKanji = `-- name: ListAllLearnerKanji :many
+SELECT kanji, card_id FROM learner_kanji WHERE user_id = $1
+`
+
+type ListAllLearnerKanjiRow struct {
+	Kanji  string
+	CardID pgtype.UUID
+}
+
+func (q *Queries) ListAllLearnerKanji(ctx context.Context, userID pgtype.UUID) ([]ListAllLearnerKanjiRow, error) {
+	rows, err := q.db.Query(ctx, listAllLearnerKanji, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllLearnerKanjiRow
+	for rows.Next() {
+		var i ListAllLearnerKanjiRow
+		if err := rows.Scan(&i.Kanji, &i.CardID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCardKanji = `-- name: ListCardKanji :many
 SELECT position, kanji, reading FROM card_kanji WHERE card_id = $1 ORDER BY position
 `
@@ -395,6 +424,55 @@ func (q *Queries) ListCardsForWords(ctx context.Context, arg ListCardsForWordsPa
 	return items, nil
 }
 
+const listCardsWithKanji = `-- name: ListCardsWithKanji :many
+SELECT id, deck_id, front, back, created_at, request_id, reading, dictionary_entry_id, kanji_word
+FROM cards
+WHERE deck_id = ANY($1::uuid[])
+  AND kanji_word = ''
+  AND strpos(front, $2::text) > 0
+ORDER BY created_at DESC, id DESC
+LIMIT $3::int
+`
+
+type ListCardsWithKanjiParams struct {
+	DeckIds []pgtype.UUID
+	Kanji   string
+	MaxRows int32
+}
+
+// The words in these decks that have the kanji in their front, newest first. The deck
+// index limits what it reads. An index on card_kanji would miss the cards that were
+// typed by hand.
+func (q *Queries) ListCardsWithKanji(ctx context.Context, arg ListCardsWithKanjiParams) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listCardsWithKanji, arg.DeckIds, arg.Kanji, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Card
+	for rows.Next() {
+		var i Card
+		if err := rows.Scan(
+			&i.ID,
+			&i.DeckID,
+			&i.Front,
+			&i.Back,
+			&i.CreatedAt,
+			&i.RequestID,
+			&i.Reading,
+			&i.DictionaryEntryID,
+			&i.KanjiWord,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLearnerKanji = `-- name: ListLearnerKanji :many
 SELECT kanji, card_id FROM learner_kanji
 WHERE user_id = $1 AND kanji = ANY($2::text[])
@@ -423,6 +501,70 @@ func (q *Queries) ListLearnerKanji(ctx context.Context, arg ListLearnerKanjiPara
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReadingsOfKanji = `-- name: ListReadingsOfKanji :many
+SELECT card_id, reading FROM card_kanji
+WHERE card_id = ANY($1::uuid[]) AND kanji = $2
+ORDER BY card_id, position
+`
+
+type ListReadingsOfKanjiParams struct {
+	CardIds []pgtype.UUID
+	Kanji   string
+}
+
+type ListReadingsOfKanjiRow struct {
+	CardID  pgtype.UUID
+	Reading string
+}
+
+// How one kanji sounds in several cards, in the order of each front.
+func (q *Queries) ListReadingsOfKanji(ctx context.Context, arg ListReadingsOfKanjiParams) ([]ListReadingsOfKanjiRow, error) {
+	rows, err := q.db.Query(ctx, listReadingsOfKanji, arg.CardIds, arg.Kanji)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReadingsOfKanjiRow
+	for rows.Next() {
+		var i ListReadingsOfKanjiRow
+		if err := rows.Scan(&i.CardID, &i.Reading); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWordFronts = `-- name: ListWordFronts :many
+SELECT front FROM cards
+WHERE deck_id = ANY($1::uuid[]) AND kanji_word = ''
+ORDER BY created_at, id
+`
+
+// The fronts of all words in these decks, oldest first. Kanji cards aren't words.
+func (q *Queries) ListWordFronts(ctx context.Context, deckIds []pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listWordFronts, deckIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var front string
+		if err := rows.Scan(&front); err != nil {
+			return nil, err
+		}
+		items = append(items, front)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

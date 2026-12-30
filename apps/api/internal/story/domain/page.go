@@ -31,11 +31,15 @@ type Sound struct {
 
 const repeatMark = '々'
 
-// HasKanji tells whether text is exactly one kanji, and the front has it. The repeat
-// mark isn't one, because it stands for another.
+// HasKanji tells whether text is exactly one kanji, and the front has it.
 func (c Card) HasKanji(text string) bool {
+	return isOneKanji(text) && strings.Contains(c.Front, text)
+}
+
+// isOneKanji refuses the repeat mark, because it stands for another kanji.
+func isOneKanji(text string) bool {
 	r, size := utf8.DecodeRuneInString(text)
-	return size > 0 && size == len(text) && unicode.Is(unicode.Han, r) && r != repeatMark && strings.Contains(c.Front, text)
+	return size > 0 && size == len(text) && unicode.Is(unicode.Han, r) && r != repeatMark
 }
 
 // Page is what the Stories page of one card has.

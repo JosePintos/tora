@@ -51,6 +51,17 @@ type CardRepository interface {
 	// ListLearnerKanji returns the same with the ID of each kanji card. New kanji are
 	// left out.
 	ListLearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.LearnerKanji, error)
+	// ListAllLearnerKanji returns the same for every kanji that isn't new to the user.
+	ListAllLearnerKanji(ctx context.Context, userID uuid.UUID) (map[string]domain.LearnerKanji, error)
+	// ListWithKanji returns up to limit words in the given decks that have the kanji in
+	// their front, newest first. Kanji cards are left out.
+	ListWithKanji(ctx context.Context, deckIDs []uuid.UUID, kanji string, limit int) ([]*domain.Card, error)
+	// ListReadingsOfKanji returns how one kanji sounds in each of the cards, in the
+	// order of the front. Cards without a stored reading for it are left out.
+	ListReadingsOfKanji(ctx context.Context, cardIDs []uuid.UUID, kanji string) (map[uuid.UUID][]string, error)
+	// ListWordFronts returns the fronts of all words in the given decks, oldest first.
+	// Kanji cards are left out.
+	ListWordFronts(ctx context.Context, deckIDs []uuid.UUID) ([]string, error)
 	// ListKanjiReadings returns how the kanji of a card sound in it, in the order of
 	// the front. A card that was typed by hand has none.
 	ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error)

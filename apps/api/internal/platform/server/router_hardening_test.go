@@ -230,6 +230,52 @@ func TestRouter_StoriesComplexity(t *testing.T) {
 	}
 }
 
+const everyKanjiPageField = `kanji meanings onReadings kunReadings kanjiSourceDate progress kanjiCardId meaningStory hasMore
+	readings { reading story words { cardId front reading back sounds } }
+	otherWords { cardId front reading back sounds }`
+
+// Both queries read all of the user's cards, so one request may hold four at most.
+//
+// covers: spec 0013 AC-15, AC-18
+func TestRouter_KanjiComplexity(t *testing.T) {
+	const (
+		page     = `kanjiPage(kanji: "間") { hasMore }`
+		fullPage = `kanjiPage(kanji: "間") { ` + everyKanjiPageField + ` }`
+		list     = `myKanji { kanjiSourceDate }`
+		fullList = `myKanji { kanjiSourceDate kanji { kanji meaning wordCount progress } }`
+	)
+	for _, tt := range []struct {
+		name, field string
+		copies      int
+		refused     bool
+	}{
+		{"four small pages", page, 4, false},
+		{"five small pages", page, 5, true},
+		{"one full page", fullPage, 1, false},
+		{"two full pages", fullPage, 2, true},
+		{"four small lists", list, 4, false},
+		{"five small lists", list, 5, true},
+		{"one full list", fullList, 1, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var query strings.Builder
+			query.WriteString("{")
+			for i := range tt.copies {
+				fmt.Fprintf(&query, " k%d: %s", i, tt.field)
+			}
+			query.WriteString(" }")
+			// Without a token, so an accepted request ends at the resolver.
+			_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query.String())
+			if got := strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED"); got != tt.refused {
+				t.Errorf("refused = %v, want %v: %s", got, tt.refused, body)
+			}
+			if got := strings.Contains(body, "UNAUTHENTICATED"); got == tt.refused {
+				t.Errorf("reached the resolver = %v, want %v: %s", got, !tt.refused, body)
+			}
+		})
+	}
+}
+
 // A page of 50 due cards with every field costs exactly the limit, so the next
 // field needs a decision.
 //
@@ -257,6 +303,8 @@ func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
 			kanji { kanji meanings meaningStory readings { reading sounds story } } } }`,
 		`{ cardStories(cardId: "00000000-0000-0000-0000-000000000000") {
 			wordStory kanji { kanji learned meaningStory readings { reading sounds story } } } }`,
+		`{ kanjiPage(kanji: "間") { ` + everyKanjiPageField + ` } }`,
+		`{ myKanji { kanjiSourceDate kanji { kanji meaning wordCount progress } } }`,
 	} {
 		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
 		if strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED") {
