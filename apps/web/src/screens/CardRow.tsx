@@ -8,6 +8,7 @@ import { InWord } from '../components/InWord'
 import { CardForm } from './CardForm'
 import { describe } from './cardName'
 import styles from './CardRow.module.css'
+import { kanjiAddress } from './kanjiAddress'
 
 const DELETED_ELSEWHERE =
   "This card was deleted, so your changes can't be saved. Copy any text you want to keep, then press Cancel to remove the card from the list."
@@ -96,6 +97,11 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
         <ButtonLink to={`/cards/${card.id}/stories`} aria-label={`Stories for ${describe(card)}`}>
           Stories
         </ButtonLink>
+        {card.inWord !== null && (
+          <ButtonLink to={kanjiAddress(card.front)} aria-label={`Kanji page for ${describe(card)}`}>
+            Kanji
+          </ButtonLink>
+        )}
         <Button data-action="delete" aria-label={`Delete ${describe(card)}`} onClick={onDelete}>
           Delete
         </Button>

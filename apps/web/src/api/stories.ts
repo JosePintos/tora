@@ -2,6 +2,7 @@ import { useMutation, useQuery, type QueryClient } from '@tanstack/react-query'
 import { gql } from './generated'
 import type { CardStoriesQuery, StudyStoriesQuery } from './generated/graphql'
 import { eitherSignal, giveUp, graphql, hasCode } from './graphql'
+import { forgetKanjiPages } from './kanji'
 import { refresh } from './queryClient'
 
 const CARD_STORIES = gql(`
@@ -107,6 +108,7 @@ export function useSaveStory(cardId: string) {
       client.setQueryData<CardStories>(cardStoriesKey(cardId), (page) => page && withStory(page, subject, story))
       void refresh(client, cardStoriesKey(cardId))
       forgetOtherPages(client, cardId)
+      forgetKanjiPages(client)
     },
     onError: (err, _input, _result, { client }) => {
       // The API refused it, so nothing changed.
@@ -115,6 +117,7 @@ export function useSaveStory(cardId: string) {
       // its reply lost. The page finds out now, in case you leave and come back.
       void refresh(client, cardStoriesKey(cardId))
       forgetOtherPages(client, cardId)
+      forgetKanjiPages(client)
     },
   })
 }

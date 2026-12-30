@@ -68,6 +68,15 @@ export type KanjiChoice =
   /** Add a card for the kanji. Refused when the front is only that kanji. */
   | 'LEARN';
 
+/** Where the user is with a kanji. */
+export type KanjiProgress =
+  /** Their kanji card is in the REVIEW state, or they said that they know the kanji. */
+  | 'LEARNED'
+  /** They have a kanji card that isn't in the REVIEW state. */
+  | 'LEARNING'
+  /** They have no kanji card, and never said that they know it. */
+  | 'NO_CARD';
+
 /** What the authenticated user has for a kanji. */
 export type KanjiStatus =
   | 'HAS_CARD'
@@ -182,6 +191,18 @@ export type SearchDictionaryQueryVariables = Exact<{
 
 
 export type SearchDictionaryQuery = { searchDictionary: { sourceDate: string | null, hasMore: boolean, kanjiSourceDate: string | null, kanji: Array<{ literal: string, meanings: Array<string>, status: KanjiStatus }>, entries: Array<{ id: string, savedInDeckIds: Array<string>, forms: Array<{ front: string, reading: string | null, common: boolean, notes: Array<string>, parts: Array<{ kanji: string, reading: string }> | null }>, meanings: Array<{ wordTypes: Array<string>, notes: Array<string>, glosses: Array<string>, onlyFor: Array<string> }> }> } };
+
+export type KanjiPageQueryVariables = Exact<{
+  kanji: string;
+}>;
+
+
+export type KanjiPageQuery = { kanjiPage: { meanings: Array<string>, onReadings: Array<string>, kunReadings: Array<string>, kanjiSourceDate: string | null, progress: KanjiProgress, kanjiCardId: string | null, meaningStory: string | null, hasMore: boolean, readings: Array<{ reading: string, story: string | null, words: Array<{ cardId: string, front: string, reading: string | null, back: string, sounds: Array<string> }> }>, otherWords: Array<{ cardId: string, front: string, reading: string | null, back: string, sounds: Array<string> }> } };
+
+export type MyKanjiQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MyKanjiQuery = { myKanji: { kanjiSourceDate: string | null, kanji: Array<{ kanji: string, meaning: string | null, wordCount: number, progress: KanjiProgress }> } };
 
 export type CardStoriesQueryVariables = Exact<{
   cardId: string;
@@ -377,6 +398,51 @@ export const SearchDictionaryDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SearchDictionaryQuery, SearchDictionaryQueryVariables>;
+export const KanjiPageDocument = new TypedDocumentString(`
+    query KanjiPage($kanji: String!) {
+  kanjiPage(kanji: $kanji) {
+    meanings
+    onReadings
+    kunReadings
+    kanjiSourceDate
+    progress
+    kanjiCardId
+    meaningStory
+    readings {
+      reading
+      story
+      words {
+        cardId
+        front
+        reading
+        back
+        sounds
+      }
+    }
+    otherWords {
+      cardId
+      front
+      reading
+      back
+      sounds
+    }
+    hasMore
+  }
+}
+    `) as unknown as TypedDocumentString<KanjiPageQuery, KanjiPageQueryVariables>;
+export const MyKanjiDocument = new TypedDocumentString(`
+    query MyKanji {
+  myKanji {
+    kanjiSourceDate
+    kanji {
+      kanji
+      meaning
+      wordCount
+      progress
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<MyKanjiQuery, MyKanjiQueryVariables>;
 export const CardStoriesDocument = new TypedDocumentString(`
     query CardStories($cardId: ID!) {
   cardStories(cardId: $cardId) {

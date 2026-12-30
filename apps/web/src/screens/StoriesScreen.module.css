@@ -61,6 +61,12 @@
   font-weight: 400;
 }
 
+.kanjiTitle a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-size);
+}
+
 .row {
   display: grid;
   grid-template-columns: 9rem minmax(0, 1fr);

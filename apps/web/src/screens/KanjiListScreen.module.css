@@ -1,0 +1,41 @@
+.title {
+  margin: calc(1.5 * var(--space-m)) 0 var(--space-s);
+  font-size: 1.25rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-s);
+  margin: 0 0 var(--space-m);
+  padding: 0;
+  list-style: none;
+}
+
+.grid li {
+  display: flex;
+  min-width: 0;
+}
+
+/* Not flex, which drops the space after the kanji. */
+.tile {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target-size);
+  padding: 0.25rem var(--space-m);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tile:hover {
+  border-color: var(--color-text);
+}
+
+.kanji {
+  margin-right: 0.25rem;
+  font-family: var(--font-japanese);
+  font-size: 1.5rem;
+}

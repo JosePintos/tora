@@ -13,7 +13,7 @@ function servedFor(uri: string): string {
 
 // covers: AC-2
 describe('page addresses in production', () => {
-  it.each(['/', '/decks', '/decks/', '/decks/2f0c1a', '/decks/abc.', '/decks/a.b', '/cards/2f0c1a/stories', '/study', '/about', '/nowhere', '/a.b/c'])(
+  it.each(['/', '/decks', '/decks/', '/decks/2f0c1a', '/decks/abc.', '/decks/a.b', '/cards/2f0c1a/stories', '/kanji', '/kanji/%E9%96%93', '/study', '/about', '/nowhere', '/a.b/c'])(
     '%s gets the app',
     (uri) => {
       expect(servedFor(uri)).toBe('/index.html')

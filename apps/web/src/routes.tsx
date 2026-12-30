@@ -15,6 +15,8 @@ import { AboutScreen } from './screens/AboutScreen'
 import { AuthScreen } from './screens/AuthScreen'
 import { DeckScreen } from './screens/DeckScreen'
 import { DecksScreen } from './screens/DecksScreen'
+import { KanjiListScreen } from './screens/KanjiListScreen'
+import { KanjiScreen } from './screens/KanjiScreen'
 import { NotFoundScreen } from './screens/NotFoundScreen'
 import { StoriesScreen } from './screens/StoriesScreen'
 import { StudyScreen } from './screens/StudyScreen'
@@ -35,6 +37,8 @@ export const routes: RouteObject[] = [
       { path: 'decks', element: <DecksScreen /> },
       { path: 'decks/:deckId', element: <DeckScreen /> },
       { path: 'cards/:cardId/stories', element: <StoriesScreen /> },
+      { path: 'kanji', element: <KanjiListScreen /> },
+      { path: 'kanji/:kanji', element: <KanjiScreen /> },
       { path: 'study', element: <StudyScreen /> },
       { path: 'about', element: <AboutScreen /> },
       { path: '*', element: <NotFoundScreen /> },
