@@ -262,7 +262,7 @@ func TestRouter_SearchDictionaryKanji(t *testing.T) {
 	}
 }
 
-// covers: spec 0008 AC-20. One search can read thousands of rows, so its fixed
+// covers: spec 0008 AC-20, spec 0014 AC-14. One search can read thousands of rows, so its fixed
 // price must stop a request from repeating it under many aliases.
 func TestRouter_SearchDictionaryComplexity(t *testing.T) {
 	aliased := func(count int, fields string) string {
@@ -280,6 +280,9 @@ func TestRouter_SearchDictionaryComplexity(t *testing.T) {
 	}{
 		{"two full searches", aliased(2, everyDictionaryField), false},
 		{"three full searches", aliased(3, everyDictionaryField), true},
+		// Plain numbers: one worked out from the constants moves along with them.
+		{"nine small searches", aliased(9, "hasMore"), false},
+		{"ten small searches", aliased(10, "hasMore"), true},
 		{"many small searches", aliased(ComplexityLimit/DictionarySearchCost, "hasMore"), true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

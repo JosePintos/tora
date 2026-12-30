@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
 	testdb "github.com/JosePintos/tora/apps/api/test/database"
@@ -271,7 +272,7 @@ func TestUpdate_NewFrontRemovesKanjiReadings(t *testing.T) {
 		want        int
 	}{{"世間", "society", 2}, {"世間体", "society", 0}} {
 		word.Front, word.Back = tt.front, tt.back
-		if _, err := test.repo.Update(t.Context(), word, true); err != nil {
+		if _, err := test.repo.Update(t.Context(), word, ports.Keep{Reading: true, Sentence: true}); err != nil {
 			t.Fatal(err)
 		}
 		if got := test.count(t, "SELECT count(*) FROM card_kanji WHERE card_id = $1", toUUID(word.ID)); got != tt.want {
@@ -352,7 +353,7 @@ func TestUpdate_KanjiCardStaysTheKanjiCard(t *testing.T) {
 	card := test.assertFronts(t, "世", "間", "世間")[0]
 	card.Back, card.Reading = "generation", "よ"
 
-	stored, err := test.repo.Update(t.Context(), card, false)
+	stored, err := test.repo.Update(t.Context(), card, ports.Keep{})
 
 	if err != nil || stored.Back != "generation" || stored.Reading != "よ" || stored.KanjiWord != "世間" {
 		t.Fatalf("Update() = %+v, %v, want the new texts, still in 世間", stored, err)
@@ -509,5 +510,22 @@ func TestListWithKanji_SeveralDecks(t *testing.T) {
 	}
 	if want := []uuid.UUID{newest.ID, copied.ID, oldest.ID}; !slices.Equal(got, want) {
 		t.Errorf("ListWithKanji() = %v, want %v", got, want)
+	}
+}
+
+// covers: spec 0014 AC-2, AC-6
+func TestCreate_OnlyTheWordHasTheSentence(t *testing.T) {
+	test := newKanjiTest(t)
+	word, kanji := test.word(t, "世間", created, "")
+	if err := word.SetSentence("世間は狭い。"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := test.repo.Create(t.Context(), word, nil, kanji); err != nil {
+		t.Fatal(err)
+	}
+
+	cards := test.assertFronts(t, "世", "間", "世間")
+	if cards[0].Sentence != "" || cards[1].Sentence != "" || cards[2].Sentence != "世間は狭い。" {
+		t.Errorf("got the sentences %q, %q and %q, want only the last", cards[0].Sentence, cards[1].Sentence, cards[2].Sentence)
 	}
 }

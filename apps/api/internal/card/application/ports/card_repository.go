@@ -7,6 +7,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// Keep says which texts Update leaves as they are stored at that moment.
+type Keep struct{ Reading, Sentence bool }
+
 type CardRepository interface {
 	// Create stores the card and returns it as stored. If a card in the same deck
 	// was already created with this requestID, it stores nothing and returns that
@@ -16,12 +19,11 @@ type CardRepository interface {
 	// the user already has a card for gets no second one, also when two calls run
 	// at the same moment.
 	Create(ctx context.Context, card *domain.Card, requestID *uuid.UUID, kanji domain.WordKanji) (*domain.Card, error)
-	// Update stores the card's front, back and reading, and returns the card as
-	// stored, or (nil, nil) if it doesn't exist. A new front also removes the
-	// readings of its kanji, because they describe the old one. With keepReading it ignores
-	// card.Reading and keeps the reading that is stored at that moment, which can
-	// be newer than the one in card.
-	Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error)
+	// Update stores the card's front, back, reading and sentence, and returns the
+	// card as stored, or (nil, nil) if it doesn't exist. A new front also removes the
+	// readings of its kanji, because they describe the old one. It ignores the texts
+	// of card that keep names: the stored ones can be newer.
+	Update(ctx context.Context, card *domain.Card, keep Keep) (*domain.Card, error)
 	// Delete removes the card for good, along with everything stored about it:
 	// every user's schedule and reviews. It returns false if the card doesn't
 	// exist.

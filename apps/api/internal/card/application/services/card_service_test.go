@@ -26,7 +26,7 @@ type MockCardRepository struct {
 	ListByDecksFn       func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	ListByIDsFn         func(context.Context, []uuid.UUID) ([]*domain.Card, error)
 	CountByDecksFn      func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)
-	UpdateFn            func(context.Context, *domain.Card, bool) (*domain.Card, error)
+	UpdateFn            func(context.Context, *domain.Card, ports.Keep) (*domain.Card, error)
 	DeleteFn            func(context.Context, uuid.UUID) (bool, error)
 	ListForWordsFn      func(ctx context.Context, deckIDs []uuid.UUID, entryIDs []int32, fronts []string) ([]*domain.Card, error)
 	CountByEntryFn      func(context.Context) (map[int32]int, error)
@@ -46,10 +46,10 @@ type MockCardRepository struct {
 	DeleteCalls  int
 }
 
-func (m *MockCardRepository) Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
+func (m *MockCardRepository) Update(ctx context.Context, card *domain.Card, keep ports.Keep) (*domain.Card, error) {
 	m.UpdateCalls++
 	if m.UpdateFn != nil {
-		return m.UpdateFn(ctx, card, keepReading)
+		return m.UpdateFn(ctx, card, keep)
 	}
 	return card, nil
 }
@@ -690,7 +690,7 @@ func TestUpdateCard_Success(t *testing.T) {
 	owner, deckID := uuid.New(), uuid.New()
 	stored, repo := storedCard(t, deckID)
 	var saved *domain.Card
-	repo.UpdateFn = func(_ context.Context, card *domain.Card, _ bool) (*domain.Card, error) {
+	repo.UpdateFn = func(_ context.Context, card *domain.Card, _ ports.Keep) (*domain.Card, error) {
 		saved = card
 		return card, nil
 	}
@@ -749,7 +749,7 @@ func TestUpdateAndDeleteCard_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			card, repo := storedCard(t, deckID)
-			repo.UpdateFn = func(_ context.Context, card *domain.Card, _ bool) (*domain.Card, error) {
+			repo.UpdateFn = func(_ context.Context, card *domain.Card, _ ports.Keep) (*domain.Card, error) {
 				if !tt.found {
 					return nil, tt.writeErr
 				}
@@ -832,11 +832,11 @@ func TestUpdateCard_Reading(t *testing.T) {
 			inDatabase := *loaded
 			inDatabase.Reading = "にゃんこ"
 
-			repo.UpdateFn = func(_ context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
-				if keepReading != tt.wantKeep {
-					t.Errorf("keepReading = %v, want %v", keepReading, tt.wantKeep)
+			repo.UpdateFn = func(_ context.Context, card *domain.Card, keep ports.Keep) (*domain.Card, error) {
+				if want := (ports.Keep{Reading: tt.wantKeep, Sentence: true}); keep != want {
+					t.Errorf("keep = %+v, want %+v", keep, want)
 				}
-				if !keepReading && card.Reading != tt.wantSent {
+				if !keep.Reading && card.Reading != tt.wantSent {
 					t.Errorf("sent reading %q, want %q", card.Reading, tt.wantSent)
 				}
 				return &inDatabase, nil
@@ -972,5 +972,145 @@ func TestCreateCard_WithoutAnEntryNeverAsksTheDictionary(t *testing.T) {
 	}
 	if card.DictionaryEntryID != nil {
 		t.Errorf("DictionaryEntryID = %d, want nil", *card.DictionaryEntryID)
+	}
+}
+
+// covers: spec 0014 AC-2, AC-11
+func TestCreateCard_Sentence(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	tests := []struct {
+		name     string
+		sentence *string
+		want     string
+	}{
+		{"left out", nil, ""},
+		{"empty", new(""), ""},
+		{"only spaces", new(" 　"), ""},
+		{"a sentence", new(" 猫がいる。 "), "猫がいる。"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, err := newCardService(&MockCardRepository{}, ownedBy(owner, deckID)).Create(context.Background(), commands.CreateCardCommand{
+				UserID: owner, DeckID: deckID, Front: "猫", Back: "cat", Sentence: tt.sentence,
+			})
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if card.Sentence != tt.want {
+				t.Fatalf("expected sentence %q, got %q", tt.want, card.Sentence)
+			}
+		})
+	}
+}
+
+// covers: spec 0014 AC-3, AC-10. The repository decides what is kept, so the
+// service must say which texts the client sent, and answer with the stored card.
+func TestUpdateCard_Sentence(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	tests := []struct {
+		name     string
+		sentence *string
+		wantKeep bool
+		wantSent string // only when the sentence isn't kept
+	}{
+		{"left out", nil, true, ""},
+		{"empty", new(""), false, ""},
+		{"only spaces", new(" 　"), false, ""},
+		{"a sentence", new(" 犬がいる。 "), false, "犬がいる。"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			loaded, repo := storedCard(t, deckID)
+			loaded.Sentence = "猫がいる。"
+			// Another request changed the sentence after the card was loaded.
+			inDatabase := *loaded
+			inDatabase.Sentence = "猫が寝ている。"
+
+			repo.UpdateFn = func(_ context.Context, card *domain.Card, keep ports.Keep) (*domain.Card, error) {
+				if want := (ports.Keep{Reading: true, Sentence: tt.wantKeep}); keep != want {
+					t.Errorf("keep = %+v, want %+v", keep, want)
+				}
+				if !keep.Sentence && card.Sentence != tt.wantSent {
+					t.Errorf("sent sentence %q, want %q", card.Sentence, tt.wantSent)
+				}
+				return &inDatabase, nil
+			}
+
+			card, err := newCardService(repo, ownedBy(owner, deckID)).Update(context.Background(), commands.UpdateCardCommand{
+				UserID: owner, CardID: loaded.ID, Front: "犬", Back: "dog", Sentence: tt.sentence,
+			})
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if card != &inDatabase {
+				t.Fatalf("expected the stored card, got %+v", card)
+			}
+		})
+	}
+}
+
+// covers: spec 0014 AC-5
+func TestCard_BadSentenceIsRejectedBeforeAnythingElse(t *testing.T) {
+	access := &MockDeckAccess{EnsureOwnsDeckFn: func(context.Context, uuid.UUID, uuid.UUID) error {
+		t.Error("ownership must not be checked for invalid input")
+		return nil
+	}}
+	repo := &MockCardRepository{GetByIDFn: func(context.Context, uuid.UUID) (*domain.Card, error) {
+		t.Error("the card must not be loaded for invalid input")
+		return nil, nil
+	}}
+	service := newCardService(repo, access)
+
+	if _, err := service.Create(context.Background(), commands.CreateCardCommand{
+		UserID: uuid.New(), DeckID: uuid.New(), Front: "猫", Back: "cat", Sentence: new("\x00"),
+	}); !errors.Is(err, domain.ErrCardSentenceCharacter) {
+		t.Errorf("create: expected ErrCardSentenceCharacter, got %v", err)
+	}
+	if _, err := service.Update(context.Background(), commands.UpdateCardCommand{
+		UserID: uuid.New(), CardID: uuid.New(), Front: "猫", Back: "cat", Sentence: new("\x00"),
+	}); !errors.Is(err, domain.ErrCardSentenceCharacter) {
+		t.Errorf("update: expected ErrCardSentenceCharacter, got %v", err)
+	}
+	if repo.CreateCalls != 0 || repo.UpdateCalls != 0 {
+		t.Errorf("expected nothing to be saved, got %d creates and %d updates", repo.CreateCalls, repo.UpdateCalls)
+	}
+}
+
+// covers: spec 0014 AC-6. An empty sentence changes nothing, so it is no error.
+func TestUpdateCard_KanjiCardHasNoSentence(t *testing.T) {
+	owner, deckID := uuid.New(), uuid.New()
+	for sentence, want := range map[string]struct {
+		err     error
+		updates int
+	}{
+		"世間は狭い。": {domain.ErrKanjiSentence, 0},
+		"":       {nil, 1},
+	} {
+		stored, repo := storedCard(t, deckID)
+		stored.Front, stored.KanjiWord = "世", "世間"
+
+		_, err := newCardService(repo, ownedBy(owner, deckID)).Update(context.Background(), commands.UpdateCardCommand{
+			UserID: owner, CardID: stored.ID, Front: "世", Back: "generation", Sentence: &sentence,
+		})
+
+		if !errors.Is(err, want.err) || repo.UpdateCalls != want.updates {
+			t.Errorf("sentence %q: error %v after %d updates, want %v after %d", sentence, err, repo.UpdateCalls, want.err, want.updates)
+		}
+	}
+}
+
+// covers: spec 0014 AC-6, AC-13. The answer that a kanji card can't have a sentence
+// would tell a stranger that the card exists, and what kind it is.
+func TestUpdateCard_SentenceOfAStrangersKanjiCardIsNotFound(t *testing.T) {
+	stranger, deckID := uuid.New(), uuid.New()
+	stored, repo := storedCard(t, deckID)
+	stored.Front, stored.KanjiWord = "世", "世間"
+
+	_, err := newCardService(repo, ownedBy(uuid.New(), deckID)).Update(context.Background(), commands.UpdateCardCommand{
+		UserID: stranger, CardID: stored.ID, Front: "世", Back: "generation", Sentence: new("世間は狭い。"),
+	})
+
+	if !errors.Is(err, ErrCardNotFound) || repo.UpdateCalls != 0 {
+		t.Errorf("error = %v after %d updates, want %v and none", err, repo.UpdateCalls, ErrCardNotFound)
 	}
 }

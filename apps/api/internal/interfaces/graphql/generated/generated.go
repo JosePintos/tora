@@ -50,6 +50,7 @@ type ComplexityRoot struct {
 		ID        func(childComplexity int) int
 		InWord    func(childComplexity int) int
 		Reading   func(childComplexity int) int
+		Sentence  func(childComplexity int) int
 	}
 
 	CardSchedule struct {
@@ -344,6 +345,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Card.Reading(childComplexity), true
+	case "Card.sentence":
+		if e.ComplexityRoot.Card.Sentence == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Card.Sentence(childComplexity), true
 
 	case "CardSchedule.cardId":
 		if e.ComplexityRoot.CardSchedule.CardID == nil {
@@ -1243,6 +1250,8 @@ extend type Mutation {
     back: String!
     "How the front is read, in kana. Null when the card has no reading."
     reading: String
+    "The sentence where the learner met the word. Null when the card has none, as on every kanji card."
+    sentence: String
     "The word that brought a kanji card in. Null unless it is a kanji card."
     inWord: String
     createdAt: String!
@@ -1257,6 +1266,12 @@ input CreateCardInput {
     Left out, null, empty or only spaces: the card has no reading.
     """
     reading: String
+    """
+    The sentence where the learner met the word: any text, at most 1000 characters.
+    Left out, null, empty or only spaces: the card has no sentence. The kanji cards that
+    the word brings in never get it.
+    """
+    sentence: String
     """
     A UUID you make up for this card, so that sending it again after a lost reply is safe.
     If a card in this deck was already created with it, createCard adds nothing: it returns
@@ -1307,15 +1322,22 @@ input UpdateCardInput {
     An empty text, or only spaces, removes it.
     """
     reading: String
+    """
+    The sentence where the learner met the word: any text, at most 1000 characters.
+    Left out or null keeps the stored sentence, so null does not remove it.
+    An empty text, or only spaces, removes it. A kanji card can't have one: any other text
+    is a BAD_USER_INPUT error.
+    """
+    sentence: String
 }
 
 extend type Mutation {
     "Adds a card to one of the authenticated user's decks."
     createCard(input: CreateCardInput!): Card!
     """
-    Replaces the front and back of one of the authenticated user's cards, and its reading if you
-    send one. The card keeps its schedule. The front of a kanji card can't change: another one is
-    a BAD_USER_INPUT error.
+    Replaces the front and back of one of the authenticated user's cards, and its reading and
+    sentence if you send them. The card keeps its schedule. The front of a kanji card can't
+    change: another one is a BAD_USER_INPUT error.
     """
     updateCard(input: UpdateCardInput!): Card!
     """
@@ -1732,6 +1754,8 @@ func (ec *executionContext) childFields_Card(ctx context.Context, field graphql.
 		return ec.fieldContext_Card_back(ctx, field)
 	case "reading":
 		return ec.fieldContext_Card_reading(ctx, field)
+	case "sentence":
+		return ec.fieldContext_Card_sentence(ctx, field)
 	case "inWord":
 		return ec.fieldContext_Card_inWord(ctx, field)
 	case "createdAt":
@@ -2643,6 +2667,29 @@ func (ec *executionContext) _Card_reading(ctx context.Context, field graphql.Col
 	)
 }
 func (ec *executionContext) fieldContext_Card_reading(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
+}
+
+func (ec *executionContext) _Card_sentence(ctx context.Context, field graphql.CollectedField, obj *model.Card) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Card_sentence(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Sentence, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Card_sentence(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Card", field, false, false, "String")
 }
 
@@ -7097,7 +7144,7 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "requestId", "dictionaryEntryId", "kanji"}
+	fieldsInOrder := [...]string{"deckId", "front", "back", "reading", "sentence", "requestId", "dictionaryEntryId", "kanji"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -7132,6 +7179,13 @@ func (ec *executionContext) unmarshalInputCreateCardInput(ctx context.Context, o
 				return it, err
 			}
 			it.Reading = data
+		case "sentence":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sentence"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sentence = data
 		case "requestId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("requestId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
@@ -7482,7 +7536,7 @@ func (ec *executionContext) unmarshalInputUpdateCardInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"cardId", "front", "back", "reading"}
+	fieldsInOrder := [...]string{"cardId", "front", "back", "reading", "sentence"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -7517,6 +7571,13 @@ func (ec *executionContext) unmarshalInputUpdateCardInput(ctx context.Context, o
 				return it, err
 			}
 			it.Reading = data
+		case "sentence":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sentence"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sentence = data
 		}
 	}
 	return it, nil
@@ -7608,6 +7669,11 @@ func (ec *executionContext) _Card(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "reading":
 			out.Values[i] = ec._Card_reading(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "sentence":
+			out.Values[i] = ec._Card_sentence(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

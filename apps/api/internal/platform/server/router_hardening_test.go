@@ -124,7 +124,7 @@ func TestRouter_RealisticQueryIsWithinComplexityLimit(t *testing.T) {
 // Lists without pagination are priced by an estimated size, not as one item,
 // so a full `decks { cards }` query fits once but not twice in one operation.
 func TestRouter_UnpaginatedListComplexity(t *testing.T) {
-	const full = `decks { id ownerId name createdAt cards { id deckId front back createdAt } }`
+	const full = `decks { id ownerId name createdAt cards { id deckId front back reading sentence inWord createdAt } }`
 
 	resp := doQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), "valid", `{ a: `+full+` b: `+full+` }`)
 
@@ -150,6 +150,25 @@ func TestRouter_StudyStatsComplexity(t *testing.T) {
 
 	if got := resp.Errors[0].Extensions["code"]; got != "COMPLEXITY_LIMIT_EXCEEDED" {
 		t.Fatalf("expected code COMPLEXITY_LIMIT_EXCEEDED, got %v (%q)", got, resp.Errors[0].Message)
+	}
+}
+
+// The number is plain on purpose. One worked out from the constants moves along
+// with them, so it can't notice that a higher limit made room for more.
+//
+// covers: spec 0014 AC-14
+func TestRouter_StudyStatsFitsFourTimes(t *testing.T) {
+	for copies, refused := range map[int]bool{4: false, 5: true} {
+		var query strings.Builder
+		query.WriteString("{")
+		for i := range copies {
+			fmt.Fprintf(&query, " s%d: studyStats { dueNow }", i)
+		}
+		query.WriteString(" }")
+		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query.String())
+		if got := strings.Contains(body, "COMPLEXITY_LIMIT_EXCEEDED"); got != refused {
+			t.Errorf("%d copies: refused = %v, want %v: %s", copies, got, refused, body)
+		}
 	}
 }
 
@@ -279,9 +298,9 @@ func TestRouter_KanjiComplexity(t *testing.T) {
 // A page of 50 due cards with every field costs exactly the limit, so the next
 // field needs a decision.
 //
-// covers: spec 0010 AC-12
+// covers: spec 0010 AC-12, spec 0014 AC-14
 func TestRouter_FullPageOfCardsIsExactlyTheLimit(t *testing.T) {
-	const page = `dueCards(first: 50) { edges { cursor node { card { id deckId front back reading inWord createdAt }
+	const page = `dueCards(first: 50) { edges { cursor node { card { id deckId front back reading sentence inWord createdAt }
 		schedule { cardId state due reps lapses lastReview } } } pageInfo { hasNextPage endCursor } }`
 	for query, refused := range map[string]bool{"{ " + page + " }": false, "{ " + page + " health }": true} {
 		_, body := postQuery(t, newHardeningRouter(RouterOptions{}, &bytes.Buffer{}), query)
@@ -293,9 +312,12 @@ func TestRouter_FullPageOfCardsIsExactlyTheLimit(t *testing.T) {
 
 // The web client's own queries must keep fitting the limit.
 func TestRouter_WebClientQueriesAreWithinComplexityLimit(t *testing.T) {
+	const studyCards = `card { id front back reading sentence inWord } schedule { state }`
 	for _, query := range []string{
 		`{ decks { id name cardCount } }`,
-		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back reading inWord } }`,
+		`{ cards(deckId: "00000000-0000-0000-0000-000000000000") { id front back reading sentence inWord } }`,
+		`{ dueCards(first: 20) { edges { node { ` + studyCards + ` } } pageInfo { hasNextPage } }
+			newCards(first: 20) { edges { node { ` + studyCards + ` } } } }`,
 		`{ searchDictionary(text: "a") { ` + everyDictionaryField + ` } }`,
 		`{ studyStats { dueNow newLeftToday reviewedToday cardsByState { new learning review relearning } } }`,
 		`{ cardStories(cardId: "00000000-0000-0000-0000-000000000000") {

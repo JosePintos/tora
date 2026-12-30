@@ -5,6 +5,8 @@ type Card {
     back: String!
     "How the front is read, in kana. Null when the card has no reading."
     reading: String
+    "The sentence where the learner met the word. Null when the card has none, as on every kanji card."
+    sentence: String
     "The word that brought a kanji card in. Null unless it is a kanji card."
     inWord: String
     createdAt: String!
@@ -19,6 +21,12 @@ input CreateCardInput {
     Left out, null, empty or only spaces: the card has no reading.
     """
     reading: String
+    """
+    The sentence where the learner met the word: any text, at most 1000 characters.
+    Left out, null, empty or only spaces: the card has no sentence. The kanji cards that
+    the word brings in never get it.
+    """
+    sentence: String
     """
     A UUID you make up for this card, so that sending it again after a lost reply is safe.
     If a card in this deck was already created with it, createCard adds nothing: it returns
@@ -69,15 +77,22 @@ input UpdateCardInput {
     An empty text, or only spaces, removes it.
     """
     reading: String
+    """
+    The sentence where the learner met the word: any text, at most 1000 characters.
+    Left out or null keeps the stored sentence, so null does not remove it.
+    An empty text, or only spaces, removes it. A kanji card can't have one: any other text
+    is a BAD_USER_INPUT error.
+    """
+    sentence: String
 }
 
 extend type Mutation {
     "Adds a card to one of the authenticated user's decks."
     createCard(input: CreateCardInput!): Card!
     """
-    Replaces the front and back of one of the authenticated user's cards, and its reading if you
-    send one. The card keeps its schedule. The front of a kanji card can't change: another one is
-    a BAD_USER_INPUT error.
+    Replaces the front and back of one of the authenticated user's cards, and its reading and
+    sentence if you send them. The card keeps its schedule. The front of a kanji card can't
+    change: another one is a BAD_USER_INPUT error.
     """
     updateCard(input: UpdateCardInput!): Card!
     """

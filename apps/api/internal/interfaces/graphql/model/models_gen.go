@@ -25,6 +25,8 @@ type Card struct {
 	Back   string `json:"back"`
 	// How the front is read, in kana. Null when the card has no reading.
 	Reading *string `json:"reading,omitempty"`
+	// The sentence where the learner met the word. Null when the card has none, as on every kanji card.
+	Sentence *string `json:"sentence,omitempty"`
 	// The word that brought a kanji card in. Null unless it is a kanji card.
 	InWord    *string `json:"inWord,omitempty"`
 	CreatedAt string  `json:"createdAt"`
@@ -82,6 +84,10 @@ type CreateCardInput struct {
 	// How the front is read: kana, with spaces and punctuation if you need them.
 	// Left out, null, empty or only spaces: the card has no reading.
 	Reading *string `json:"reading,omitempty"`
+	// The sentence where the learner met the word: any text, at most 1000 characters.
+	// Left out, null, empty or only spaces: the card has no sentence. The kanji cards that
+	// the word brings in never get it.
+	Sentence *string `json:"sentence,omitempty"`
 	// A UUID you make up for this card, so that sending it again after a lost reply is safe.
 	// If a card in this deck was already created with it, createCard adds nothing: it returns
 	// that card as it is now, and ignores the text you sent.
@@ -331,6 +337,11 @@ type UpdateCardInput struct {
 	// Left out or null keeps the stored reading, so null does not remove it.
 	// An empty text, or only spaces, removes it.
 	Reading *string `json:"reading,omitempty"`
+	// The sentence where the learner met the word: any text, at most 1000 characters.
+	// Left out or null keeps the stored sentence, so null does not remove it.
+	// An empty text, or only spaces, removes it. A kanji card can't have one: any other text
+	// is a BAD_USER_INPUT error.
+	Sentence *string `json:"sentence,omitempty"`
 }
 
 type User struct {

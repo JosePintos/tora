@@ -44,10 +44,10 @@ func TestStudyLoop(t *testing.T) {
 		map[string]any{"name": "JLPT N5"})
 	deckID := deck.CreateDeck.ID
 
-	want := card{DeckID: deckID, Front: "猫", Back: "cat", Reading: "ねこ"}
+	want := card{DeckID: deckID, Front: "猫", Back: "cat", Reading: "ねこ", Sentence: "猫がいる。"}
 	var created struct{ CreateCard card }
 	alice.do(t, &created, createCardMutation, map[string]any{
-		"deckId": deckID, "front": want.Front, "back": want.Back, "reading": want.Reading,
+		"deckId": deckID, "front": want.Front, "back": want.Back, "reading": want.Reading, "sentence": want.Sentence,
 	})
 	want.ID = created.CreateCard.ID
 	if created.CreateCard != want {
@@ -94,13 +94,13 @@ func TestStudyLoop(t *testing.T) {
 		t.Fatalf("due = %s, want after the answer at %s", schedule.Due, clock.Now())
 	}
 
-	// A new reading doesn't touch the schedule: the checks below still expect the
-	// same due time and counts (spec 0007, AC-11).
-	want.Reading = "ネコ"
+	// A new reading or sentence doesn't touch the schedule: the checks below still
+	// expect the same due time and counts (spec 0007, AC-11, and spec 0014, AC-11).
+	want.Reading, want.Sentence = "ネコ", "猫が寝ている。"
 	var updated struct{ UpdateCard card }
-	alice.do(t, &updated, `mutation ($cardId: ID!, $reading: String) {
-		updateCard(input: { cardId: $cardId, front: "猫", back: "cat", reading: $reading }) { id deckId front back reading }
-	}`, map[string]any{"cardId": want.ID, "reading": want.Reading})
+	alice.do(t, &updated, `mutation ($cardId: ID!, $reading: String, $sentence: String) {
+		updateCard(input: { cardId: $cardId, front: "猫", back: "cat", reading: $reading, sentence: $sentence }) { id deckId front back reading sentence }
+	}`, map[string]any{"cardId": want.ID, "reading": want.Reading, "sentence": want.Sentence})
 	if updated.UpdateCard != want {
 		t.Fatalf("updateCard = %+v, want %+v", updated.UpdateCard, want)
 	}
@@ -123,11 +123,11 @@ func TestStudyLoop(t *testing.T) {
 	assertSeesNothing(t, mallory)
 }
 
-const createCardMutation = `mutation ($deckId: ID!, $front: String!, $back: String!, $reading: String) {
-	createCard(input: { deckId: $deckId, front: $front, back: $back, reading: $reading }) { id deckId front back reading }
+const createCardMutation = `mutation ($deckId: ID!, $front: String!, $back: String!, $reading: String, $sentence: String) {
+	createCard(input: { deckId: $deckId, front: $front, back: $back, reading: $reading, sentence: $sentence }) { id deckId front back reading sentence }
 }`
 
-type card struct{ ID, DeckID, Front, Back, Reading string }
+type card struct{ ID, DeckID, Front, Back, Reading, Sentence string }
 
 type cardsByState struct{ New, Learning, Review, Relearning int }
 
@@ -145,7 +145,7 @@ func assertQueue(t *testing.T, c *client, queue string, want ...card) {
 	var data map[string]struct {
 		Edges []struct{ Node struct{ Card card } }
 	}
-	c.do(t, &data, `{ `+queue+` { edges { node { card { id deckId front back reading } } } } }`, nil)
+	c.do(t, &data, `{ `+queue+` { edges { node { card { id deckId front back reading sentence } } } } }`, nil)
 
 	var got []card
 	for _, edge := range data[queue].Edges {

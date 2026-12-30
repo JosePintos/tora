@@ -12,4 +12,7 @@ type UpdateCardCommand struct {
 	// Reading is nil when the client didn't send one, which keeps the stored
 	// reading. An empty text removes it.
 	Reading *string
+	// Sentence is nil when the client didn't send one, which keeps the stored
+	// sentence. An empty text removes it.
+	Sentence *string
 }

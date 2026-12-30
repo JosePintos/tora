@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	cardports "github.com/JosePintos/tora/apps/api/internal/card/application/ports"
 	cardservices "github.com/JosePintos/tora/apps/api/internal/card/application/services"
 	carddomain "github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/card/infrastructure/deckaccess"
@@ -428,9 +430,9 @@ func (m *mockCardRepository) Create(_ context.Context, card *carddomain.Card, re
 	return card, nil
 }
 
-// Update ignores keepReading: the card here is the one GetByID returned, so it
-// already holds the stored reading.
-func (m *mockCardRepository) Update(_ context.Context, card *carddomain.Card, _ bool) (*carddomain.Card, error) {
+// Update ignores what to keep: the card here is the one GetByID returned, so it
+// already holds the stored texts.
+func (m *mockCardRepository) Update(_ context.Context, card *carddomain.Card, _ cardports.Keep) (*carddomain.Card, error) {
 	for i := range m.created {
 		if m.created[i].ID == card.ID {
 			m.created[i] = card
@@ -552,6 +554,9 @@ func TestRouter_CardErrors(t *testing.T) {
 		{"create from an entry that isn't a number", "valid", createFromEntry(ownDeck, `"abc"`), "BAD_USER_INPUT", "invalid id"},
 		{"create from an entry number that is too large", "valid", createFromEntry(ownDeck, "2147483648"), "BAD_USER_INPUT", "invalid id"},
 		{"create in another user's deck from an unknown entry", "valid", createFromEntry(strangersDeck, `"5"`), "NOT_FOUND", "deck not found"},
+		{"create with a sentence over the length limit", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", sentence: "` + strings.Repeat("猫", carddomain.MaxCardSideLength+1) + `" }) { id } }`, "BAD_USER_INPUT", "card sentence cannot exceed 1000 characters"},
+		{"create with a null character in the sentence", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", sentence: "\u0000" }) { id } }`, "BAD_USER_INPUT", "card sentence cannot contain a null character"},
+		{"create with a sentence in another user's deck", "valid", `mutation { createCard(input: { deckId: "` + strangersDeck.String() + `", front: "猫", back: "cat", sentence: "猫がいる。" }) { id } }`, "NOT_FOUND", "deck not found"},
 		{"kanji without an entry", "valid", `mutation { createCard(input: { deckId: "` + ownDeck.String() + `", front: "猫", back: "cat", kanji: [{ kanji: "猫", readings: ["ねこ"] }] }) { id } }`, "BAD_USER_INPUT", "only a word from the dictionary can bring its kanji"},
 		{"list another user's deck", "valid", `{ cards(deckId: "` + strangersDeck.String() + `") { id } }`, "NOT_FOUND", "deck not found"},
 	}
@@ -670,6 +675,68 @@ func TestRouter_CardReading(t *testing.T) {
 	}
 }
 
+// covers: spec 0014 AC-2, AC-3, AC-6, AC-10, AC-11
+func TestRouter_CardSentence(t *testing.T) {
+	caller, deckID := uuid.New(), uuid.New()
+	cards := &mockCardRepository{}
+	router := newCardTestRouter(caller, map[uuid.UUID]uuid.UUID{deckID: caller}, cards)
+	type reply struct {
+		ID       string
+		Sentence *string
+	}
+	// text tells null and an empty text apart.
+	text := func(sentence *string) string {
+		if sentence == nil {
+			return "null"
+		}
+		return strconv.Quote(*sentence)
+	}
+	create := func(t *testing.T, extra string) reply {
+		t.Helper()
+		var out struct{ CreateCard reply }
+		postData(t, router, `mutation { createCard(input: { deckId: "`+deckID.String()+`", front: "猫", back: "cat"`+extra+` }) { id sentence } }`, &out)
+		return out.CreateCard
+	}
+	update := func(cardID, extra string) string {
+		return `mutation { updateCard(input: { cardId: "` + cardID + `", front: "猫", back: "cat"` + extra + ` }) { id sentence } }`
+	}
+
+	for _, tt := range []struct{ name, input, created, updated string }{
+		{"left out", "", "null", `"猫がいる。"`},
+		{"null", ", sentence: null", "null", `"猫がいる。"`},
+		{"empty", `, sentence: ""`, "null", "null"},
+		{"a sentence", `, sentence: " 猫が寝ている。 "`, `"猫が寝ている。"`, `"猫が寝ている。"`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := text(create(t, tt.input).Sentence); got != tt.created {
+				t.Errorf("createCard: got %s, want %s", got, tt.created)
+			}
+
+			card := create(t, `, sentence: "猫がいる。"`)
+			var out struct{ UpdateCard reply }
+			postData(t, router, update(card.ID, tt.input), &out)
+			if got := text(out.UpdateCard.Sentence); got != tt.updated {
+				t.Errorf("updateCard: got %s, want %s", got, tt.updated)
+			}
+		})
+	}
+
+	t.Run("refused on a kanji card", func(t *testing.T) {
+		card, err := carddomain.NewCard(deckID, "猫", "cat", created)
+		if err != nil {
+			t.Fatal(err)
+		}
+		card.KanjiWord = "子猫"
+		cards.created = append(cards.created, card)
+
+		got := doQuery(t, router, "valid", update(card.ID.String(), `, sentence: "子猫がいる。"`)).Errors[0]
+
+		if got.Extensions["code"] != "BAD_USER_INPUT" || got.Message != "a kanji card can't have a sentence, add it to a word" || card.Sentence != "" {
+			t.Errorf("got %v %q and the sentence %q", got.Extensions["code"], got.Message, card.Sentence)
+		}
+	})
+}
+
 func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 	caller := uuid.New()
 	ownDeck, strangersDeck := uuid.New(), uuid.New()
@@ -677,6 +744,9 @@ func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 
 	update := func(cardID, front string) string {
 		return `mutation { updateCard(input: { cardId: "` + cardID + `", front: "` + front + `", back: "dog" }) { id } }`
+	}
+	updateSentence := func(cardID uuid.UUID, sentence string) string {
+		return `mutation { updateCard(input: { cardId: "` + cardID.String() + `", front: "犬", back: "dog", sentence: "` + sentence + `" }) { id } }`
 	}
 	remove := func(cardID string) string { return `mutation { deleteCard(cardId: "` + cardID + `") }` }
 
@@ -702,6 +772,8 @@ func TestRouter_UpdateAndDeleteCardErrors(t *testing.T) {
 		{"update with a reading in kanji", "valid", `mutation { updateCard(input: { cardId: "` + own.ID.String() + `", front: "犬", back: "dog", reading: "犬" }) { id } }`, "BAD_USER_INPUT", "card reading must be in kana, with spaces and punctuation if you need them"},
 		{"update another user's card", "valid", update(strangers.ID.String(), "犬"), "NOT_FOUND", "card not found"},
 		{"update the reading of another user's card", "valid", `mutation { updateCard(input: { cardId: "` + strangers.ID.String() + `", front: "犬", back: "dog", reading: "いぬ" }) { id } }`, "NOT_FOUND", "card not found"},
+		{"update with a sentence over the length limit", "valid", updateSentence(own.ID, strings.Repeat("猫", carddomain.MaxCardSideLength+1)), "BAD_USER_INPUT", "card sentence cannot exceed 1000 characters"},
+		{"update the sentence of another user's card", "valid", updateSentence(strangers.ID, "犬がいる。"), "NOT_FOUND", "card not found"},
 		{"update a missing card looks the same", "valid", update(uuid.NewString(), "犬"), "NOT_FOUND", "card not found"},
 		{"delete without token", "", remove(own.ID.String()), "UNAUTHENTICATED", "unauthenticated"},
 		{"delete with malformed id", "valid", remove("not-a-uuid"), "BAD_USER_INPUT", "invalid id"},

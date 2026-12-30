@@ -14,6 +14,7 @@ func toDomain(card sqlc.Card) *domain.Card {
 		Front:     card.Front,
 		Back:      card.Back,
 		Reading:   card.Reading,
+		Sentence:  card.Sentence,
 		KanjiWord: card.KanjiWord,
 		CreatedAt: card.CreatedAt.Time,
 	}
@@ -30,6 +31,7 @@ func toDB(card *domain.Card, requestID *uuid.UUID) sqlc.CreateCardParams {
 		Front:     card.Front,
 		Back:      card.Back,
 		Reading:   card.Reading,
+		Sentence:  card.Sentence,
 		KanjiWord: card.KanjiWord,
 		CreatedAt: pgtype.Timestamptz{Time: card.CreatedAt, Valid: true},
 	}

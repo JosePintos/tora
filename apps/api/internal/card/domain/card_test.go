@@ -235,3 +235,73 @@ func TestCardDomain_SetReading(t *testing.T) {
 		})
 	}
 }
+
+// covers: spec 0014 AC-5
+func TestCardDomain_SetSentence(t *testing.T) {
+	ok := strings.Repeat("語", domain.MaxCardSideLength)
+
+	tests := []struct {
+		name     string
+		sentence string
+		want     string
+		wantErr  error
+	}{
+		{"Japanese", "猫が寝ている。", "猫が寝ている。", nil},
+		{"Latin text", "The cat (猫) sleeps, 100%.", "The cat (猫) sleeps, 100%.", nil},
+		{"two lines", "猫が寝ている。\nThe cat sleeps.", "猫が寝ている。\nThe cat sleeps.", nil},
+		{"emoji", "猫🐈", "猫🐈", nil},
+
+		// 1000 characters are 3000 bytes and still fit.
+		{"at the limit", ok, ok, nil},
+		{"padding does not count", " " + ok + "\n", ok, nil},
+		{"over the limit", ok + "語", "", domain.ErrCardSentenceTooLong},
+		{"a null character", "猫\x00", "", domain.ErrCardSentenceCharacter},
+		{"only a null character", "\x00", "", domain.ErrCardSentenceCharacter},
+
+		{"wide spaces at the ends", "　猫がいる　", "猫がいる", nil},
+		{"empty", "", "", nil},
+		{"only spaces", " 　\n", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, err := domain.NewCard(uuid.New(), "猫", "cat", created)
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			card.Sentence = "前の文。"
+			want := *card
+			if tt.wantErr == nil {
+				want.Sentence = tt.want
+			}
+
+			if err := card.SetSentence(tt.sentence); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
+			}
+			if *card != want {
+				t.Fatalf("expected %+v, got %+v", want, *card)
+			}
+			if err := domain.ValidateSentence(tt.sentence); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ValidateSentence: expected error %v, got %v", tt.wantErr, err)
+			}
+		})
+	}
+}
+
+// covers: spec 0014 AC-6
+func TestCardDomain_SetSentence_KanjiCard(t *testing.T) {
+	card, err := domain.NewCard(uuid.New(), "間", "interval", created)
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	card.KanjiWord = "世間"
+	want := *card
+
+	for sentence, wantErr := range map[string]error{"世間は狭い。": domain.ErrKanjiSentence, "": nil, " 　": nil} {
+		if err := card.SetSentence(sentence); !errors.Is(err, wantErr) {
+			t.Errorf("SetSentence(%q) = %v, want %v", sentence, err, wantErr)
+		}
+		if *card != want {
+			t.Errorf("SetSentence(%q) changed the card to %+v", sentence, *card)
+		}
+	}
+}
