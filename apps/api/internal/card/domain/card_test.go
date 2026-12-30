@@ -97,7 +97,7 @@ func TestCardDomain_NewCard_TrailingFront(t *testing.T) {
 }
 
 func TestCardDomain_NewCard_SideRules(t *testing.T) {
-	ok := strings.Repeat("語", domain.MaxCardSideLength)
+	ok := strings.Repeat("語", domain.MaxCardTextLength)
 	tooLong := ok + "語"
 
 	tests := []struct {
@@ -129,7 +129,7 @@ func TestCardDomain_NewCard_SideRules(t *testing.T) {
 }
 
 func TestCardDomain_Edit(t *testing.T) {
-	ok := strings.Repeat("語", domain.MaxCardSideLength)
+	ok := strings.Repeat("語", domain.MaxCardTextLength)
 
 	tests := []struct {
 		name                string
@@ -169,7 +169,7 @@ func TestCardDomain_Edit(t *testing.T) {
 
 // covers: spec 0007 AC-4, AC-5
 func TestCardDomain_SetReading(t *testing.T) {
-	ok := strings.Repeat("ね", domain.MaxCardSideLength)
+	ok := strings.Repeat("ね", domain.MaxCardTextLength)
 
 	tests := []struct {
 		name    string
@@ -243,7 +243,7 @@ func TestCardDomain_SetReading(t *testing.T) {
 
 // covers: spec 0014 AC-5
 func TestCardDomain_SetSentence(t *testing.T) {
-	ok := strings.Repeat("語", domain.MaxCardSideLength)
+	ok := strings.Repeat("語", domain.MaxCardTextLength)
 
 	tests := []struct {
 		name     string

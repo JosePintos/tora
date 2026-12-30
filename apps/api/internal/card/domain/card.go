@@ -27,10 +27,10 @@ var (
 	ErrKanjiSentence         = apperror.New(apperror.Invalid, "a kanji card can't have a sentence, add it to a word")
 )
 
-// MaxCardSideLength is the most characters (runes, not bytes) a card side, its
+// MaxCardTextLength is the most characters (runes, not bytes) a card side, its
 // reading or its sentence may hold. It is far above any real flashcard and stops one
 // request from storing an unbounded amount of text.
-const MaxCardSideLength = 1000
+const MaxCardTextLength = 1000
 
 type Card struct {
 	ID     uuid.UUID
@@ -142,10 +142,10 @@ func cleanSides(front, back string) (cleanFront, cleanBack string, err error) {
 		return "", "", ErrEmptyCardBack
 	}
 	// Count characters, not bytes: a Japanese character is 3 bytes in UTF-8.
-	if utf8.RuneCountInString(front) > MaxCardSideLength {
+	if utf8.RuneCountInString(front) > MaxCardTextLength {
 		return "", "", ErrCardFrontTooLong
 	}
-	if utf8.RuneCountInString(back) > MaxCardSideLength {
+	if utf8.RuneCountInString(back) > MaxCardTextLength {
 		return "", "", ErrCardBackTooLong
 	}
 	// Postgres can't store a null character.
@@ -165,7 +165,7 @@ func cleanReading(reading string) (string, error) {
 	if reading == "" {
 		return "", nil
 	}
-	if utf8.RuneCountInString(reading) > MaxCardSideLength {
+	if utf8.RuneCountInString(reading) > MaxCardTextLength {
 		return "", ErrCardReadingTooLong
 	}
 	hasKana := false
@@ -189,7 +189,7 @@ func cleanReading(reading string) (string, error) {
 // Postgres can store.
 func cleanSentence(sentence string) (string, error) {
 	sentence = strings.TrimSpace(sentence) // also removes the wide Japanese space
-	if utf8.RuneCountInString(sentence) > MaxCardSideLength {
+	if utf8.RuneCountInString(sentence) > MaxCardTextLength {
 		return "", ErrCardSentenceTooLong
 	}
 	if strings.ContainsRune(sentence, 0) {
