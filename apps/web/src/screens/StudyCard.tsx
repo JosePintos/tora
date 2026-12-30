@@ -144,6 +144,11 @@ export function StudyCard({ round, item, saving, error, onRate }: Props) {
               </div>
             )}
             <CardText side="back" text={item.card.back} />
+            {item.card.sentence && (
+              <div className={styles.sentence}>
+                <CardText side="sentence" text={item.card.sentence} />
+              </div>
+            )}
           </div>
         )}
         {/* Apart from the answer, which takes focus and is read out whole. */}

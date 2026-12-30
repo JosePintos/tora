@@ -20,7 +20,7 @@ React 19, TypeScript, Vite, React Router (data mode), TanStack Query, Vitest wit
 | `src/api/decks.ts`, `cards.ts`, `study.ts`, `dictionary.ts`, `stories.ts`, `kanji.ts` | Queries, mutations, and what each change refreshes |
 | `src/api/generated/` | Generated types. Never edit them by hand |
 | `src/screens/` | One component per page. `StudyScreen` also has `StudyCard`, `StudySummary` and the pure session logic in `studySession.ts`. `TodayScreen` has its pure rules in `today.ts`. `cardSearch.ts` has the pure rules of the card search, and its `cardKeys` is the only place that lists the texts a search covers. `wordChoice.ts` has the pure rules of the dictionary search: what to send, and what goes on the card. `kanjiChoice.ts` has the ones for the kanji of a word, and `openStories.ts` the ones for the open text boxes of the Stories page. `KanjiScreen` is the page of one kanji, and `KanjiListScreen` lists them all. Link to a kanji with `kanjiAddress` |
-| `src/components/` | Shared pieces: `Button`, `ButtonLink` (a link that looks like a button), and `CardText` for the front, reading or back of a card |
+| `src/components/` | Shared pieces: `Button`, `ButtonLink` (a link that looks like a button), and `CardText` for the front, reading, back or sentence of a card |
 | `src/styles/tokens.css` | The Paper style's CSS variables, for light and dark |
 | `src/styles/cardFont.ts` | Loads the Japanese serif font after the first page |
 | `src/test/api.ts` | The fake API for tests (`mockApi`, `apiError`, `deferred`) |

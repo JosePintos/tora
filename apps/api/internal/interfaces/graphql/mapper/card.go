@@ -8,10 +8,13 @@ import (
 )
 
 func ToGraphQLCard(card *domain.Card) *model.Card {
-	// The only place that turns "no reading" into null.
-	var reading *string
+	// The only place that turns "no reading" and "no sentence" into null.
+	var reading, sentence *string
 	if card.Reading != "" {
 		reading = &card.Reading
+	}
+	if card.Sentence != "" {
+		sentence = &card.Sentence
 	}
 	var inWord *string
 	if card.IsKanjiCard() {
@@ -23,6 +26,7 @@ func ToGraphQLCard(card *domain.Card) *model.Card {
 		Front:     card.Front,
 		Back:      card.Back,
 		Reading:   reading,
+		Sentence:  sentence,
 		InWord:    inWord,
 		CreatedAt: card.CreatedAt.Format(time.RFC3339),
 	}

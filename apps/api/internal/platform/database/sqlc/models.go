@@ -18,6 +18,7 @@ type Card struct {
 	Reading           string
 	DictionaryEntryID pgtype.Int4
 	KanjiWord         string
+	Sentence          string
 }
 
 type CardKanji struct {

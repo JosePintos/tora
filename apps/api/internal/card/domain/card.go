@@ -16,14 +16,21 @@ var (
 	ErrCardFrontTooLong = apperror.New(apperror.Invalid, "card front cannot exceed 1000 characters")
 	ErrCardBackTooLong  = apperror.New(apperror.Invalid, "card back cannot exceed 1000 characters")
 
+	ErrCardFrontCharacter = apperror.New(apperror.Invalid, "card front cannot contain a null character")
+	ErrCardBackCharacter  = apperror.New(apperror.Invalid, "card back cannot contain a null character")
+
 	ErrCardReadingNotKana = apperror.New(apperror.Invalid, "card reading must be in kana, with spaces and punctuation if you need them")
 	ErrCardReadingTooLong = apperror.New(apperror.Invalid, "card reading cannot exceed 1000 characters")
+
+	ErrCardSentenceTooLong   = apperror.New(apperror.Invalid, "card sentence cannot exceed 1000 characters")
+	ErrCardSentenceCharacter = apperror.New(apperror.Invalid, "card sentence cannot contain a null character")
+	ErrKanjiSentence         = apperror.New(apperror.Invalid, "a kanji card can't have a sentence, add it to a word")
 )
 
-// MaxCardSideLength is the most characters (runes, not bytes) a card side, or
-// its reading, may hold. It is far above any real flashcard and stops one
+// MaxCardTextLength is the most characters (runes, not bytes) a card side, its
+// reading or its sentence may hold. It is far above any real flashcard and stops one
 // request from storing an unbounded amount of text.
-const MaxCardSideLength = 1000
+const MaxCardTextLength = 1000
 
 type Card struct {
 	ID     uuid.UUID
@@ -33,6 +40,9 @@ type Card struct {
 	// Reading is how the front is read, in kana. Empty means that the card has
 	// none. Change it with SetReading.
 	Reading string
+	// Sentence is where the learner met the word. Empty means that the card has
+	// none, as on every kanji card. Change it with SetSentence.
+	Sentence string
 	// DictionaryEntryID is the number of the dictionary entry that the card was
 	// made from. Nil means that it was typed by hand. The entry can be gone from
 	// a later version of the dictionary, and the card works the same without it.
@@ -90,6 +100,28 @@ func ValidateReading(reading string) error {
 	return err
 }
 
+// SetSentence replaces the sentence. An empty text, or one of only spaces, removes
+// it. A kanji card can't have one: the sentence belongs to the word. If it returns
+// an error, the card is unchanged.
+func (c *Card) SetSentence(sentence string) error {
+	sentence, err := cleanSentence(sentence)
+	if err != nil {
+		return err
+	}
+	if c.IsKanjiCard() && sentence != "" {
+		return ErrKanjiSentence
+	}
+	c.Sentence = sentence
+	return nil
+}
+
+// ValidateSentence reports whether sentence could be the sentence of a word. Like
+// ValidateSides, it lets a service reject bad input before it loads the card.
+func ValidateSentence(sentence string) error {
+	_, err := cleanSentence(sentence)
+	return err
+}
+
 // ValidateSides reports whether front and back could be the sides of a card. It
 // lets a service reject bad input before it loads the card to edit.
 func ValidateSides(front, back string) error {
@@ -110,11 +142,18 @@ func cleanSides(front, back string) (cleanFront, cleanBack string, err error) {
 		return "", "", ErrEmptyCardBack
 	}
 	// Count characters, not bytes: a Japanese character is 3 bytes in UTF-8.
-	if utf8.RuneCountInString(front) > MaxCardSideLength {
+	if utf8.RuneCountInString(front) > MaxCardTextLength {
 		return "", "", ErrCardFrontTooLong
 	}
-	if utf8.RuneCountInString(back) > MaxCardSideLength {
+	if utf8.RuneCountInString(back) > MaxCardTextLength {
 		return "", "", ErrCardBackTooLong
+	}
+	// Postgres can't store a null character.
+	if strings.ContainsRune(front, 0) {
+		return "", "", ErrCardFrontCharacter
+	}
+	if strings.ContainsRune(back, 0) {
+		return "", "", ErrCardBackCharacter
 	}
 	return front, back, nil
 }
@@ -126,7 +165,7 @@ func cleanReading(reading string) (string, error) {
 	if reading == "" {
 		return "", nil
 	}
-	if utf8.RuneCountInString(reading) > MaxCardSideLength {
+	if utf8.RuneCountInString(reading) > MaxCardTextLength {
 		return "", ErrCardReadingTooLong
 	}
 	hasKana := false
@@ -144,6 +183,19 @@ func cleanReading(reading string) (string, error) {
 		return "", ErrCardReadingNotKana
 	}
 	return reading, nil
+}
+
+// cleanSentence trims the sentence and checks it. It may hold any text that
+// Postgres can store.
+func cleanSentence(sentence string) (string, error) {
+	sentence = strings.TrimSpace(sentence) // also removes the wide Japanese space
+	if utf8.RuneCountInString(sentence) > MaxCardTextLength {
+		return "", ErrCardSentenceTooLong
+	}
+	if strings.ContainsRune(sentence, 0) {
+		return "", ErrCardSentenceCharacter
+	}
+	return sentence, nil
 }
 
 // Our own tables, because unicode.Hiragana and unicode.Katakana leave out the

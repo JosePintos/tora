@@ -39,7 +39,7 @@ Features 0 to 7 match slices S0 to S7 of the MVP roadmap. Features 8 to 16 are t
 | 20 | Write your stories | Word slice 3 | done |
 | 21 | Stories while you study | Word slice 3 | done |
 | 22 | Words that share a kanji | Word slice 4 | done |
-| 23 | The sentence where you met it | Word slice 4 | planned |
+| 23 | The sentence where you met it | Word slice 4 | done |
 
 ## Already built
 
@@ -290,10 +290,16 @@ Open a kanji and see its meanings, its readings, your stories, and which of your
 - [x] Verify it: `/check verify words that share a kanji`
 - [x] Test it: `/test words that share a kanji`
 
-### 23. The sentence where you met it · needs a decision
+### 23. The sentence where you met it · done
 Keep the context: an optional sentence on a word's card. Builds on feature 17.
-**Done when:** you can add, change and remove a sentence; Study shows it only with the answer; cards without one work as before.
-- [ ] Design it (spec): `/architect the sentence where you met it`
+**Done when:** you can add, change and remove a sentence; Study shows it only with the answer; cards without one work as before. spec [0014](../../specs/_root/0014-sentence-where-you-met-it/index.md) · code in `apps/api/internal/card/`, `apps/web/src/screens/CardForm.tsx`, `apps/web/src/screens/StudyCard.tsx`
+- [x] Design it (spec): `/architect the sentence where you met it`
+- [x] Build it: `/develop the sentence where you met it`
+  - [x] Add a sentence with a new card and see it in Study, from the form to the database (AC-1, AC-2, AC-4 to AC-6, AC-9, AC-11 to AC-15)
+  - [x] Change and remove it, without losing a newer one (AC-1, AC-3, AC-5, AC-6, AC-10, AC-11, AC-13)
+  - [x] Prove that nothing else shows it, and study one in the browser test (AC-2, AC-7, AC-8, AC-15)
+- [x] Verify it: `/check verify the sentence where you met it`
+- [x] Test it: `/test the sentence where you met it`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.

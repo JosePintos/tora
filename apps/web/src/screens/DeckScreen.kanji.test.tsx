@@ -395,7 +395,7 @@ describe('saving', () => {
 
 // covers: spec 0010 AC-12, AC-14
 describe('a kanji card in the list', () => {
-  const water: Card = { id: 'k1', front: '水', back: 'water', reading: 'すい', inWord: '水曜日' }
+  const water: Card = { id: 'k1', front: '水', back: 'water', reading: 'すい', sentence: null, inWord: '水曜日' }
 
   it('shows its word, also in the names of its buttons', async () => {
     deckApi([water, { ...water, id: 'w1', inWord: null }])

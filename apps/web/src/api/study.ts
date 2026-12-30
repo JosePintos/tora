@@ -25,7 +25,7 @@ const STUDY_QUEUE = gql(`
     newCards(first: $first) { edges { node { ...Study } } }
   }
   fragment Study on ScheduledCard {
-    card { id front back reading inWord }
+    card { id front back reading sentence inWord }
     schedule { state }
   }
 `)

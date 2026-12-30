@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JosePintos/tora/apps/api/internal/card/application/ports"
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
 	"github.com/JosePintos/tora/apps/api/internal/platform/database/sqlc"
 	testdb "github.com/JosePintos/tora/apps/api/test/database"
@@ -176,7 +177,7 @@ func TestCreate_RequestID(t *testing.T) {
 		if err := card.Edit("子猫", "kitten"); err != nil {
 			t.Fatalf("failed to edit card: %v", err)
 		}
-		if stored, err := repo.Update(ctx, card, false); err != nil || stored == nil {
+		if stored, err := repo.Update(ctx, card, ports.Keep{}); err != nil || stored == nil {
 			t.Fatalf("failed to update card: %v, %v", stored, err)
 		}
 		if repeat := create(t, deckID, "猫", &requestID); repeat.ID != card.ID || repeat.Front != "子猫" || repeat.Back != "kitten" {
@@ -421,7 +422,7 @@ func TestUpdateAndDeleteCard(t *testing.T) {
 	if err := target.SetReading("いぬ"); err != nil {
 		t.Fatalf("failed to set reading: %v", err)
 	}
-	stored, err := repo.Update(ctx, target, false)
+	stored, err := repo.Update(ctx, target, ports.Keep{})
 	if err != nil || stored == nil {
 		t.Fatalf("expected the card to be updated, got %v, %v", stored, err)
 	}
@@ -452,7 +453,7 @@ func TestUpdateAndDeleteCard(t *testing.T) {
 	if found, err := repo.Delete(ctx, target.ID); err != nil || found {
 		t.Fatalf("expected a second delete to find nothing, got %v, %v", found, err)
 	}
-	if stored, err := repo.Update(ctx, target, false); err != nil || stored != nil {
+	if stored, err := repo.Update(ctx, target, ports.Keep{}); err != nil || stored != nil {
 		t.Fatalf("expected updating a deleted card to find nothing, got %v, %v", stored, err)
 	}
 }
@@ -486,7 +487,7 @@ func TestUpdate_Reading(t *testing.T) {
 	}
 	update := func(t *testing.T, card *domain.Card, keepReading bool, want string) {
 		t.Helper()
-		stored, err := repo.Update(ctx, card, keepReading)
+		stored, err := repo.Update(ctx, card, ports.Keep{Reading: keepReading, Sentence: true})
 		if err != nil || stored == nil {
 			t.Fatalf("failed to update card: %v, %v", stored, err)
 		}
@@ -550,9 +551,9 @@ func TestUpdate_Reading(t *testing.T) {
 	})
 }
 
-// covers: spec 0007 AC-11. This is what the API version before the column does,
+// covers: spec 0007 AC-11, spec 0014 AC-11. This is what the API version before the column does,
 // and what the migration did to the cards that existed.
-func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
+func TestCardInsertedWithoutOptionalTextsHasNone(t *testing.T) {
 	db := testdb.New(t)
 	queries := sqlc.New(db)
 	ctx := context.Background()
@@ -562,8 +563,8 @@ func TestCardInsertedWithoutReadingHasNone(t *testing.T) {
 		pgtype.UUID{Bytes: id, Valid: true}, pgtype.UUID{Bytes: createDeck(t, queries), Valid: true}); err != nil {
 		t.Fatalf("failed to insert card: %v", err)
 	}
-	if got, err := New(db).GetByID(ctx, id); err != nil || got == nil || got.Reading != "" {
-		t.Fatalf("expected a card without a reading, got %+v, %v", got, err)
+	if got, err := New(db).GetByID(ctx, id); err != nil || got == nil || got.Reading != "" || got.Sentence != "" {
+		t.Fatalf("expected a card without a reading or a sentence, got %+v, %v", got, err)
 	}
 }
 
@@ -604,7 +605,7 @@ func TestCard_KeepsItsDictionaryEntry(t *testing.T) {
 
 	// As the service does: the card it loaded, with new texts.
 	card.Back = "society"
-	got, err = repo.Update(ctx, card, true)
+	got, err = repo.Update(ctx, card, ports.Keep{Reading: true, Sentence: true})
 	check("update", got, err)
 
 	cards, err := repo.ListByDeck(ctx, deckID)
@@ -704,4 +705,92 @@ func TestListForWords(t *testing.T) {
 	if got := find([]int32{wanted}, nil); !slices.Equal(got, []string{"linked"}) {
 		t.Errorf("without fronts: got %v, want only the linked card", got)
 	}
+}
+
+// covers: spec 0014 AC-3, AC-10, AC-11, AC-12
+func TestUpdate_Sentence(t *testing.T) {
+	db := testdb.New(t)
+	repo := New(db)
+	ctx := context.Background()
+	deckID := createDeck(t, sqlc.New(db))
+	const reading, sentence = "ねこ", "猫がいる。"
+
+	build := func(t *testing.T, sentence string) *domain.Card {
+		t.Helper()
+		card, err := domain.NewCard(deckID, "猫", "cat", created)
+		if err != nil {
+			t.Fatalf("failed to build card: %v", err)
+		}
+		card.Reading, card.Sentence = reading, sentence
+		return card
+	}
+	// Each case loads a card, lets another request save newer texts, and then saves
+	// what it loaded.
+	for _, tt := range []struct {
+		name                      string
+		newer                     func(*domain.Card)
+		change                    func(*domain.Card)
+		keep                      ports.Keep
+		wantReading, wantSentence string
+	}{
+		{
+			"changing the reading keeps a newer sentence",
+			func(c *domain.Card) { c.Sentence = "猫が寝ている。" },
+			func(c *domain.Card) { c.Reading = "ネコ" },
+			ports.Keep{Sentence: true}, "ネコ", "猫が寝ている。",
+		},
+		{
+			"changing the sentence keeps a newer reading",
+			func(c *domain.Card) { c.Reading = "にゃんこ" },
+			func(c *domain.Card) { c.Sentence = "猫が寝ている。" },
+			ports.Keep{Reading: true}, "にゃんこ", "猫が寝ている。",
+		},
+		{
+			"a new front keeps the sentence",
+			func(*domain.Card) {},
+			func(c *domain.Card) { c.Front = "子猫" },
+			ports.Keep{Reading: true, Sentence: true}, reading, sentence,
+		},
+		{
+			"an empty sentence removes it",
+			func(*domain.Card) {},
+			func(c *domain.Card) { c.Sentence = "" },
+			ports.Keep{Reading: true}, reading, "",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			loaded, err := repo.Create(ctx, build(t, sentence), nil, domain.WordKanji{})
+			if err != nil || loaded.Sentence != sentence {
+				t.Fatalf("Create() = %+v, %v, want the sentence %q", loaded, err, sentence)
+			}
+			newer := *loaded
+			tt.newer(&newer)
+			if _, err := repo.Update(ctx, &newer, ports.Keep{}); err != nil {
+				t.Fatalf("failed to save the newer texts: %v", err)
+			}
+			tt.change(loaded)
+
+			stored, err := repo.Update(ctx, loaded, tt.keep)
+
+			if err != nil || stored == nil || stored.Front != loaded.Front || stored.Reading != tt.wantReading || stored.Sentence != tt.wantSentence {
+				t.Fatalf("Update() = %+v, %v, want reading %q and sentence %q", stored, err, tt.wantReading, tt.wantSentence)
+			}
+			if got, err := repo.GetByID(ctx, loaded.ID); err != nil || got == nil || *got != *stored {
+				t.Errorf("stored card %+v, %v, want %+v", got, err, stored)
+			}
+		})
+	}
+
+	t.Run("a repeated create ignores its own sentence", func(t *testing.T) {
+		requestID := uuid.New()
+		first, err := repo.Create(ctx, build(t, sentence), &requestID, domain.WordKanji{})
+		if err != nil {
+			t.Fatalf("failed to create card: %v", err)
+		}
+		for _, other := range []string{"猫が寝ている。", ""} {
+			if got, err := repo.Create(ctx, build(t, other), &requestID, domain.WordKanji{}); err != nil || *got != *first {
+				t.Errorf("repeat with %q: got %+v, %v, want the first card %+v", other, got, err, first)
+			}
+		}
+	})
 }

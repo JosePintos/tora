@@ -57,6 +57,7 @@ export function CardRow({ deckId, card, editing, onEdit, onSending, onSaved, onC
           title="Edit card"
           headingLevel={3}
           frontLocked={card.inWord === null ? undefined : KANJI_FRONT}
+          withSentence={card.inWord === null}
           initial={card}
           submitLabel="Save"
           submittingLabel="Saving…"

@@ -11,19 +11,19 @@ import { studyStatsKey } from './study'
 
 const CARDS = gql(`
   query Cards($deckId: ID!) {
-    cards(deckId: $deckId) { id front back reading inWord }
+    cards(deckId: $deckId) { id front back reading sentence inWord }
   }
 `)
 
 const CREATE_CARD = gql(`
   mutation CreateCard($input: CreateCardInput!) {
-    createCard(input: $input) { id front back reading inWord }
+    createCard(input: $input) { id front back reading sentence inWord }
   }
 `)
 
 const UPDATE_CARD = gql(`
   mutation UpdateCard($input: UpdateCardInput!) {
-    updateCard(input: $input) { id front back reading inWord }
+    updateCard(input: $input) { id front back reading sentence inWord }
   }
 `)
 
@@ -35,9 +35,9 @@ const DELETE_CARD = gql(`
 
 export type Card = CardsQuery['cards'][number]
 export type Sides = Pick<Card, 'front' | 'back'>
-// What a form sends. Without `reading`, a new card has none and an existing card
-// keeps the one it has. An empty text removes it.
-export type CardInput = Sides & { reading?: string }
+// What a form sends. Without `reading` or `sentence`, a new card has none and an
+// existing card keeps the one it has. An empty text removes it.
+export type CardInput = Sides & { reading?: string; sentence?: string }
 // Two requests with the same requestId create one card. dictionaryEntryId is the
 // word it was made from, if it came from the dictionary, and kanji says what to do
 // with the kanji of that word.

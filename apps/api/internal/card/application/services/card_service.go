@@ -53,6 +53,11 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 			return nil, err
 		}
 	}
+	if cmd.Sentence != nil {
+		if err := card.SetSentence(*cmd.Sentence); err != nil {
+			return nil, err
+		}
+	}
 	card.DictionaryEntryID = cmd.DictionaryEntryID
 	kanji, err := domain.NewWordKanji(cmd.UserID, card, cmd.Kanji)
 	if err != nil {
@@ -76,8 +81,8 @@ func (s *CardService) Create(ctx context.Context, cmd commands.CreateCardCommand
 }
 
 // Update replaces the front and back of a card in one of the user's decks, and
-// its reading if the command has one. The card keeps its schedule and reviews.
-// It returns ErrCardNotFound if the card is missing or not the user's.
+// its reading and sentence if the command has them. The card keeps its schedule
+// and reviews. It returns ErrCardNotFound if the card is missing or not the user's.
 func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand) (*domain.Card, error) {
 	// Reject bad input before touching anything else.
 	if err := domain.ValidateSides(cmd.Front, cmd.Back); err != nil {
@@ -85,6 +90,11 @@ func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand
 	}
 	if cmd.Reading != nil {
 		if err := domain.ValidateReading(*cmd.Reading); err != nil {
+			return nil, err
+		}
+	}
+	if cmd.Sentence != nil {
+		if err := domain.ValidateSentence(*cmd.Sentence); err != nil {
 			return nil, err
 		}
 	}
@@ -104,7 +114,13 @@ func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand
 		}
 	}
 
-	stored, err := s.cardRepository.Update(ctx, card, cmd.Reading == nil)
+	if cmd.Sentence != nil {
+		if err := card.SetSentence(*cmd.Sentence); err != nil {
+			return nil, err
+		}
+	}
+
+	stored, err := s.cardRepository.Update(ctx, card, ports.Keep{Reading: cmd.Reading == nil, Sentence: cmd.Sentence == nil})
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +128,7 @@ func (s *CardService) Update(ctx context.Context, cmd commands.UpdateCardCommand
 		// Deleted between the check and the update.
 		return nil, ErrCardNotFound
 	}
-	// Not the card built above: its reading can be older than the stored one.
+	// Not the card built above: its reading and sentence can be older than the stored ones.
 	return stored, nil
 }
 

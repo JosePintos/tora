@@ -56,6 +56,12 @@ export type CreateCardInput = {
    * Without it, every call adds a card.
    */
   requestId?: string | null | undefined;
+  /**
+   * The sentence where the learner met the word: any text, at most 1000 characters.
+   * Left out, null, empty or only spaces: the card has no sentence. The kanji cards that
+   * the word brings in never get it.
+   */
+  sentence?: string | null | undefined;
 };
 
 export type CreateDeckInput = {
@@ -136,6 +142,13 @@ export type UpdateCardInput = {
    * An empty text, or only spaces, removes it.
    */
   reading?: string | null | undefined;
+  /**
+   * The sentence where the learner met the word: any text, at most 1000 characters.
+   * Left out or null keeps the stored sentence, so null does not remove it.
+   * An empty text, or only spaces, removes it. A kanji card can't have one: any other text
+   * is a BAD_USER_INPUT error.
+   */
+  sentence?: string | null | undefined;
 };
 
 export type CardsQueryVariables = Exact<{
@@ -143,21 +156,21 @@ export type CardsQueryVariables = Exact<{
 }>;
 
 
-export type CardsQuery = { cards: Array<{ id: string, front: string, back: string, reading: string | null, inWord: string | null }> };
+export type CardsQuery = { cards: Array<{ id: string, front: string, back: string, reading: string | null, sentence: string | null, inWord: string | null }> };
 
 export type CreateCardMutationVariables = Exact<{
   input: CreateCardInput;
 }>;
 
 
-export type CreateCardMutation = { createCard: { id: string, front: string, back: string, reading: string | null, inWord: string | null } };
+export type CreateCardMutation = { createCard: { id: string, front: string, back: string, reading: string | null, sentence: string | null, inWord: string | null } };
 
 export type UpdateCardMutationVariables = Exact<{
   input: UpdateCardInput;
 }>;
 
 
-export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string, reading: string | null, inWord: string | null } };
+export type UpdateCardMutation = { updateCard: { id: string, front: string, back: string, reading: string | null, sentence: string | null, inWord: string | null } };
 
 export type DeleteCardMutationVariables = Exact<{
   cardId: string;
@@ -242,9 +255,9 @@ export type StudyQueueQueryVariables = Exact<{
 }>;
 
 
-export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null, inWord: string | null }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null, inWord: string | null }, schedule: { state: CardState } } }> } };
+export type StudyQueueQuery = { dueCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null, sentence: string | null, inWord: string | null }, schedule: { state: CardState } } }>, pageInfo: { hasNextPage: boolean } }, newCards: { edges: Array<{ node: { card: { id: string, front: string, back: string, reading: string | null, sentence: string | null, inWord: string | null }, schedule: { state: CardState } } }> } };
 
-export type StudyFragment = { card: { id: string, front: string, back: string, reading: string | null, inWord: string | null }, schedule: { state: CardState } };
+export type StudyFragment = { card: { id: string, front: string, back: string, reading: string | null, sentence: string | null, inWord: string | null }, schedule: { state: CardState } };
 
 export type AnswerCardMutationVariables = Exact<{
   input: AnswerCardInput;
@@ -292,6 +305,7 @@ export const StudyFragmentDoc = new TypedDocumentString(`
     front
     back
     reading
+    sentence
     inWord
   }
   schedule {
@@ -306,6 +320,7 @@ export const CardsDocument = new TypedDocumentString(`
     front
     back
     reading
+    sentence
     inWord
   }
 }
@@ -317,6 +332,7 @@ export const CreateCardDocument = new TypedDocumentString(`
     front
     back
     reading
+    sentence
     inWord
   }
 }
@@ -328,6 +344,7 @@ export const UpdateCardDocument = new TypedDocumentString(`
     front
     back
     reading
+    sentence
     inWord
   }
 }
@@ -539,6 +556,7 @@ export const StudyQueueDocument = new TypedDocumentString(`
     front
     back
     reading
+    sentence
     inWord
   }
   schedule {

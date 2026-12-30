@@ -37,8 +37,8 @@ const interval = (more: Partial<KanjiPage> = {}): KanjiPage => ({
 })
 const noWords = { readings: [], otherWords: [] }
 
-const card: Card = { id: 'society', front: '世間', back: 'society', reading: 'せけん', inWord: null }
-const kanjiCard: Card = { id: 'k', front: '間', back: 'interval', reading: 'けん', inWord: '世間' }
+const card: Card = { id: 'society', front: '世間', back: 'society', reading: 'せけん', sentence: null, inWord: null }
+const kanjiCard: Card = { id: 'k', front: '間', back: 'interval', reading: 'けん', sentence: null, inWord: '世間' }
 const stories: CardStories = {
   card: { ...card, deckId: 'd1' },
   wordStory: null,

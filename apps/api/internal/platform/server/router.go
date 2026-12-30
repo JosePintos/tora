@@ -30,12 +30,14 @@ import (
 // it may return: a paginated field uses the page size (pagedComplexity), and
 // a list without pagination uses UnpaginatedListEstimate (listComplexity).
 // So `{ decks { name cards { front back } } }` costs 10 × (1 + 10 × 2) = 210,
-// and a full page of 50 due cards with every field costs 1,050, exactly this
+// and a full page of 50 due cards with every field costs 1,100, exactly this
 // limit. The next field on a card or its schedule puts that page over it, so it
-// needs a decision: raise the limit, or let that page ask for less.
+// needs a decision: raise the limit, or let that page ask for less. A higher limit
+// also makes room for more copies of the operations with a fixed price below, so
+// raise those prices with it.
 // The limit fits those while rejecting amplification attacks, such as one
 // query that repeats `dueCards` or `decks { cards }` under many aliases.
-const ComplexityLimit = 1050
+const ComplexityLimit = 1100
 
 // UnpaginatedListEstimate is how many items `decks`, `cards` and `Deck.cards`
 // are assumed to return when pricing a query. They return every row (a known
@@ -48,7 +50,7 @@ const UnpaginatedListEstimate = 10
 // returns a handful of numbers, but reads all of the user's cards and schedules
 // to count them. Priced like an ordinary field, 500 aliased copies would fit in
 // one request; at this price only a few do.
-const StudyStatsCost = 210
+const StudyStatsCost = 220
 
 // CredentialsCost is the fixed price of `login` and `register`, on top of their
 // fields. Anyone can call both, and each one costs several queries (login counts
@@ -59,7 +61,7 @@ const CredentialsCost = 400
 // DictionarySearchCost is the fixed price of `searchDictionary`, on top of its
 // fields. One kana can match many thousands of words, which Postgres reads and
 // sorts to find the first few. Then the kanji of every form are read and matched.
-const DictionarySearchCost = 105
+const DictionarySearchCost = 110
 
 // SearchKanjiEstimate is how many kanji a search is assumed to return when pricing
 // it. The real number depends on the words that it finds.
@@ -75,12 +77,12 @@ const KanjiInputCost = 10
 // `saveKanjiStory`, on top of their fields. Each one runs up to about twelve small
 // queries, and matches a reading of up to 1,000 kana. Priced like ordinary fields,
 // about 500 aliased copies would fit in one request; at this price ten do.
-const StoriesCost = 100
+const StoriesCost = 105
 
 // KanjiCost is the fixed price of `kanjiPage` and `myKanji`, on top of their fields.
 // Like `studyStats`, both read all of the user's cards, and `kanjiPage` can match the
 // readings of 200 of them. At this price four fit in one request, or one with every field.
-const KanjiCost = 210
+const KanjiCost = 220
 
 // MaxRequestBodyBytes caps a /query request body at 1 MiB. Real operations
 // are a few KB at most (a card side is at most 1000 characters, about 4 KB),

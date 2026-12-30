@@ -96,8 +96,8 @@ func TestCardDomain_NewCard_TrailingFront(t *testing.T) {
 	}
 }
 
-func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
-	ok := strings.Repeat("語", domain.MaxCardSideLength)
+func TestCardDomain_NewCard_SideRules(t *testing.T) {
+	ok := strings.Repeat("語", domain.MaxCardTextLength)
 	tooLong := ok + "語"
 
 	tests := []struct {
@@ -111,6 +111,9 @@ func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
 		{"back over the limit", "front", tooLong, domain.ErrCardBackTooLong},
 		// Surrounding spaces are trimmed before the length is checked.
 		{"padding does not count", "  " + ok + "  ", "back", nil},
+		// Postgres can't store one.
+		{"front with a null character", "猫\x00", "cat", domain.ErrCardFrontCharacter},
+		{"back with a null character", "猫", "cat\x00", domain.ErrCardBackCharacter},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -126,7 +129,7 @@ func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
 }
 
 func TestCardDomain_Edit(t *testing.T) {
-	ok := strings.Repeat("語", domain.MaxCardSideLength)
+	ok := strings.Repeat("語", domain.MaxCardTextLength)
 
 	tests := []struct {
 		name                string
@@ -141,6 +144,8 @@ func TestCardDomain_Edit(t *testing.T) {
 		{"blank back", "犬", "  ", "猫", "cat", domain.ErrEmptyCardBack},
 		{"front over the limit", ok + "語", "dog", "猫", "cat", domain.ErrCardFrontTooLong},
 		{"back over the limit", "犬", ok + "語", "猫", "cat", domain.ErrCardBackTooLong},
+		{"front with a null character", "犬\x00", "dog", "猫", "cat", domain.ErrCardFrontCharacter},
+		{"back with a null character", "犬", "dog\x00", "猫", "cat", domain.ErrCardBackCharacter},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -164,7 +169,7 @@ func TestCardDomain_Edit(t *testing.T) {
 
 // covers: spec 0007 AC-4, AC-5
 func TestCardDomain_SetReading(t *testing.T) {
-	ok := strings.Repeat("ね", domain.MaxCardSideLength)
+	ok := strings.Repeat("ね", domain.MaxCardTextLength)
 
 	tests := []struct {
 		name    string
@@ -233,5 +238,75 @@ func TestCardDomain_SetReading(t *testing.T) {
 				t.Fatalf("ValidateReading: expected error %v, got %v", tt.wantErr, err)
 			}
 		})
+	}
+}
+
+// covers: spec 0014 AC-5
+func TestCardDomain_SetSentence(t *testing.T) {
+	ok := strings.Repeat("語", domain.MaxCardTextLength)
+
+	tests := []struct {
+		name     string
+		sentence string
+		want     string
+		wantErr  error
+	}{
+		{"Japanese", "猫が寝ている。", "猫が寝ている。", nil},
+		{"Latin text", "The cat (猫) sleeps, 100%.", "The cat (猫) sleeps, 100%.", nil},
+		{"two lines", "猫が寝ている。\nThe cat sleeps.", "猫が寝ている。\nThe cat sleeps.", nil},
+		{"emoji", "猫🐈", "猫🐈", nil},
+
+		// 1000 characters are 3000 bytes and still fit.
+		{"at the limit", ok, ok, nil},
+		{"padding does not count", " " + ok + "\n", ok, nil},
+		{"over the limit", ok + "語", "", domain.ErrCardSentenceTooLong},
+		{"a null character", "猫\x00", "", domain.ErrCardSentenceCharacter},
+		{"only a null character", "\x00", "", domain.ErrCardSentenceCharacter},
+
+		{"wide spaces at the ends", "　猫がいる　", "猫がいる", nil},
+		{"empty", "", "", nil},
+		{"only spaces", " 　\n", "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card, err := domain.NewCard(uuid.New(), "猫", "cat", created)
+			if err != nil {
+				t.Fatalf("failed to build card: %v", err)
+			}
+			card.Sentence = "前の文。"
+			want := *card
+			if tt.wantErr == nil {
+				want.Sentence = tt.want
+			}
+
+			if err := card.SetSentence(tt.sentence); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
+			}
+			if *card != want {
+				t.Fatalf("expected %+v, got %+v", want, *card)
+			}
+			if err := domain.ValidateSentence(tt.sentence); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ValidateSentence: expected error %v, got %v", tt.wantErr, err)
+			}
+		})
+	}
+}
+
+// covers: spec 0014 AC-6
+func TestCardDomain_SetSentence_KanjiCard(t *testing.T) {
+	card, err := domain.NewCard(uuid.New(), "間", "interval", created)
+	if err != nil {
+		t.Fatalf("failed to build card: %v", err)
+	}
+	card.KanjiWord = "世間"
+	want := *card
+
+	for sentence, wantErr := range map[string]error{"世間は狭い。": domain.ErrKanjiSentence, "": nil, " 　": nil} {
+		if err := card.SetSentence(sentence); !errors.Is(err, wantErr) {
+			t.Errorf("SetSentence(%q) = %v, want %v", sentence, err, wantErr)
+		}
+		if *card != want {
+			t.Errorf("SetSentence(%q) changed the card to %+v", sentence, *card)
+		}
 	}
 }

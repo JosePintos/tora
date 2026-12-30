@@ -214,7 +214,7 @@ func TestNewWordKanji_RareKanji(t *testing.T) {
 
 // covers: spec 0010 AC-8. A meaning follows the rule for the back of a card.
 func TestNewWordKanji_MeaningTooLong(t *testing.T) {
-	meaning := strings.Repeat("x", domain.MaxCardSideLength+1)
+	meaning := strings.Repeat("x", domain.MaxCardTextLength+1)
 	if _, err := domain.NewWordKanji(uuid.New(), newWord(t, "世間"), []domain.KanjiInput{learn("世", meaning, "せ")}); !errors.Is(err, domain.ErrCardBackTooLong) {
 		t.Errorf("error = %v, want %v", err, domain.ErrCardBackTooLong)
 	}

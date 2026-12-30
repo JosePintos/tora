@@ -46,7 +46,7 @@ func (r *Repository) Create(ctx context.Context, card *domain.Card, requestID *u
 	return created, nil
 }
 
-func (r *Repository) Update(ctx context.Context, card *domain.Card, keepReading bool) (*domain.Card, error) {
+func (r *Repository) Update(ctx context.Context, card *domain.Card, keep ports.Keep) (*domain.Card, error) {
 	id := toUUID(card.ID)
 	var updated *domain.Card
 	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
@@ -61,7 +61,8 @@ func (r *Repository) Update(ctx context.Context, card *domain.Card, keepReading 
 			Front: card.Front,
 			Back:  card.Back,
 			// NULL makes the statement keep the column's own value.
-			Reading: pgtype.Text{String: card.Reading, Valid: !keepReading},
+			Reading:  pgtype.Text{String: card.Reading, Valid: !keep.Reading},
+			Sentence: pgtype.Text{String: card.Sentence, Valid: !keep.Sentence},
 		})
 		if err != nil {
 			return err

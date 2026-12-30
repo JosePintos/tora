@@ -131,7 +131,7 @@ func TestUpdate_KanjiCard(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			stored, repository := storedCard(t, deckID)
 			stored.Front, stored.Reading, stored.KanjiWord = "世", "せ", "世間"
-			repository.UpdateFn = func(_ context.Context, card *domain.Card, _ bool) (*domain.Card, error) { return card, nil }
+			repository.UpdateFn = func(_ context.Context, card *domain.Card, _ ports.Keep) (*domain.Card, error) { return card, nil }
 
 			card, err := newCardService(repository, ownedBy(owner, deckID)).Update(context.Background(), commands.UpdateCardCommand{
 				UserID: owner, CardID: stored.ID, Front: tt.front, Back: "generation", Reading: &reading,

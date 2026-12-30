@@ -5,7 +5,8 @@
 }
 
 .front,
-.reading {
+.reading,
+.sentence {
   font-family: var(--font-japanese);
   font-weight: 400;
 }

@@ -10,7 +10,7 @@ vi.mock('@fontsource/noto-serif-jp/400.css', load)
 
 // covers: spec 0003 AC-13. Vitest also fails on an unhandled rejection.
 it('shows cards when the font cannot load', async () => {
-  const card = { card: { id: 'a', front: '猫', back: 'cat', reading: null, inWord: null }, schedule: { state: 'NEW' } }
+  const card = { card: { id: 'a', front: '猫', back: 'cat', reading: null, sentence: null, inWord: null }, schedule: { state: 'NEW' } }
   mockApi((op) => {
     if (op.name === 'StudyStats') return studyStats()
     if (op.name === 'StudyStories') return studyStories()

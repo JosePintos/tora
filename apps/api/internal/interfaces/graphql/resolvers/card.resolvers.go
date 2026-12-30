@@ -51,6 +51,7 @@ func (r *mutationResolver) CreateCard(ctx context.Context, input model.CreateCar
 		Front:             input.Front,
 		Back:              input.Back,
 		Reading:           input.Reading,
+		Sentence:          input.Sentence,
 		DictionaryEntryID: dictionaryEntryID,
 		RequestID:         requestID,
 		Kanji:             mapper.ToKanjiInputs(input.Kanji),
@@ -75,11 +76,12 @@ func (r *mutationResolver) UpdateCard(ctx context.Context, input model.UpdateCar
 	}
 
 	card, err := r.Container.CardService.Update(ctx, commands.UpdateCardCommand{
-		UserID:  userID,
-		CardID:  cardID,
-		Front:   input.Front,
-		Back:    input.Back,
-		Reading: input.Reading,
+		UserID:   userID,
+		CardID:   cardID,
+		Front:    input.Front,
+		Back:     input.Back,
+		Reading:  input.Reading,
+		Sentence: input.Sentence,
 	})
 	if err != nil {
 		return nil, err

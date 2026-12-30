@@ -1,7 +1,7 @@
 import styles from './CardText.module.css'
 
 type Props = {
-  side: 'front' | 'reading' | 'back'
+  side: 'front' | 'reading' | 'back' | 'sentence'
   text: string
 }
 
