@@ -20,6 +20,7 @@ Deck
 Card
 
 - front, back and reading: what it asks and what it answers
+- an optional sentence where the learner met the word, shown only with the answer. A kanji card has none
 - an optional link to the word or kanji it practises
 - tags
 
@@ -80,12 +81,12 @@ Report
 
 ## What you learn and how you practise it
 
-Planned for the milestone in [the scope](scope/_root/scope.md), and not built yet. These are four separate concepts, because they change for different reasons:
+Built in features 17 to 23 of [the scope](scope/_root/scope.md). These are four separate concepts, because they change for different reasons:
 
 | Concept | Example | Belongs to | Changes when |
 |---|---|---|---|
 | Dictionary content | 世間, its meanings and its kanji | Everyone, read-only | The source is updated |
-| The learner's knowledge | Their stories, and the sentence where they met a word | One learner | They edit it |
+| The learner's knowledge | Their stories, and the sentence where they met a word | One learner | They edit it. The sentence is stored on the word's card, so it goes when the card is deleted |
 | Exercise (a card) | "See 世間, recall its reading and meaning" | One learner | They choose what to practise |
 | Memory (a schedule and its reviews) | Due in 12 days | One learner | They answer |
 
