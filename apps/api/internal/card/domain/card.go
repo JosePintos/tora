@@ -16,6 +16,9 @@ var (
 	ErrCardFrontTooLong = apperror.New(apperror.Invalid, "card front cannot exceed 1000 characters")
 	ErrCardBackTooLong  = apperror.New(apperror.Invalid, "card back cannot exceed 1000 characters")
 
+	ErrCardFrontCharacter = apperror.New(apperror.Invalid, "card front cannot contain a null character")
+	ErrCardBackCharacter  = apperror.New(apperror.Invalid, "card back cannot contain a null character")
+
 	ErrCardReadingNotKana = apperror.New(apperror.Invalid, "card reading must be in kana, with spaces and punctuation if you need them")
 	ErrCardReadingTooLong = apperror.New(apperror.Invalid, "card reading cannot exceed 1000 characters")
 
@@ -144,6 +147,13 @@ func cleanSides(front, back string) (cleanFront, cleanBack string, err error) {
 	}
 	if utf8.RuneCountInString(back) > MaxCardSideLength {
 		return "", "", ErrCardBackTooLong
+	}
+	// Postgres can't store a null character.
+	if strings.ContainsRune(front, 0) {
+		return "", "", ErrCardFrontCharacter
+	}
+	if strings.ContainsRune(back, 0) {
+		return "", "", ErrCardBackCharacter
 	}
 	return front, back, nil
 }

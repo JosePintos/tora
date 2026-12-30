@@ -317,6 +317,6 @@ Release slices 1 and 2 together. After slice 1 alone, you could add a sentence b
 
 ## Follow-up
 
-- [ ] *Bug*, not part of this feature: a null character in a card's front or back passes the domain (`cleanSides` in `card.go`), and Postgres then refuses it, so the API answers `INTERNAL_SERVER_ERROR` and not `BAD_USER_INPUT`. The fix is a few lines and a test
+- [x] *Bug*, not part of this feature: a null character in a card's front or back passes the domain (`cleanSides` in `card.go`), and Postgres then refuses it, so the API answers `INTERNAL_SERVER_ERROR` and not `BAD_USER_INPUT`. The fix is a few lines and a test
 - [ ] Each new card field forces the limit and the fixed prices to move together. If it happens once more, consider writing the prices as a share of `ComplexityLimit`, so one number changes
 - [ ] After the build, `/sync` updates `apps/web/AGENTS.md` (`CardText` then shows four texts)

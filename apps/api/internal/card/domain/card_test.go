@@ -96,7 +96,7 @@ func TestCardDomain_NewCard_TrailingFront(t *testing.T) {
 	}
 }
 
-func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
+func TestCardDomain_NewCard_SideRules(t *testing.T) {
 	ok := strings.Repeat("語", domain.MaxCardSideLength)
 	tooLong := ok + "語"
 
@@ -111,6 +111,9 @@ func TestCardDomain_NewCard_SideLengthLimit(t *testing.T) {
 		{"back over the limit", "front", tooLong, domain.ErrCardBackTooLong},
 		// Surrounding spaces are trimmed before the length is checked.
 		{"padding does not count", "  " + ok + "  ", "back", nil},
+		// Postgres can't store one.
+		{"front with a null character", "猫\x00", "cat", domain.ErrCardFrontCharacter},
+		{"back with a null character", "猫", "cat\x00", domain.ErrCardBackCharacter},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -141,6 +144,8 @@ func TestCardDomain_Edit(t *testing.T) {
 		{"blank back", "犬", "  ", "猫", "cat", domain.ErrEmptyCardBack},
 		{"front over the limit", ok + "語", "dog", "猫", "cat", domain.ErrCardFrontTooLong},
 		{"back over the limit", "犬", ok + "語", "猫", "cat", domain.ErrCardBackTooLong},
+		{"front with a null character", "犬\x00", "dog", "猫", "cat", domain.ErrCardFrontCharacter},
+		{"back with a null character", "犬", "dog\x00", "猫", "cat", domain.ErrCardBackCharacter},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
