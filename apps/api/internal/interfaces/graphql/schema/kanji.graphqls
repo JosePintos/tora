@@ -1,0 +1,72 @@
+type KanjiPage {
+    kanji: String!
+    "From the dictionary, the first three at most."
+    meanings: [String!]!
+    "In katakana, in the order of the dictionary."
+    onReadings: [String!]!
+    "In hiragana. The part that is written in kana is in brackets: た(べる)."
+    kunReadings: [String!]!
+    "The date of the kanji data (YYYY-MM-DD). Null when none is loaded: then every word is in otherWords."
+    kanjiSourceDate: String
+    progress: KanjiProgress!
+    "The user's kanji card. Null when they have none, also for a kanji that they said they know."
+    kanjiCardId: ID
+    meaningStory: String
+    "The readings that the user's words use or that have a story, most words first."
+    readings: [KanjiPageReading!]!
+    "Words where Tora can't tell how the kanji sounds, newest first."
+    otherWords: [KanjiWord!]!
+    "Whether the user has more words with the kanji than the 200 newest, which are the ones here."
+    hasMore: Boolean!
+}
+
+type KanjiPageReading {
+    "The dictionary reading in hiragana, as in ReadingStory."
+    reading: String!
+    story: String
+    "Newest first. Empty for a reading that only has a story."
+    words: [KanjiWord!]!
+}
+
+"One of the user's cards that has the kanji in its front. Never a kanji card."
+type KanjiWord {
+    cardId: ID!
+    front: String!
+    reading: String
+    back: String!
+    "How the kanji sounds in this word for this reading, such as げん. Empty in otherWords."
+    sounds: [String!]!
+}
+
+"Where the user is with a kanji."
+enum KanjiProgress {
+    "They have a kanji card that isn't in the REVIEW state."
+    LEARNING
+    "Their kanji card is in the REVIEW state, or they said that they know the kanji."
+    LEARNED
+    "They have no kanji card, and never said that they know it."
+    NO_CARD
+}
+
+type MyKanji {
+    "The date of the kanji data (YYYY-MM-DD). Null when none is loaded."
+    kanjiSourceDate: String
+    "Most words first."
+    kanji: [MyKanjiItem!]!
+}
+
+type MyKanjiItem {
+    kanji: String!
+    "The first one in the dictionary. Null when it has none."
+    meaning: String
+    "How many of the user's cards have it in their front. Kanji cards don't count."
+    wordCount: Int!
+    progress: KanjiProgress!
+}
+
+extend type Query {
+    "One kanji, with the authenticated user's stories and words for it."
+    kanjiPage(kanji: String!): KanjiPage!
+    "Every kanji in the authenticated user's cards, and those that they said they know."
+    myKanji: MyKanji!
+}

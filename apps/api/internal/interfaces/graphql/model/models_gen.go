@@ -159,6 +159,36 @@ type DictionarySearch struct {
 	Kanji []*DictionaryKanji `json:"kanji"`
 }
 
+type KanjiPage struct {
+	Kanji string `json:"kanji"`
+	// From the dictionary, the first three at most.
+	Meanings []string `json:"meanings"`
+	// In katakana, in the order of the dictionary.
+	OnReadings []string `json:"onReadings"`
+	// In hiragana. The part that is written in kana is in brackets: た(べる).
+	KunReadings []string `json:"kunReadings"`
+	// The date of the kanji data (YYYY-MM-DD). Null when none is loaded: then every word is in otherWords.
+	KanjiSourceDate *string       `json:"kanjiSourceDate,omitempty"`
+	Progress        KanjiProgress `json:"progress"`
+	// The user's kanji card. Null when they have none, also for a kanji that they said they know.
+	KanjiCardID  *string `json:"kanjiCardId,omitempty"`
+	MeaningStory *string `json:"meaningStory,omitempty"`
+	// The readings that the user's words use or that have a story, most words first.
+	Readings []*KanjiPageReading `json:"readings"`
+	// Words where Tora can't tell how the kanji sounds, newest first.
+	OtherWords []*KanjiWord `json:"otherWords"`
+	// Whether the user has more words with the kanji than the 200 newest, which are the ones here.
+	HasMore bool `json:"hasMore"`
+}
+
+type KanjiPageReading struct {
+	// The dictionary reading in hiragana, as in ReadingStory.
+	Reading string  `json:"reading"`
+	Story   *string `json:"story,omitempty"`
+	// Newest first. Empty for a reading that only has a story.
+	Words []*KanjiWord `json:"words"`
+}
+
 type KanjiPart struct {
 	// For the repeat mark 々, the kanji that it repeats.
 	Kanji string `json:"kanji"`
@@ -178,12 +208,38 @@ type KanjiStories struct {
 	Learned bool `json:"learned"`
 }
 
+// One of the user's cards that has the kanji in its front. Never a kanji card.
+type KanjiWord struct {
+	CardID  string  `json:"cardId"`
+	Front   string  `json:"front"`
+	Reading *string `json:"reading,omitempty"`
+	Back    string  `json:"back"`
+	// How the kanji sounds in this word for this reading, such as げん. Empty in otherWords.
+	Sounds []string `json:"sounds"`
+}
+
 type LoginInput struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
 
 type Mutation struct {
+}
+
+type MyKanji struct {
+	// The date of the kanji data (YYYY-MM-DD). Null when none is loaded.
+	KanjiSourceDate *string `json:"kanjiSourceDate,omitempty"`
+	// Most words first.
+	Kanji []*MyKanjiItem `json:"kanji"`
+}
+
+type MyKanjiItem struct {
+	Kanji string `json:"kanji"`
+	// The first one in the dictionary. Null when it has none.
+	Meaning *string `json:"meaning,omitempty"`
+	// How many of the user's cards have it in their front. Kanji cards don't count.
+	WordCount int32         `json:"wordCount"`
+	Progress  KanjiProgress `json:"progress"`
 }
 
 type PageInfo struct {
@@ -395,6 +451,67 @@ func (e *KanjiChoice) UnmarshalJSON(b []byte) error {
 }
 
 func (e KanjiChoice) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Where the user is with a kanji.
+type KanjiProgress string
+
+const (
+	// They have a kanji card that isn't in the REVIEW state.
+	KanjiProgressLearning KanjiProgress = "LEARNING"
+	// Their kanji card is in the REVIEW state, or they said that they know the kanji.
+	KanjiProgressLearned KanjiProgress = "LEARNED"
+	// They have no kanji card, and never said that they know it.
+	KanjiProgressNoCard KanjiProgress = "NO_CARD"
+)
+
+var AllKanjiProgress = []KanjiProgress{
+	KanjiProgressLearning,
+	KanjiProgressLearned,
+	KanjiProgressNoCard,
+}
+
+func (e KanjiProgress) IsValid() bool {
+	switch e {
+	case KanjiProgressLearning, KanjiProgressLearned, KanjiProgressNoCard:
+		return true
+	}
+	return false
+}
+
+func (e KanjiProgress) String() string {
+	return string(e)
+}
+
+func (e *KanjiProgress) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = KanjiProgress(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid KanjiProgress", str)
+	}
+	return nil
+}
+
+func (e KanjiProgress) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *KanjiProgress) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e KanjiProgress) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
