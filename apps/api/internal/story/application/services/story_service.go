@@ -68,21 +68,27 @@ func (s *StoryService) addLearned(ctx context.Context, userID uuid.UUID, page *d
 	if err != nil {
 		return err
 	}
+	inReview, err := s.inReview(ctx, userID, owned)
+	if err != nil {
+		return err
+	}
+	page.AddLearned(owned, inReview)
+	return nil
+}
+
+// inReview returns which of the kanji cards are in the Review state. It asks nothing
+// when there is no card.
+func (s *StoryService) inReview(ctx context.Context, userID uuid.UUID, owned map[string]domain.OwnedKanji) (map[uuid.UUID]bool, error) {
 	var cardIDs []uuid.UUID
 	for _, kanji := range owned {
 		if kanji.CardID != nil {
 			cardIDs = append(cardIDs, *kanji.CardID)
 		}
 	}
-	var inReview map[uuid.UUID]bool
-	if len(cardIDs) > 0 {
-		inReview, err = s.reviewAccess.InReview(ctx, userID, cardIDs)
-		if err != nil {
-			return err
-		}
+	if len(cardIDs) == 0 {
+		return nil, nil
 	}
-	page.AddLearned(owned, inReview)
-	return nil
+	return s.reviewAccess.InReview(ctx, userID, cardIDs)
 }
 
 // kanjiPage returns the page without the story of the word.

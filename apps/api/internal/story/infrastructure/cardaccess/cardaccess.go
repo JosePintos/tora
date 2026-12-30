@@ -18,6 +18,8 @@ import (
 type Cards interface {
 	GetOwnedWithKanji(ctx context.Context, userID, cardID uuid.UUID) (*carddomain.Card, []carddomain.KanjiReading, error)
 	LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]carddomain.LearnerKanji, error)
+	WordsWithKanji(ctx context.Context, userID uuid.UUID, kanji string) (words []cardservices.WordWithKanji, hasMore bool, err error)
+	KanjiInUse(ctx context.Context, userID uuid.UUID) ([]carddomain.KanjiCount, map[string]carddomain.LearnerKanji, error)
 }
 
 type Adapter struct {
@@ -54,11 +56,45 @@ func (a *Adapter) LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []st
 	if err != nil {
 		return nil, err
 	}
+	return toOwned(learner), nil
+}
+
+func (a *Adapter) WordsWithKanji(ctx context.Context, userID uuid.UUID, kanji string) (domain.WordsWithKanji, error) {
+	found, hasMore, err := a.cards.WordsWithKanji(ctx, userID, kanji)
+	if err != nil {
+		return domain.WordsWithKanji{}, err
+	}
+	words := make([]domain.Word, len(found))
+	for i, word := range found {
+		words[i] = domain.Word{
+			CardID:       word.Card.ID,
+			Front:        word.Card.Front,
+			Reading:      word.Card.Reading,
+			Back:         word.Card.Back,
+			StoredSounds: word.Sounds,
+		}
+	}
+	return domain.WordsWithKanji{Words: words, HasMore: hasMore}, nil
+}
+
+func (a *Adapter) KanjiInUse(ctx context.Context, userID uuid.UUID) (domain.KanjiInUse, error) {
+	counts, learner, err := a.cards.KanjiInUse(ctx, userID)
+	if err != nil {
+		return domain.KanjiInUse{}, err
+	}
+	inUse := domain.KanjiInUse{Counts: make([]domain.KanjiCount, len(counts)), Owned: toOwned(learner)}
+	for i, count := range counts {
+		inUse.Counts[i] = domain.KanjiCount{Kanji: count.Kanji, Words: count.Words}
+	}
+	return inUse, nil
+}
+
+func toOwned(learner map[string]carddomain.LearnerKanji) map[string]domain.OwnedKanji {
 	owned := make(map[string]domain.OwnedKanji, len(learner))
 	for literal, own := range learner {
 		owned[literal] = domain.OwnedKanji{CardID: own.CardID}
 	}
-	return owned, nil
+	return owned
 }
 
 var _ ports.CardAccess = (*Adapter)(nil)

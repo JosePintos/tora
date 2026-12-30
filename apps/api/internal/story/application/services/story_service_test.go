@@ -88,6 +88,19 @@ type mockCards struct {
 	learnerCalls   int
 	CardFn         func(userID, cardID uuid.UUID) (domain.Card, error)
 	LearnerKanjiFn func(userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error)
+
+	WordsWithKanjiFn func(userID uuid.UUID, kanji string) (domain.WordsWithKanji, error)
+	KanjiInUseFn     func(userID uuid.UUID) (domain.KanjiInUse, error)
+}
+
+func (m *mockCards) WordsWithKanji(_ context.Context, userID uuid.UUID, kanji string) (domain.WordsWithKanji, error) {
+	m.calls++
+	return m.WordsWithKanjiFn(userID, kanji)
+}
+
+func (m *mockCards) KanjiInUse(_ context.Context, userID uuid.UUID) (domain.KanjiInUse, error) {
+	m.calls++
+	return m.KanjiInUseFn(userID)
 }
 
 func (m *mockCards) LearnerKanji(_ context.Context, userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error) {
@@ -114,7 +127,17 @@ func (m *mockCards) Card(_ context.Context, userID, cardID uuid.UUID) (domain.Ca
 }
 
 type mockDictionary struct {
-	ExplainFn func(domain.Card) (*domain.Page, error)
+	ExplainFn       func(domain.Card) (*domain.Page, error)
+	ExplainKanjiFn  func(kanji string, words []domain.Word) (domain.KanjiFacts, error)
+	KanjiMeaningsFn func(kanji []string) (*time.Time, map[string]string, error)
+}
+
+func (m mockDictionary) ExplainKanji(_ context.Context, kanji string, words []domain.Word) (domain.KanjiFacts, error) {
+	return m.ExplainKanjiFn(kanji, words)
+}
+
+func (m mockDictionary) KanjiMeanings(_ context.Context, kanji []string) (*time.Time, map[string]string, error) {
+	return m.KanjiMeaningsFn(kanji)
 }
 
 func (m mockDictionary) Explain(_ context.Context, card domain.Card) (*domain.Page, error) {

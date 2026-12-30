@@ -20,4 +20,10 @@ type CardAccess interface {
 	// LearnerKanji returns the kanji that the user has a card for or knows. The others
 	// are left out.
 	LearnerKanji(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.OwnedKanji, error)
+	// WordsWithKanji returns the user's newest cards that have the kanji in their front,
+	// newest first. Kanji cards are left out.
+	WordsWithKanji(ctx context.Context, userID uuid.UUID, kanji string) (domain.WordsWithKanji, error)
+	// KanjiInUse returns every kanji of the user's words, and those that they have a card
+	// for or know.
+	KanjiInUse(ctx context.Context, userID uuid.UUID) (domain.KanjiInUse, error)
 }
