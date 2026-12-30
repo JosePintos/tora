@@ -596,7 +596,7 @@ describe('using a word', () => {
 
     expect(newFront()).toHaveValue('世間')
     await act(async () => reply.resolve(apiError('BAD_USER_INPUT')))
-    expect(useCoffee).toHaveAttribute('aria-disabled', 'false')
+    await waitFor(() => expect(useCoffee).toHaveAttribute('aria-disabled', 'false'))
   })
 
   it('keeps the form as it is while a card is being added', async () => {

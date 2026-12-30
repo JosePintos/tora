@@ -62,8 +62,9 @@ function Kanji({ kanji }: { kanji: string }) {
   )
 }
 
-const hasWords = ({ readings, otherWords }: KanjiPage): boolean =>
-  otherWords.length > 0 || readings.some(({ words }) => words.length > 0)
+const hasWordsByReading = ({ readings }: KanjiPage): boolean => readings.some(({ words }) => words.length > 0)
+
+const hasWords = (page: KanjiPage): boolean => page.otherWords.length > 0 || hasWordsByReading(page)
 
 function About({ page }: { page: KanjiPage }) {
   const { meanings, onReadings, kunReadings, kanjiSourceDate, progress, kanjiCardId, meaningStory } = page
@@ -79,7 +80,7 @@ function About({ page }: { page: KanjiPage }) {
       <p>{PROGRESS[progress]}</p>
       <Story text={meaningStory} />
       {kanjiCardId && <ButtonLink to={`/cards/${kanjiCardId}/stories`}>Stories on its kanji card</ButtonLink>}
-      {hasWords(page) && (
+      {hasWordsByReading(page) && (
         <p className={styles.note}>
           To write the first story for a reading, use the Stories link of a word with that reading.
         </p>

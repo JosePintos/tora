@@ -225,6 +225,17 @@ describe('your progress with a kanji', () => {
     await open()
     expect(screen.queryByText(HINT)).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['with a story that no word uses', { readings: [{ reading: 'けん', story: 'A sword.', words: [] }] }],
+    ['with no readings', { readings: [] }],
+    ['without kanji data', { readings: [], kanjiSourceDate: null }],
+  ])('has no hint when no word has a known reading, %s', async (_, more) => {
+    kanjiApi(interval({ ...more, otherWords: [time] }))
+    await open()
+    expect(screen.getByRole('link', { name: /^Stories for 時間/ })).toBeVisible()
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+  })
 })
 
 // covers: spec 0013 AC-9, AC-10
