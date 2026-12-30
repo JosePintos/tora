@@ -90,10 +90,10 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
 
   async function create({ front, back, ...rest }: CardInput) {
     onSending()
-    // An emptied box is the same new card as one you never touched. Told apart,
-    // they would get two IDs, and could become two cards.
-    const reading = rest.reading || undefined
-    const sentence = rest.sentence || undefined
+    // An emptied box, or one with only spaces, is the same new card as one you never
+    // touched. Told apart, they would get two IDs, and could become two cards.
+    const reading = rest.reading?.trim() ? rest.reading : undefined
+    const sentence = rest.sentence?.trim() ? rest.sentence : undefined
     const dictionaryEntryId = link?.entryId
     const kanji = kanjiInput(link, front, reading)
     let attempt = unconfirmed.current.find(

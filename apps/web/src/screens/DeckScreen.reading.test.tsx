@@ -119,16 +119,19 @@ describe('adding a card', () => {
     })
     const { user } = await openDeck()
 
-    // The last one never had a reading, and then has an emptied box.
-    for (const [index, reading] of ['', 'ねこ', 'ねこ', 'ネコ', ''].entries()) {
+    // The first one never had a reading. The last two have an emptied box, and one
+    // with only spaces (a normal one and a wide Japanese one).
+    for (const [index, reading] of ['', 'ねこ', 'ねこ', 'ネコ', '', ' 　'].entries()) {
       await add(user, '猫', reading, 'cat')
       await waitFor(() => expect(inputs(sent)).toHaveLength(index + 1))
       await screen.findByRole('button', { name: 'Add card' })
     }
 
-    const [none, first, same, other, emptied] = inputs(sent).map((input) => input.requestId)
+    const [none, first, same, other, emptied, spaces] = inputs(sent).map((input) => input.requestId)
     expect(same).toBe(first)
     expect(emptied).toBe(none)
+    expect(spaces).toBe(none)
+    expect(inputs(sent)[5]).not.toHaveProperty('reading')
     expect(new Set([none, first, other]).size).toBe(3)
   })
 })
