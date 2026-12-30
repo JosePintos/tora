@@ -7,7 +7,7 @@ import { createLearner, type Learner } from './learner.ts'
 const DECK = {
   name: 'Browser test',
   cards: [
-    { front: '猫', reading: 'ねこ', back: 'cat' },
+    { front: '猫', reading: 'ねこ', back: 'cat', sentence: '猫が寝ている。' },
     { front: '水', back: 'water' },
   ],
 }
@@ -25,7 +25,7 @@ test.afterEach(async () => {
   expect(problems?.found ?? [], 'problems in the browser').toEqual([])
 })
 
-// covers: spec 0004 AC-1 to AC-8, spec 0005 AC-13, AC-15, and spec 0007 AC-9, AC-14
+// covers: spec 0004 AC-1 to AC-8, spec 0005 AC-13, AC-15, spec 0007 AC-9, AC-14, and spec 0014 AC-9
 test('a learner signs in, studies two cards with the keyboard and sees the summary', async ({ page, request }) => {
   let learner: Learner
 
@@ -69,8 +69,10 @@ test('a learner signs in, studies two cards with the keyboard and sees the summa
     await checkAccessibility(page, 'card front')
 
     await expect(page.getByText('ねこ')).toHaveCount(0)
-    // Two lines, which the browser joins with a space here.
-    await showAnswer(page, 'ねこ cat')
+    await expect(page.getByText('猫が寝ている。')).toHaveCount(0)
+    // Three lines, which the browser joins with spaces here.
+    await showAnswer(page, 'ねこ cat 猫が寝ている。')
+    await expectSentenceFont(page, '猫が寝ている。')
     await checkAccessibility(page, 'answer shown')
     await rate(page, '3')
   })
@@ -137,10 +139,11 @@ test('signing in and signing up work on a phone', async ({ page }) => {
   })
 })
 
-// covers: spec 0006 AC-10, AC-14, AC-18, AC-19, and spec 0007 AC-6, AC-8, AC-13, AC-14
-test('a learner adds, finds and deletes a card, and renames the deck, on a phone', async ({ page, request }) => {
+// covers: spec 0006 AC-10, AC-14, AC-18, AC-19, spec 0007 AC-6, AC-8, AC-13, AC-14, and
+// spec 0014 AC-1, AC-2, AC-7, AC-9, AC-15
+test('a learner adds, finds, deletes and studies cards, and renames the deck, on a phone', async ({ page, request }) => {
   // No spaces, so a page that can't wrap it would scroll sideways.
-  const long = { front: '長'.repeat(500), reading: 'な'.repeat(1000), back: 'W'.repeat(1000) }
+  const long = { front: '長'.repeat(500), reading: 'な'.repeat(1000), back: 'W'.repeat(1000), sentence: '文'.repeat(1000) }
   const learner = await createLearner(request, { name: 'Animals', cards: [long] })
   await page.setViewportSize({ width: 375, height: 667 })
 
@@ -160,11 +163,13 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
   const front = page.getByLabel('Front')
   await test.step('add two cards with the keyboard', async () => {
     await front.focus()
-    for (const [word, reading, meaning] of [
-      ['いぬ', '', 'dog'],
-      ['猫', 'ねこ', 'cat'],
+    for (const [word, sentence, reading, meaning] of [
+      ['いぬ', 'いぬがいる。', '', 'dog'],
+      ['猫', '', 'ねこ', 'cat'],
     ]) {
       await page.keyboard.insertText(word)
+      await page.keyboard.press('Tab')
+      if (sentence) await page.keyboard.insertText(sentence)
       await page.keyboard.press('Tab')
       if (reading) await page.keyboard.insertText(reading)
       await page.keyboard.press('Tab')
@@ -175,6 +180,7 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
       await expect(front).toBeFocused()
     }
     await expect(page.getByText('3 cards', { exact: true })).toBeVisible()
+    await expect(page.getByText('いぬがいる。')).toHaveCount(0)
     await expectFitsPhone(page)
     await checkAccessibility(page, 'a deck, on a phone')
   })
@@ -250,6 +256,14 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
     await expect(dialog).toBeHidden()
   })
 
+  await test.step('its edit form fits, with the long sentence', async () => {
+    await page.getByRole('button', { name: 'Edit 長' }).click()
+    await expect(page.getByLabel('Sentence (optional)').last()).toHaveValue(long.sentence)
+    await expectFitsPhone(page)
+    await checkAccessibility(page, 'editing a very long card, on a phone')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+  })
+
   await test.step('rename the deck', async () => {
     // As long as a name can be, without spaces.
     const name = 'W'.repeat(100)
@@ -267,6 +281,20 @@ test('a learner adds, finds and deletes a card, and renames the deck, on a phone
     await expectFitsPhone(page)
     await page.reload()
     await expect(page.getByRole('heading', { name })).toBeVisible()
+  })
+
+  await test.step('study both, with the sentence only in the answer', async () => {
+    await page.goto('/study')
+    for (const card of [long, { front: 'いぬ', back: 'dog', sentence: 'いぬがいる。' }]) {
+      await expectFront(page, card.front)
+      await expect(page.getByText(card.sentence)).toHaveCount(0)
+      await page.keyboard.press('Space')
+      await expect(page.locator(':focus').getByText(card.sentence, { exact: true })).toBeVisible()
+      await expectFitsPhone(page)
+      await checkAccessibility(page, `the answer with the sentence of ${card.back.slice(0, 5)}, on a phone`)
+      await rate(page, '4')
+    }
+    await expect(page.getByRole('heading', { name: 'Session summary' })).toBeFocused()
   })
 })
 
@@ -760,6 +788,13 @@ async function expectCardFont(page: Page) {
       [...document.fonts].some((font) => font.family.includes('Noto Serif JP') && font.status === 'loaded'),
     )
   await expect.poll(loaded, 'the Japanese font is loaded').toBe(true)
+}
+
+// A class that is missing from the CSS file would lose the Japanese font silently.
+async function expectSentenceFont(page: Page, sentence: string) {
+  const fontOf = (element: Locator) => element.evaluate((e) => getComputedStyle(e).fontFamily)
+  const front = page.locator('#study-front [lang=ja]').first()
+  expect(await fontOf(page.getByText(sentence, { exact: true }))).toBe(await fontOf(front))
 }
 
 async function showAnswer(page: Page, answer: string) {

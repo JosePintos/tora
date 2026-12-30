@@ -123,6 +123,7 @@ describe('adding several cards', () => {
       await user.keyboard(front)
       await user.tab()
       await user.tab()
+      await user.tab()
       await user.keyboard(`${back}{Control>}{Enter}{/Control}`)
       await waitFor(() => expect(newFront()).toHaveValue(''))
       expect(newBack()).toHaveValue('')

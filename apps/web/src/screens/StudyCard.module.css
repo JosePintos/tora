@@ -37,6 +37,11 @@
   font-size: 1.125rem;
 }
 
+.sentence {
+  margin-top: var(--space-s);
+  font-size: 1rem;
+}
+
 /* Covers the page's own padding too, so no text or focus outline shows around the bar. */
 .actions {
   display: grid;

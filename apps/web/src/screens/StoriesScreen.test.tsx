@@ -103,6 +103,16 @@ describe('the Stories page', () => {
     for (const name of ['the word 手紙', 'the meaning of 紙', '紙 as かみ']) button(`Write a story for ${name}`)
   })
 
+  // covers: spec 0014 AC-7
+  it('does not show the sentence of a card', async () => {
+    const stories = letter()
+    const card = { ...stories.card, sentence: '手紙を書く。' }
+    storiesApi([{ ...stories, card }])
+    await openStories('letter', '手紙')
+
+    expect(document.body.innerHTML).not.toContain('手紙を書く。')
+  })
+
   it('has no word story for a kanji card, and says which word it is from', async () => {
     const rows = [kanji('間', ['interval'], reading('けん'), reading('あいだ', [], 'Between two friends.'))]
     storiesApi([page('k', '間', 'interval', rows, { inWord: '世間', reading: 'けん' })])
@@ -187,7 +197,7 @@ describe('the Stories page', () => {
   })
 
   it('is linked from each card in the list', async () => {
-    deckApi([{ id: 'c9', front: '手紙', back: 'letter', reading: null, inWord: null }])
+    deckApi([{ id: 'c9', front: '手紙', back: 'letter', reading: null, sentence: null, inWord: null }])
     await openDeck()
 
     expect(screen.getByRole('link', { name: 'Stories for 手紙 (letter)' })).toHaveAttribute('href', '/cards/c9/stories')

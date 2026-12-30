@@ -10,7 +10,7 @@ import { CardForm, type CardFormHandle, type CardTexts } from './CardForm'
 import styles from './NewCardForm.module.css'
 import type { WordLink } from './wordChoice'
 
-const EMPTY_CARD = { front: '', back: '', reading: null }
+const EMPTY_CARD = { front: '', back: '', reading: null, sentence: null }
 // Only for the form as it is. After a new search the kanji that were saved with the
 // card say "You have it", which makes it a different card.
 const SAFE_TO_REPEAT = "If this card was already saved, pressing Add card again now won't make a second one."
@@ -93,6 +93,7 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
     // An emptied box is the same new card as one you never touched. Told apart,
     // they would get two IDs, and could become two cards.
     const reading = rest.reading || undefined
+    const sentence = rest.sentence || undefined
     const dictionaryEntryId = link?.entryId
     const kanji = kanjiInput(link, front, reading)
     let attempt = unconfirmed.current.find(
@@ -100,12 +101,13 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
         card.front === front &&
         card.back === back &&
         card.reading === reading &&
+        card.sentence === sentence &&
         // The same texts with another link or other kanji are a new card.
         card.dictionaryEntryId === dictionaryEntryId &&
         sameKanji(card.kanji, kanji),
     )
     if (!attempt) {
-      attempt = { front, back, reading, dictionaryEntryId, kanji, requestId: newId() }
+      attempt = { front, back, reading, sentence, dictionaryEntryId, kanji, requestId: newId() }
       unconfirmed.current.push(attempt)
     }
     let card: Card
@@ -154,6 +156,7 @@ export function NewCardForm({ ref, createCard, onSending, onAdded, focusSearch }
           <KanjiChoices front={link.front} kanji={link.kanji} busy={busy} onChange={changeKanji} />
         )
       }
+      withSentence
       initial={EMPTY_CARD}
       submitLabel="Add card"
       submittingLabel="Adding…"

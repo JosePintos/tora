@@ -14,6 +14,7 @@ import {
   newBack,
   newFront,
   newReading,
+  newSentence,
   openDeck,
 } from '../test/deck'
 
@@ -632,7 +633,7 @@ describe('using a word', () => {
     screen.getByRole('link', { name: '← All decks' }).focus()
 
     await act(async () =>
-      reply.resolve({ data: { createCard: { id: 'n1', front: '世間', back: 'world', reading: 'せけん', inWord: null } } }),
+      reply.resolve({ data: { createCard: { id: 'n1', front: '世間', back: 'world', reading: 'せけん', sentence: null, inWord: null } } }),
     )
 
     expect(screen.getByRole('link', { name: '← All decks' })).toHaveFocus()
@@ -697,6 +698,31 @@ describe('undo', () => {
     expect(screen.queryByText(/^From the dictionary:/)).not.toBeInTheDocument()
     expect(undo()).not.toBeInTheDocument()
     expect(newFront()).toHaveFocus()
+  })
+
+  // covers: spec 0014 AC-2, AC-4
+  it('leaves your sentence alone, and typing one keeps Undo', async () => {
+    const { user, use, server } = await open()
+    await user.type(newFront(), '猫')
+    await user.type(newSentence(), '世間は')
+    await find(user, 'せけん')
+
+    await use(0)
+    expect(newSentence()).toHaveValue('世間は')
+    await user.type(newSentence(), '狭い。')
+    await user.click(undo()!)
+    expect(texts()).toEqual(['猫', '', ''])
+    expect(newSentence()).toHaveValue('世間は狭い。')
+
+    await find(user, 'ない')
+    await user.click(await screen.findByRole('button', { name: 'Add it by hand' }))
+    expect(newSentence()).toHaveValue('世間は狭い。')
+
+    await find(user, 'せけん')
+    await use(0)
+    await user.click(button(/^Add card/))
+    await waitFor(() => expect(newSentence()).toHaveValue(''))
+    expect(inputs(server.sent)[0]).toMatchObject({ front: '世間', sentence: '世間は狭い。', dictionaryEntryId: '1373970' })
   })
 
   it('brings back the word before, with its link', async () => {

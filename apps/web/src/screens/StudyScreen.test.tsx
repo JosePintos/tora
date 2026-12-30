@@ -6,7 +6,7 @@ import { apiError, count, deferred, mockApi, studyStats, studyStories, type Oper
 import { renderApp } from '../test/app'
 
 function scheduled(id: string, state: CardState = 'NEW'): ScheduledCard {
-  return { card: { id, front: `front ${id}`, back: `back ${id}`, reading: null, inWord: null }, schedule: { state } }
+  return { card: { id, front: `front ${id}`, back: `back ${id}`, reading: null, sentence: null, inWord: null }, schedule: { state } }
 }
 
 function queue(due: ScheduledCard[], fresh: ScheduledCard[], moreDue = false): Reply {
@@ -131,6 +131,33 @@ describe('StudyScreen', () => {
       const answer = document.activeElement!
       expect([...answer.children].map((line) => line.textContent)).toEqual(['ねこ', 'back a'])
       expect(screen.getByRole('heading', { name: 'front a' })).toBeInTheDocument()
+
+      await pass(300)
+      await user.click(screen.getByRole('button', { name: 'Good' }))
+      await screen.findByRole('heading', { name: 'front b' })
+      await user.click(screen.getByRole('button', { name: 'Show answer' }))
+      expect([...document.activeElement!.children].map((line) => line.textContent)).toEqual(['back b'])
+    })
+
+    // covers: spec 0014 AC-9
+    it('shows the sentence only with the answer, after the back and before the stories', async () => {
+      const user = setup()
+      const withSentence = scheduled('a')
+      withSentence.card.sentence = '猫がいる。'
+      api({
+        queue: [queue([withSentence, scheduled('b')], [])],
+        stories: (id) => studyStories(id === 'a' ? { wordStory: 'About a.' } : {}),
+      })
+      renderStudy()
+
+      await screen.findByRole('heading', { name: 'front a' })
+      expect(document.body.innerHTML).not.toContain('猫がいる。')
+      await user.click(screen.getByRole('button', { name: 'Show answer' }))
+
+      const answer = document.activeElement!
+      expect([...answer.children].map((line) => line.textContent)).toEqual(['back a', '猫がいる。'])
+      const stories = await screen.findByRole('region', { name: 'Your stories' })
+      expect(answer.compareDocumentPosition(stories)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 
       await pass(300)
       await user.click(screen.getByRole('button', { name: 'Good' }))

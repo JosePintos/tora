@@ -15,6 +15,7 @@ import {
   newBack,
   newFront,
   newReading,
+  newSentence,
   notice,
   openDeck,
   searchField,
@@ -41,11 +42,11 @@ async function add(user: User, front: string, reading: string, back: string) {
 
 // covers: spec 0007 AC-1
 describe('the Reading box', () => {
-  it('is between Front and Back, optional, and says that it takes kana', async () => {
+  it('is between Sentence and Back, optional, and says that it takes kana', async () => {
     deckApi([])
     const { user } = await openDeck()
 
-    await user.click(newFront())
+    await user.click(newSentence())
     await user.tab()
     expect(newReading()).toHaveFocus()
     await user.tab()

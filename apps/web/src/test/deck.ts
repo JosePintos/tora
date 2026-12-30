@@ -6,9 +6,9 @@ import { renderApp } from './app'
 
 // Helpers for tests of the deck page.
 
-export const cat: Card = { id: 'c1', front: '猫', back: 'cat', reading: null, inWord: null }
-export const dog: Card = { id: 'c2', front: '犬', back: 'dog', reading: null, inWord: null }
-export const bird: Card = { id: 'c3', front: '鳥', back: 'bird', reading: null, inWord: null }
+export const cat: Card = { id: 'c1', front: '猫', back: 'cat', reading: null, sentence: null, inWord: null }
+export const dog: Card = { id: 'c2', front: '犬', back: 'dog', reading: null, sentence: null, inWord: null }
+export const bird: Card = { id: 'c3', front: '鳥', back: 'bird', reading: null, sentence: null, inWord: null }
 
 // deckApi is a small server: it keeps the cards, and every change works. With
 // `reply`, a test answers a change itself; undefined lets the server do it.
@@ -27,16 +27,19 @@ export function deckApi(cards: Card[], reply: (op: Operation) => Reply | Promise
   function change({ name, variables }: Operation): Reply {
     const input = variables.input as { cardId: string } & CardInput
     if (name === 'CreateCard') {
-      const card = { id: `new-${++added}`, front: input.front, back: input.back, reading: input.reading || null, inWord: null }
+      const { front, back } = input
+      const [reading, sentence] = [input.reading || null, input.sentence || null]
+      const card = { id: `new-${++added}`, front, back, reading, sentence, inWord: null }
       server.cards = [...server.cards, card]
       return { data: { createCard: card } }
     }
     if (name === 'UpdateCard') {
-      // Like the API: a reading that is left out stays, and an empty one removes it.
+      // Like the API: an optional text that is left out stays, and an empty one removes it.
       const stored = server.cards.find((c) => c.id === input.cardId)
       const reading = input.reading === undefined ? (stored?.reading ?? null) : input.reading || null
+      const sentence = input.sentence === undefined ? (stored?.sentence ?? null) : input.sentence || null
       const inWord = stored?.inWord ?? null
-      const card = { id: input.cardId, front: input.front, back: input.back, reading, inWord }
+      const card = { id: input.cardId, front: input.front, back: input.back, reading, sentence, inWord }
       server.cards = server.cards.map((c) => (c.id === card.id ? card : c))
       return { data: { updateCard: card } }
     }
@@ -63,9 +66,11 @@ export async function openDeck(search = '') {
 
 // The New card form is above the list, and has the same labels as an edit form.
 export const newFront = () => screen.getAllByLabelText('Front')[0]
+export const newSentence = () => screen.getAllByLabelText('Sentence (optional)')[0]
 export const newReading = () => screen.getAllByLabelText('Reading (optional)')[0]
 export const newBack = () => screen.getAllByLabelText('Back')[0]
 export const editFront = () => screen.getAllByLabelText('Front').at(-1)!
+export const editSentence = () => screen.getAllByLabelText('Sentence (optional)').at(-1)!
 export const editReading = () => screen.getAllByLabelText('Reading (optional)').at(-1)!
 export const editBack = () => screen.getAllByLabelText('Back').at(-1)!
 
@@ -91,5 +96,6 @@ export const manyCards = (length: number): Card[] =>
     front: `カード${index + 1}`,
     back: `number ${index + 1}`,
     reading: null,
+    sentence: null,
     inWord: null,
   }))

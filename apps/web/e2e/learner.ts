@@ -7,6 +7,7 @@ type Card = {
   front: string
   back: string
   reading?: string
+  sentence?: string
   // A word from the sample dictionary, with kanji to learn before it.
   dictionaryEntryId?: string
   kanji?: { kanji: string; readings: string[]; choice: 'LEARN' | 'KNOWN'; meaning?: string }[]
