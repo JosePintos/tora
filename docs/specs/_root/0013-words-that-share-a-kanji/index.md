@@ -26,7 +26,7 @@ The page of a kanji
 - **AC-5**: Words where Tora can't tell the reading, such as `今日`, are in a last group that says so.
 - **AC-6**: Each word shows its front, its reading, its back and a link to its Stories page.
 - **AC-7**: Your story for the meaning shows under the meanings, and each reading's story under its title. A reading that has a story but no words shows too, and says that none of your words use it.
-- **AC-8**: One line says whether you have learned the kanji, are learning it, or have no card for it. "Learned" follows spec 0012, AC-6. With a kanji card, the link "Stories on its kanji card" opens that card's Stories page. With words, with or without a kanji card, a line says: "To write the first story for a reading, use the Stories link of a word with that reading."
+- **AC-8**: One line says whether you have learned the kanji, are learning it, or have no card for it. "Learned" follows spec 0012, AC-6. With a kanji card, the link "Stories on its kanji card" opens that card's Stories page. When at least one word is under a reading, with or without a kanji card, a line says: "To write the first story for a reading, use the Stories link of a word with that reading."
 - **AC-9**: A kanji that none of your words use still has a page, with "None of your words use it." Anything else without a dot, such as `/kanji/abc` or `/kanji/々`, says "Page not found".
 - **AC-10**: The page has at most your 200 newest words with the kanji. If there are more, it says that older ones aren't shown.
 
@@ -297,7 +297,7 @@ Without a card
 - **Header**: `NavLink` to `/kanji` with `end`, as Decks has. On a phone the header may wrap to one more line.
 - **Stories page**: the link goes inside the `h3`, which keeps `data-kanji` and `tabIndex={-1}`, because focus goes there when a box closes. Leaving with changed text asks first, as any link there does.
 - **Deck list**: on a kanji card, a `ButtonLink` "Kanji" with the label `Kanji page for 間 in 世間 (interval)`.
-- **Where to write**: the kanji card's Stories page has a place only for the meaning, for its own reading, and for readings that already have a story. That is why the hint shows beside the link too. Without words and without a kanji card, neither shows.
+- **Where to write**: the kanji card's Stories page has a place only for the meaning, for its own reading, and for readings that already have a story. That is why the hint shows beside the link too. Without a word under a reading, the hint doesn't show, because no Stories link leads to a place for one.
 - **Loading and errors**: "Loading…" with `aria-busy`, and `LoadError` with **Try again**. `BAD_USER_INPUT` shows the usual not found page, and isn't asked again when you come back to the tab.
 - **Credit**: `Credit of="kanji"` at the end of both pages, only with a date.
 
@@ -330,7 +330,7 @@ A rating in Study doesn't call it. The page then shows the old progress for a mo
 | `myKanji` | Ties in the order | The first word with the kanji, by `created_at` and `id` |
 | Page | "2 words" beside a reading | The length of `words` |
 | Page | The link to the kanji card | `kanjiCardId` |
-| Page | The hint about the first story | Whether there is any word |
+| Page | The hint about the first story | Whether any reading has a word |
 
 ### Key invariants
 
@@ -372,7 +372,7 @@ API, over HTTP with the real wiring:
 
 Web:
 - The page with two groups, a changed sound, a story without words, and other words, verifies **AC-3**, **AC-5**, **AC-6**, **AC-7**
-- Each progress line, the link with and without a kanji card, and the hint with and without words, verifies **AC-8**
+- Each progress line, the link with and without a kanji card, and the hint with words, without words, and with only words whose reading Tora can't tell, verifies **AC-8**
 - No words, a refused address, more than 200, and no kanji data, verifies **AC-9**, **AC-10**, **AC-16**
 - The list with three parts, with one, and empty, verifies **AC-11**, **AC-12**, **AC-13**
 - After you save a story or delete a card, neither page shows the old data first, also with a slow reply or a lost one, verifies **AC-19**
