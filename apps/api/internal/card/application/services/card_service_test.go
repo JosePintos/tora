@@ -33,6 +33,11 @@ type MockCardRepository struct {
 	ListKanjiStatusesFn func(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.KanjiStatus, error)
 	ListLearnerKanjiFn  func(ctx context.Context, userID uuid.UUID, kanji []string) (map[string]domain.LearnerKanji, error)
 	ListKanjiReadingsFn func(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error)
+
+	ListAllLearnerKanjiFn func(userID uuid.UUID) (map[string]domain.LearnerKanji, error)
+	ListWithKanjiFn       func(deckIDs []uuid.UUID, kanji string, limit int) ([]*domain.Card, error)
+	ListReadingsOfKanjiFn func(cardIDs []uuid.UUID, kanji string) (map[uuid.UUID][]string, error)
+	ListWordFrontsFn      func(deckIDs []uuid.UUID) ([]string, error)
 	// CreatedKanji is what the last Create got with its card.
 	CreatedKanji domain.WordKanji
 	CreateCalls  int
@@ -132,6 +137,22 @@ func (m *MockCardRepository) ListLearnerKanji(ctx context.Context, userID uuid.U
 		return m.ListLearnerKanjiFn(ctx, userID, kanji)
 	}
 	return nil, nil
+}
+
+func (m *MockCardRepository) ListAllLearnerKanji(_ context.Context, userID uuid.UUID) (map[string]domain.LearnerKanji, error) {
+	return m.ListAllLearnerKanjiFn(userID)
+}
+
+func (m *MockCardRepository) ListWithKanji(_ context.Context, deckIDs []uuid.UUID, kanji string, limit int) ([]*domain.Card, error) {
+	return m.ListWithKanjiFn(deckIDs, kanji, limit)
+}
+
+func (m *MockCardRepository) ListReadingsOfKanji(_ context.Context, cardIDs []uuid.UUID, kanji string) (map[uuid.UUID][]string, error) {
+	return m.ListReadingsOfKanjiFn(cardIDs, kanji)
+}
+
+func (m *MockCardRepository) ListWordFronts(_ context.Context, deckIDs []uuid.UUID) ([]string, error) {
+	return m.ListWordFrontsFn(deckIDs)
 }
 
 func (m *MockCardRepository) ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error) {

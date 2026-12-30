@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -216,5 +217,17 @@ func TestNewWordKanji_MeaningTooLong(t *testing.T) {
 	meaning := strings.Repeat("x", domain.MaxCardSideLength+1)
 	if _, err := domain.NewWordKanji(uuid.New(), newWord(t, "世間"), []domain.KanjiInput{learn("世", meaning, "せ")}); !errors.Is(err, domain.ErrCardBackTooLong) {
 		t.Errorf("error = %v, want %v", err, domain.ErrCardBackTooLong)
+	}
+}
+
+// covers: spec 0013 AC-12
+func TestCountKanji(t *testing.T) {
+	got := domain.CountKanji([]string{"世間", "日曜日", "カップ", "時間", "人々", "々", "世界の日 ABC"})
+	want := []domain.KanjiCount{{"世", 2}, {"間", 2}, {"日", 2}, {"曜", 1}, {"時", 1}, {"人", 1}, {"界", 1}}
+	if !slices.Equal(got, want) {
+		t.Errorf("CountKanji() = %v, want %v", got, want)
+	}
+	if got := domain.CountKanji(nil); len(got) != 0 {
+		t.Errorf("without words: %v, want none", got)
 	}
 }

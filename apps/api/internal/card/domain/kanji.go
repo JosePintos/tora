@@ -209,6 +209,38 @@ func newKanjiCard(word *Card, input KanjiInput, readings []KanjiReading) (*Card,
 	return card, nil
 }
 
+// KanjiCount is how many words have a kanji.
+type KanjiCount struct {
+	Kanji string
+	Words int
+}
+
+// CountKanji counts the words that have each kanji, given the front of every word. It
+// returns the kanji in the order they first appear. A word that has a kanji twice counts
+// once, and the repeat mark isn't a kanji.
+func CountKanji(fronts []string) []KanjiCount {
+	var counts []KanjiCount
+	places := map[string]int{}
+	for _, front := range fronts {
+		inWord := map[string]bool{}
+		for _, r := range front {
+			kanji := string(r)
+			if !isKanji(kanji) || inWord[kanji] {
+				continue
+			}
+			inWord[kanji] = true
+			place, known := places[kanji]
+			if !known {
+				place = len(counts)
+				places[kanji] = place
+				counts = append(counts, KanjiCount{Kanji: kanji})
+			}
+			counts[place].Words++
+		}
+	}
+	return counts
+}
+
 const repeatMark = '々'
 
 // kanjiPlaces returns the kanji of a text in order, with repeats. The repeat mark

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/JosePintos/tora/apps/api/internal/card/domain"
@@ -82,14 +83,54 @@ func (r *Repository) ListLearnerKanji(ctx context.Context, userID uuid.UUID, kan
 	}
 	learner := make(map[string]domain.LearnerKanji, len(rows))
 	for _, row := range rows {
-		var own domain.LearnerKanji
-		if row.CardID.Valid {
-			id := uuid.UUID(row.CardID.Bytes)
-			own.CardID = &id
-		}
-		learner[row.Kanji] = own
+		learner[row.Kanji] = toLearnerKanji(row.CardID)
 	}
 	return learner, nil
+}
+
+func (r *Repository) ListAllLearnerKanji(ctx context.Context, userID uuid.UUID) (map[string]domain.LearnerKanji, error) {
+	rows, err := r.queries.ListAllLearnerKanji(ctx, toUUID(userID))
+	if err != nil {
+		return nil, err
+	}
+	learner := make(map[string]domain.LearnerKanji, len(rows))
+	for _, row := range rows {
+		learner[row.Kanji] = toLearnerKanji(row.CardID)
+	}
+	return learner, nil
+}
+
+func (r *Repository) ListWithKanji(ctx context.Context, deckIDs []uuid.UUID, kanji string, limit int) ([]*domain.Card, error) {
+	rows, err := r.queries.ListCardsWithKanji(ctx, sqlc.ListCardsWithKanjiParams{
+		DeckIds: toUUIDs(deckIDs),
+		Kanji:   kanji,
+		MaxRows: int32(min(limit, math.MaxInt32)), //nolint:gosec // G115: capped here
+	})
+	if err != nil {
+		return nil, err
+	}
+	cards := make([]*domain.Card, len(rows))
+	for i, row := range rows {
+		cards[i] = toDomain(row)
+	}
+	return cards, nil
+}
+
+func (r *Repository) ListReadingsOfKanji(ctx context.Context, cardIDs []uuid.UUID, kanji string) (map[uuid.UUID][]string, error) {
+	rows, err := r.queries.ListReadingsOfKanji(ctx, sqlc.ListReadingsOfKanjiParams{CardIds: toUUIDs(cardIDs), Kanji: kanji})
+	if err != nil {
+		return nil, err
+	}
+	readings := make(map[uuid.UUID][]string)
+	for _, row := range rows {
+		id := uuid.UUID(row.CardID.Bytes)
+		readings[id] = append(readings[id], row.Reading)
+	}
+	return readings, nil
+}
+
+func (r *Repository) ListWordFronts(ctx context.Context, deckIDs []uuid.UUID) ([]string, error) {
+	return r.queries.ListWordFronts(ctx, toUUIDs(deckIDs))
 }
 
 func (r *Repository) ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([]domain.KanjiReading, error) {
@@ -102,6 +143,23 @@ func (r *Repository) ListKanjiReadings(ctx context.Context, cardID uuid.UUID) ([
 		readings[i] = domain.KanjiReading{Position: int(row.Position), Kanji: row.Kanji, Reading: row.Reading}
 	}
 	return readings, nil
+}
+
+// toLearnerKanji takes the ID of the kanji card, which is null for "I know it".
+func toLearnerKanji(cardID pgtype.UUID) domain.LearnerKanji {
+	if !cardID.Valid {
+		return domain.LearnerKanji{}
+	}
+	id := uuid.UUID(cardID.Bytes)
+	return domain.LearnerKanji{CardID: &id}
+}
+
+func toUUIDs(ids []uuid.UUID) []pgtype.UUID {
+	result := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		result[i] = toUUID(id)
+	}
+	return result
 }
 
 func toUUID(id uuid.UUID) pgtype.UUID {

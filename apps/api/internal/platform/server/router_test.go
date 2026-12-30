@@ -339,6 +339,22 @@ func (m *mockCardRepository) ListLearnerKanji(context.Context, uuid.UUID, []stri
 	return nil, nil
 }
 
+func (m *mockCardRepository) ListAllLearnerKanji(context.Context, uuid.UUID) (map[string]carddomain.LearnerKanji, error) {
+	return nil, nil
+}
+
+func (m *mockCardRepository) ListWithKanji(context.Context, []uuid.UUID, string, int) ([]*carddomain.Card, error) {
+	return nil, nil
+}
+
+func (m *mockCardRepository) ListReadingsOfKanji(context.Context, []uuid.UUID, string) (map[uuid.UUID][]string, error) {
+	return nil, nil
+}
+
+func (m *mockCardRepository) ListWordFronts(context.Context, []uuid.UUID) ([]string, error) {
+	return nil, nil
+}
+
 func (m *mockCardRepository) ListKanjiReadings(context.Context, uuid.UUID) ([]carddomain.KanjiReading, error) {
 	return nil, nil
 }

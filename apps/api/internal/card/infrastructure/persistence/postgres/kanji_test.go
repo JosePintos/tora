@@ -392,3 +392,122 @@ func TestListLearnerKanji(t *testing.T) {
 		t.Errorf("another learner: %v, %v, want nothing", got, err)
 	}
 }
+
+func (k *kanjiTest) typeWord(t *testing.T, deckID uuid.UUID, front string, now time.Time) *domain.Card {
+	t.Helper()
+	card, err := domain.NewCard(deckID, front, "a word", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := k.repo.Create(t.Context(), card, nil, domain.WordKanji{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stored
+}
+
+// covers: spec 0013 AC-2, AC-10, AC-12, AC-15
+func TestListWithKanji(t *testing.T) {
+	test := newKanjiTest(t)
+	first := test.save(t, "世間", created, "") // Also adds the kanji cards 世 and 間.
+	second := test.typeWord(t, test.deckID, "時間", created.Add(time.Minute))
+	test.typeWord(t, test.deckID, "世界", created.Add(2*time.Minute))
+	third := test.typeWord(t, test.deckID, "間", created.Add(3*time.Minute)) // Typed, so it is a word.
+	sameMoment := test.typeWord(t, test.deckID, "人間", created.Add(3*time.Minute))
+	otherDeck := createDeck(t, sqlc.New(test.db))
+	test.typeWord(t, otherDeck, "仲間", created.Add(4*time.Minute))
+
+	// Cards of one moment are sorted by their ID, the highest first.
+	newest := []uuid.UUID{third.ID, sameMoment.ID}
+	slices.SortFunc(newest, func(a, b uuid.UUID) int { return strings.Compare(b.String(), a.String()) })
+	all := append(newest, second.ID, first.ID)
+
+	for limit, want := range map[int][]uuid.UUID{10: all, 3: all[:3]} {
+		cards, err := test.repo.ListWithKanji(t.Context(), []uuid.UUID{test.deckID}, "間", limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []uuid.UUID
+		for _, card := range cards {
+			got = append(got, card.ID)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("limit %d: got %v, want %v", limit, got, want)
+		}
+	}
+
+	fronts, err := test.repo.ListWordFronts(t.Context(), []uuid.UUID{test.deckID})
+	if err != nil || len(fronts) != 5 || !slices.Equal(fronts[:3], []string{"世間", "時間", "世界"}) {
+		t.Errorf("ListWordFronts() = %v, %v, want the five words, oldest first", fronts, err)
+	}
+}
+
+// covers: spec 0013 AC-3
+func TestListReadingsOfKanji(t *testing.T) {
+	test := newKanjiTest(t)
+	save := func(front string, inputs ...domain.KanjiInput) uuid.UUID {
+		t.Helper()
+		card, err := domain.NewCard(test.deckID, front, "a word", created)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entryID := int32(1)
+		card.DictionaryEntryID = &entryID
+		kanji, err := domain.NewWordKanji(test.userID, card, inputs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := test.repo.Create(t.Context(), card, nil, kanji); err != nil {
+			t.Fatal(err)
+		}
+		return card.ID
+	}
+	sunday := save("日曜日", domain.KanjiInput{Kanji: "日", Readings: []string{"にち", "び"}}, domain.KanjiInput{Kanji: "曜", Readings: []string{"よう"}})
+	people := save("日々", domain.KanjiInput{Kanji: "日", Readings: []string{"ひ", "び"}})
+	typed := test.typeWord(t, test.deckID, "日本", created).ID
+	notAsked := save("毎日", domain.KanjiInput{Kanji: "日", Readings: []string{"にち"}})
+
+	got, err := test.repo.ListReadingsOfKanji(t.Context(), []uuid.UUID{people, typed, sunday}, "日")
+	if err != nil || len(got) != 2 || !slices.Equal(got[sunday], []string{"にち", "び"}) || !slices.Equal(got[people], []string{"ひ", "び"}) {
+		t.Errorf("ListReadingsOfKanji() = %v, %v, want 日曜日 and 日々 in the order of their fronts, without %v", got, err, notAsked)
+	}
+}
+
+// covers: spec 0013 AC-11, AC-15
+func TestListAllLearnerKanji(t *testing.T) {
+	test := newKanjiTest(t)
+	test.save(t, "世間", created, "間")
+	card := test.assertFronts(t, "世", "世間")[0]
+
+	got, err := test.repo.ListAllLearnerKanji(t.Context(), test.userID)
+	if err != nil || len(got) != 2 || got["世"].CardID == nil || *got["世"].CardID != card.ID || got["間"].CardID != nil {
+		t.Errorf("ListAllLearnerKanji() = %v, %v, want 世 with its card and 間 without", got, err)
+	}
+	test.useNewLearner(t, sqlc.New(test.db))
+	if got, err := test.repo.ListAllLearnerKanji(t.Context(), test.userID); err != nil || len(got) != 0 {
+		t.Errorf("another learner: %v, %v, want nothing", got, err)
+	}
+}
+
+// A word that is a card in two decks has two rows.
+//
+// covers: spec 0013 AC-2, AC-4
+func TestListWithKanji_SeveralDecks(t *testing.T) {
+	test := newKanjiTest(t)
+	otherDeck := createDeck(t, sqlc.New(test.db))
+	oldest := test.typeWord(t, test.deckID, "時間", created)
+	copied := test.typeWord(t, otherDeck, "時間", created.Add(time.Minute))
+	newest := test.typeWord(t, test.deckID, "人間", created.Add(2*time.Minute))
+
+	cards, err := test.repo.ListWithKanji(t.Context(), []uuid.UUID{test.deckID, otherDeck}, "間", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []uuid.UUID
+	for _, card := range cards {
+		got = append(got, card.ID)
+	}
+	if want := []uuid.UUID{newest.ID, copied.ID, oldest.ID}; !slices.Equal(got, want) {
+		t.Errorf("ListWithKanji() = %v, want %v", got, want)
+	}
+}
